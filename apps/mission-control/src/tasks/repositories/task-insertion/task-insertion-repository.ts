@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type {
@@ -11,11 +11,11 @@ import type {
   ResearchThread,
   Task,
 } from '#src/tasks/contracts/task.ts';
-import { openTaskStates } from '#src/tasks/definitions/task-states/task-states.ts';
 import {
   PreparationChatAlreadyOpenError,
   TaskStoreWriteError,
 } from '#src/tasks/errors.ts';
+import { DrizzlePreparationChatRepository } from '#src/tasks/repositories/preparation-chats/preparation-chat-repository.ts';
 import { researchThreadTable } from '#src/tasks/repositories/research-threads/research-threads-table.ts';
 import { ThreadInsertion } from '#src/tasks/repositories/research-threads/thread-insertion.ts';
 import { TaskOwnership } from '#src/tasks/repositories/tasks/task-ownership.ts';
@@ -139,8 +139,11 @@ export class DrizzleTaskInsertionRepository implements TaskInsertionRepository {
         throw error;
       }
 
-      const open = await this.openPreparation(transaction, task);
-      if (open !== undefined) {
+      const open = await DrizzlePreparationChatRepository.openIn(transaction, {
+        workspaceId: task.workspaceId,
+        objectiveId: task.preparationObjectiveId,
+      });
+      if (open !== null) {
         throw new PreparationChatAlreadyOpenError(open);
       }
 
@@ -149,24 +152,6 @@ export class DrizzleTaskInsertionRepository implements TaskInsertionRepository {
       }
       return this.storePreparationTask(transaction, task, attempt + 1);
     }
-  }
-
-  /** The unended preparation chat that blocked the insert, or `undefined` when it has ended since. */
-  private async openPreparation(
-    transaction: Transaction,
-    task: NewPreparationTask,
-  ): Promise<{ threadId: string; taskId: string } | undefined> {
-    const [open] = await transaction
-      .select({ threadId: taskTable.threadId, taskId: taskTable.id })
-      .from(taskTable)
-      .where(
-        and(
-          eq(taskTable.workspaceId, task.workspaceId),
-          eq(taskTable.preparationObjectiveId, task.preparationObjectiveId),
-          inArray(taskTable.state, openTaskStates),
-        ),
-      );
-    return open;
   }
 
   private async insertTaskRow(

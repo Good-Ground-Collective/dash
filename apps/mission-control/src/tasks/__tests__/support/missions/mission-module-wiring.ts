@@ -1,9 +1,11 @@
 import { InMemoryBenchConfigs } from '#src/benches/__tests__/support/in-memory-bench-configs.ts';
 import { InMemoryClaudeTokens } from '#src/agent-profiles/__tests__/support/claude-tokens/in-memory-claude-tokens.ts';
+import type { AgentGithubGrants } from '#src/agent-profiles/services/agent-github-grants/agent-github-grants.ts';
 import type { AgentProfileLookup } from '#src/agent-profiles/services/agent-profile-lookup/agent-profile-lookup.ts';
 import { StoredClaudeTokenLabels } from '#src/agent-profiles/services/claude-token-labels/claude-token-labels.ts';
 import type { ServiceAccountHarness } from '#src/auth/__tests__/support/service-account-harness.ts';
 import type { InMemoryBenchRecords } from '#src/benches/__tests__/support/in-memory-bench-records.ts';
+import type { ConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
 import { ObjectiveMissionRoutes } from '#src/missions/exposures/objective-mission-routes/objective-mission-routes.ts';
 import { InMemoryObjectiveLinks } from '#src/tasks/__tests__/support/in-memory-objective-links.ts';
 import type { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
@@ -17,6 +19,9 @@ import { CheckedMissionReadiness } from '#src/tasks/missions/services/mission-re
 import { StoredMissionChats } from '#src/tasks/missions/services/mission-chats/mission-chats.ts';
 import { StoredMissionRunControls } from '#src/tasks/missions/services/mission-run-controls/mission-run-controls.ts';
 import { MissionStartRoutes } from '#src/tasks/missions/exposures/mission-start-routes/mission-start-routes.ts';
+import { PreparationStartRoutes } from '#src/tasks/missions/exposures/preparation-start-routes/preparation-start-routes.ts';
+import { StoredPreparationStart } from '#src/tasks/missions/services/preparation-start/preparation-start.ts';
+import type { TaskQueue } from '#src/tasks/services/task-queue/task-queue.ts';
 import { StoredMissionStart } from '#src/tasks/missions/services/mission-start/mission-start.ts';
 import {
   type BenchCapabilities,
@@ -32,7 +37,7 @@ import { StoredBenchSlots } from '#src/tasks/slots/services/bench-slots/bench-sl
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /**
- * The mission start, control and readiness routes, and the objective's mission route with no
+ * The mission start, preparation, control and readiness routes, and the objective's mission route with no
  * reported snapshot, over the in-memory task world, seeing the same owner, benches and agents as the
  * tasks module. Readiness runs the host check alone, over the holdings the start reads.
  */
@@ -44,6 +49,9 @@ export class MissionModuleWiring {
     agents: AgentProfileLookup;
     changes: TaskChanges;
     holdings: InMemoryMissionObjectives;
+    connections: Pick<ConnectionRepository, 'listOwned'>;
+    grants: AgentGithubGrants;
+    queue: TaskQueue;
   }): HttpModule {
     const { accounts, world, agents } = props;
     const benches = new PrincipalOwnedTaskBenches({
@@ -61,10 +69,6 @@ export class MissionModuleWiring {
     const capabilities = new ReportedBenchCapabilities({
       principals: accounts.repository,
       states: props.records,
-    });
-    const readiness = MissionModuleWiring.readinessOver({
-      ...props,
-      capabilities,
     });
     const routes = new MissionStartRoutes({
       identity: accounts.auth.identity,
@@ -84,15 +88,46 @@ export class MissionModuleWiring {
         announcements,
       }),
     });
-    const objectiveMission = MissionModuleWiring.objectiveMissionOver(props);
+    const served = [
+      MissionModuleWiring.objectiveMissionOver(props),
+      MissionModuleWiring.readinessOver({ ...props, capabilities }),
+      routes,
+      MissionModuleWiring.preparationsOver(props),
+      controls,
+    ];
     return {
       plugin: async (app) => {
-        objectiveMission.register(app);
-        readiness.register(app);
-        routes.register(app);
-        controls.register(app);
+        served.forEach((route) => route.register(app));
       },
     };
+  }
+
+  private static preparationsOver(props: {
+    accounts: ServiceAccountHarness;
+    world: InMemoryTaskWorld;
+    agents: AgentProfileLookup;
+    holdings: InMemoryMissionObjectives;
+    connections: Pick<ConnectionRepository, 'listOwned'>;
+    grants: AgentGithubGrants;
+    queue: TaskQueue;
+  }): PreparationStartRoutes {
+    const { accounts, world, agents } = props;
+    const benches = new PrincipalOwnedTaskBenches({
+      principals: accounts.repository,
+      settings: world.settings,
+    });
+    return new PreparationStartRoutes({
+      identity: accounts.auth.identity,
+      workspaces: accounts.workspaces,
+      preparations: new StoredPreparationStart({
+        holdings: props.holdings,
+        chats: world.preparationChats,
+        connections: props.connections,
+        routing: new AgentTaskRouting({ benches, agents }),
+        grants: props.grants,
+        queue: props.queue,
+      }),
+    });
   }
 
   private static controlsOver(props: {

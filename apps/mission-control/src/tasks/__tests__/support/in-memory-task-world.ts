@@ -23,6 +23,7 @@ import {
 import { InMemoryBenchSlots } from '#src/tasks/__tests__/support/bench-settings/in-memory-bench-slots.ts';
 import { InMemoryTaskSettings } from '#src/tasks/__tests__/support/in-memory-task-settings.ts';
 import { InMemoryMissionRunControls } from '#src/tasks/__tests__/support/missions/in-memory-mission-run-controls.ts';
+import { InMemoryPreparationChats } from '#src/tasks/__tests__/support/preparation-chats/in-memory-preparation-chats.ts';
 import { InMemoryChatTasks } from '#src/tasks/__tests__/support/chat/in-memory-chat-tasks.ts';
 import { InMemoryTaskChatMessages } from '#src/tasks/__tests__/support/chat/in-memory-task-chat-messages.ts';
 import {
@@ -144,6 +145,10 @@ export class InMemoryTaskWorld implements TaskWorld {
     });
     this.images = new InMemoryTaskImages({ stored: this.imageRows });
     this.starters = new InMemorySessionStarters({ stored: this.taskRows });
+  }
+
+  get preparationChats(): InMemoryPreparationChats {
+    return new InMemoryPreparationChats({ stored: this.taskRows });
   }
 
   /** Records a bench account the owner holds, as the database does for the account a pairing creates. */

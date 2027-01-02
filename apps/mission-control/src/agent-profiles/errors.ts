@@ -119,8 +119,9 @@ export class GithubAppRejectedError extends Error {
 }
 
 /**
- * GitHub failed to answer while an App was being verified, its installation token minted or a
- * person's user token refreshed. Fastify answers with `statusCode` and `code`.
+ * GitHub failed to answer while an App was being verified, its installation token minted, a
+ * person's user token refreshed or an agent App's grant read. Fastify answers with `statusCode`
+ * and `code`.
  */
 export class GithubUnreachableError extends Error {
   override name = 'GithubUnreachableError';
@@ -158,7 +159,7 @@ export class AgentGithubAppNotConnectedError extends Error {
   }
 }
 
-/** GitHub refused to mint a token for the agent's App. Fastify answers with `statusCode` and `code`. */
+/** GitHub refused to mint a token for the agent's App, or the App is broken. Fastify answers with `statusCode` and `code`. */
 export class AgentGithubAppRefusedError extends Error {
   override name = 'AgentGithubAppRefusedError';
   readonly statusCode = 409;

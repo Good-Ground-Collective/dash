@@ -2,7 +2,6 @@ import { z } from 'zod';
 
 import type { ResearchThread, Task } from '#src/tasks/contracts/task.ts';
 import { taskQuestionSchema } from '#src/tasks/contracts/task-question.ts';
-import type { TaskNetwork } from '#src/tasks/definitions/task-network/task-network.ts';
 import { type TaskKind } from '#src/tasks/definitions/task-states/task-states.ts';
 import {
   TaskBenchCannotChatError,
@@ -19,6 +18,7 @@ import type { BenchCapabilities } from '#src/tasks/services/bench-capabilities/b
 import type { ObjectiveLinks } from '#src/tasks/services/objective-links/objective-links.ts';
 import type { OwnedTaskBenches } from '#src/tasks/services/owned-task-benches/owned-task-benches.ts';
 import type { TaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
+import type { NewThreadRequest } from '#src/tasks/services/task-queue/new-thread-request.ts';
 import {
   StoredTaskCancellation,
   type TaskCancellation,
@@ -56,17 +56,10 @@ const ownedTaskQueuePropsSchema = z.object({
 const threadTitleMax = 200;
 
 export interface TaskQueue {
-  /** Starts a thread with its first question and queues the task to `benchId`, or to the person's default bench. With `agentId` the task runs as that agent and `TaskRouting.route` picks the bench, rejecting as it does; `followUp` and `retry` route the same way. With `objectiveId` the thread is linked to that initiative or epic, and the task carries its links and, for a GitHub epic, its repository. A `chat` kind starts a conversation whose first message is `question`. Rejects with `ObjectiveNotFoundError` for an objective the person cannot see, with `BenchNotFoundError` for a bench that is not of the workspace, with `TaskNoBenchError` when there is no bench to use, with `TaskBenchPersonalError` for a Personal bench that the thread's starter did not pair, on `followUp` and `retry` too, and with `TaskBenchCannotChatError` for a chat on a bench whose latest `bench.info` does not report chat. `network` is what the task may reach; `followUp` and `retry` take none and always queue for `internet`. A task that is refused leaves no thread behind, and leaves an answered thread answered. */
-  create(props: {
-    userId: string;
-    workspaceId: string;
-    kind?: TaskKind | undefined;
-    question: string;
-    benchId?: string | undefined;
-    objectiveId?: string | undefined;
-    agentId?: string | undefined;
-    network?: TaskNetwork | undefined;
-  }): Promise<{ thread: ResearchThread; task: Task }>;
+  /** Starts a thread with its first question and queues the task to `benchId`, or to the person's default bench. With `agentId` the task runs as that agent and `TaskRouting.route` picks the bench, rejecting as it does; `followUp` and `retry` route the same way. With `objectiveId` the thread is linked to that initiative or epic, and the task carries its links and, for a GitHub epic, its repository. A `chat` kind starts a conversation whose first message is `question`. Rejects with `ObjectiveNotFoundError` for an objective the person cannot see, with `BenchNotFoundError` for a bench that is not of the workspace, with `TaskNoBenchError` when there is no bench to use, with `TaskBenchPersonalError` for a Personal bench that the thread's starter did not pair, on `followUp` and `retry` too, and with `TaskBenchCannotChatError` for a chat on a bench whose latest `bench.info` does not report chat. `network` is what the task may reach; `followUp` and `retry` take none and always queue for `internet`. A task that is refused leaves no thread behind, and leaves an answered thread answered. `title` names the thread in place of the start of `question`, and `repository` replaces the objective's; neither is checked here. With `preparationObjectiveId` the task prepares that objective, and is refused with `PreparationChatAlreadyOpenError` while another chat prepares it. */
+  create(
+    props: NewThreadRequest,
+  ): Promise<{ thread: ResearchThread; task: Task }>;
   /**
    * Queues another question in a thread of the workspace, following the thread's latest `done`
    * task, and reopens the thread when it was answered. The thread's starter stays the task's owner,
@@ -139,16 +132,9 @@ export class OwnedTaskQueue implements TaskQueue {
     this.access = new StoredThreadAccess(parsed);
   }
 
-  async create(props: {
-    userId: string;
-    workspaceId: string;
-    kind?: TaskKind | undefined;
-    question: string;
-    benchId?: string | undefined;
-    objectiveId?: string | undefined;
-    agentId?: string | undefined;
-    network?: TaskNetwork | undefined;
-  }): Promise<{ thread: ResearchThread; task: Task }> {
+  async create(
+    props: NewThreadRequest,
+  ): Promise<{ thread: ResearchThread; task: Task }> {
     const question = taskQuestionSchema.parse(props.question);
     const objective =
       props.objectiveId === undefined
@@ -163,22 +149,18 @@ export class OwnedTaskQueue implements TaskQueue {
       agentId: props.agentId ?? null,
     });
     const kind = props.kind ?? 'research';
-    if (
-      kind === 'chat' &&
-      !(await this.capabilities.of({ benchId: bench.id })).chat
-    ) {
-      throw new TaskBenchCannotChatError({ benchId: bench.id });
-    }
+    await this.requireRunnable({ kind, benchId: bench.id });
+    const repository = props.repository ?? objective?.repository ?? null;
     const now = new Date();
 
     const { thread, task } = await this.tasks.insertInNewThread({
       thread: {
         ownerUserId: props.userId,
-        title: question.slice(0, threadTitleMax).trim(),
+        title: props.title ?? question.slice(0, threadTitleMax).trim(),
         scopeKind: objective?.scopeKind ?? null,
         scopeId: objective?.scopeId ?? null,
         ticketRef: null,
-        repository: objective?.repository ?? null,
+        repository,
       },
       task: {
         workspaceId: props.workspaceId,
@@ -190,8 +172,9 @@ export class OwnedTaskQueue implements TaskQueue {
         agentId,
         kind,
         question,
-        repository: objective?.repository ?? null,
+        repository,
         links: objective?.links ?? {},
+        preparationObjectiveId: props.preparationObjectiveId,
         queuedAt: now,
         network: props.network,
       },
@@ -336,5 +319,15 @@ export class OwnedTaskQueue implements TaskQueue {
       await this.announcements.announceThread({ task: latest, thread });
     }
     return thread;
+  }
+
+  private async requireRunnable(props: {
+    kind: TaskKind;
+    benchId: string;
+  }): Promise<void> {
+    const { kind, benchId } = props;
+    if (kind === 'chat' && !(await this.capabilities.of({ benchId })).chat) {
+      throw new TaskBenchCannotChatError({ benchId });
+    }
   }
 }
