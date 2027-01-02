@@ -28,7 +28,7 @@ const logLineSchema = z.object({
 
 const running: ServedSignIn[] = [];
 
-class Logged {
+class SignInLogCheck {
   static served(props?: { settings: null }): ServedSignIn {
     const served = new ServedSignIn(props);
     running.push(served);
@@ -63,7 +63,7 @@ class Logged {
   ): void {
     const text = served.log.text();
     expect(text).not.toBe('');
-    for (const secret of Logged.secrets(served, values)) {
+    for (const secret of SignInLogCheck.secrets(served, values)) {
       expect(text).not.toContain(secret);
     }
   }
@@ -75,7 +75,7 @@ afterEach(async () => {
 
 describe('the flight-rules sign-in logs', () => {
   it('hold no secret after a sign-in and its refusals', async () => {
-    const served = Logged.served();
+    const served = SignInLogCheck.served();
     const ticket = await served.ticket();
 
     const answer = await served.token({ ticket });
@@ -84,7 +84,7 @@ describe('the flight-rules sign-in logs', () => {
     await served.callback({ state: 'junk', code: atlassianCode });
     await served.start({ port: atlassianCode });
 
-    Logged.expectNoSecret(served, [
+    SignInLogCheck.expectNoSecret(served, [
       ticket,
       answer.json<{ login: string }>().login,
     ]);
@@ -96,7 +96,7 @@ describe('the flight-rules sign-in logs', () => {
     ['an unknown media type', 'application/xml', 'TICKET'],
     ['a text body', 'text/plain', 'TICKET'],
   ])('hold no secret after %s', async (_name, type, body) => {
-    const served = Logged.served();
+    const served = SignInLogCheck.served();
     const ticket = await served.ticket();
     const app = await served.server();
 
@@ -107,7 +107,7 @@ describe('the flight-rules sign-in logs', () => {
       payload: body.replace('TICKET', ticket),
     });
 
-    Logged.expectNoSecret(served, [ticket]);
+    SignInLogCheck.expectNoSecret(served, [ticket]);
   });
 
   it.each([
@@ -120,19 +120,19 @@ describe('the flight-rules sign-in logs', () => {
     ],
     ['an unexpected throw', new TypeError(`leaked ${atlassianCode}`)],
   ])('hold no secret after %s', async (_name, failure) => {
-    const served = Logged.served();
+    const served = SignInLogCheck.served();
     served.atlassian.failure = failure;
     const ticket = await served.ticket();
 
     await served.token({ ticket });
 
-    Logged.expectNoSecret(served, [ticket]);
+    SignInLogCheck.expectNoSecret(served, [ticket]);
   });
 });
 
 describe('the flight-rules sign-in log lines', () => {
   it('give the operator the class and status of an Atlassian failure', async () => {
-    const served = Logged.served();
+    const served = SignInLogCheck.served();
     served.atlassian.failure = new SignInAnswerUnexpectedError({
       provider: 'jira',
       status: 503,
@@ -140,7 +140,9 @@ describe('the flight-rules sign-in log lines', () => {
 
     await served.token({ ticket: await served.ticket() });
 
-    expect(Logged.lines(served).filter(({ level }) => level >= 40)).toEqual([
+    expect(
+      SignInLogCheck.lines(served).filter(({ level }) => level >= 40),
+    ).toEqual([
       {
         level: 40,
         msg: 'Jira sign-in: Atlassian gave no login',
@@ -151,14 +153,16 @@ describe('the flight-rules sign-in log lines', () => {
   });
 
   it('name only the class of an unexpected error, answered 500', async () => {
-    const served = Logged.served();
+    const served = SignInLogCheck.served();
     served.atlassian.failure = new TypeError(`leaked ${atlassianCode}`);
 
     const response = await served.token({ ticket: await served.ticket() });
 
     expect(response.statusCode).toBe(500);
     expect(response.json()).toMatchObject({ code: 'INTERNAL_ERROR' });
-    expect(Logged.lines(served).filter(({ level }) => level >= 40)).toEqual([
+    expect(
+      SignInLogCheck.lines(served).filter(({ level }) => level >= 40),
+    ).toEqual([
       { level: 50, msg: 'Jira sign-in failed', errorName: 'TypeError' },
     ]);
   });
@@ -170,7 +174,7 @@ describe('the flight-rules sign-in log lines', () => {
   ] as const)(
     'hold no query string of an unserved address %s',
     async (_name, props, method, route) => {
-      const served = Logged.served(props);
+      const served = SignInLogCheck.served(props);
       const app = await served.server();
 
       const response = await app.inject({
@@ -180,7 +184,7 @@ describe('the flight-rules sign-in log lines', () => {
 
       expect(response.statusCode).toBe(404);
       expect(response.body).not.toContain(atlassianCode);
-      Logged.expectNoSecret(served);
+      SignInLogCheck.expectNoSecret(served);
     },
   );
 });

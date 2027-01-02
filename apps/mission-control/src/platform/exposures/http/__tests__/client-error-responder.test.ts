@@ -14,13 +14,18 @@ const addressSchema = z.object({ port: z.number() });
 
 const requestLine = `GET /unserved?code=${secret} HTTP/1.1\r\nHost: dash.test\r\n`;
 
+const listeningServerPropsSchema = z.object({
+  app: z.custom<ZodFastifyInstance>(),
+});
+
 /** A listening server logging at `trace`, and what it logged. */
 class ListeningServer {
   readonly log = new CapturedLog();
 
   readonly app: ZodFastifyInstance;
 
-  constructor(app: ZodFastifyInstance) {
+  constructor(props: z.input<typeof listeningServerPropsSchema>) {
+    const { app } = listeningServerPropsSchema.parse(props);
     this.app = app;
     this.log.attach(app);
   }
@@ -48,7 +53,7 @@ class ListeningServer {
       config: { corsOrigins: [], environment: 'test', logLevel: 'trace' },
       modules: [],
     }).build();
-    const server = new ListeningServer(app);
+    const server = new ListeningServer({ app });
     await app.listen({ host: '127.0.0.1', port: 0 });
     return server;
   }
