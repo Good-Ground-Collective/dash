@@ -24,6 +24,7 @@ export class ReadyBench {
         memoryTotalBytes: 1,
         daemonVersion: '1.0.0',
         plugins,
+        tasks: { ready: true, chat: true, agents: true },
       },
       processes: null,
       harnesses: null,

@@ -20,8 +20,14 @@ class ResearchBox {
     return ResearchBox.box().getByRole('switch', { name: 'Local network' });
   }
 
-  static async chooseChat(question: string): Promise<void> {
+  /** Opens Tasks and waits for hydration, before which typed text is lost and a click does nothing. */
+  static async open(): Promise<void> {
     await page.goto('/tasks');
+    await page.waitForLoadState('networkidle');
+  }
+
+  static async chooseChat(question: string): Promise<void> {
+    await ResearchBox.open();
     await ResearchBox.box().getByLabel('Question').fill(question);
     await ResearchBox.box().getByRole('radio', { name: 'Chat' }).check();
   }
@@ -51,7 +57,7 @@ test.beforeEach(async () => {
 });
 
 test('the switch shows only for a chat, and is off', async () => {
-  await page.goto('/tasks');
+  await ResearchBox.open();
   await expect(
     ResearchBox.box().getByRole('radio', { name: 'Research' }),
   ).toBeChecked();

@@ -2,12 +2,14 @@ import { z } from 'zod';
 
 import type { GithubAppInstallationGrant } from '#src/agent-profiles/contracts/github-app-minting.ts';
 import type { AgentGithubGrants } from '#src/agent-profiles/services/agent-github-grants/agent-github-grants.ts';
-import { ObjectiveMissionScope } from '#src/missions/services/objective-mission-scope/objective-mission-scope.ts';
 import type { MissionObjective } from '#src/tasks/missions/contracts/mission-objective.ts';
-import type { MissionReadinessCheck } from '#src/tasks/missions/contracts/mission-readiness-check.ts';
+import type {
+  ChatBlockingReadinessCheck,
+  MissionReadinessFinding,
+} from '#src/tasks/missions/contracts/mission-readiness-check.ts';
 import type { MissionReadinessResult } from '#src/tasks/missions/contracts/mission-readiness.ts';
 import type { ProposedMission } from '#src/tasks/missions/contracts/proposed-mission.ts';
-import { GithubIssueReference } from '#src/tasks/missions/definitions/github-issue-reference/github-issue-reference.ts';
+import { objectiveRepositories } from '#src/tasks/missions/services/objective-repositories/objective-repositories.ts';
 
 const permissionList = new Intl.ListFormat('en-GB', { type: 'conjunction' });
 
@@ -18,17 +20,28 @@ const agentGithubCheckPropsSchema = z.object({
 /**
  * The agent's GitHub identity can push branches and open pull requests in the repositories the
  * objective names. For GitHub work it can also write issues, and organization projects for an
- * initiative.
+ * initiative. Whatever fails it also stops a preparation chat.
  */
-export class AgentGithubCheck implements MissionReadinessCheck {
+export class AgentGithubCheck implements ChatBlockingReadinessCheck {
   readonly id = 'github';
+  readonly blocksChatWhenUnanswered = true;
   private readonly grants: AgentGithubGrants;
 
   constructor(props: z.input<typeof agentGithubCheckPropsSchema>) {
     this.grants = agentGithubCheckPropsSchema.parse(props).grants;
   }
 
-  async run(mission: ProposedMission): Promise<MissionReadinessResult> {
+  async run(mission: ProposedMission): Promise<MissionReadinessFinding> {
+    const result = await this.judge(mission);
+
+    return result.status === 'fail'
+      ? { ...result, chatBlocker: result.detail ?? undefined }
+      : result;
+  }
+
+  private async judge(
+    mission: ProposedMission,
+  ): Promise<MissionReadinessResult> {
     const grant = await this.grants.of({
       workspaceId: mission.workspaceId,
       agentProfileId: mission.agent.id,
@@ -84,6 +97,22 @@ export class AgentGithubCheck implements MissionReadinessCheck {
     return { status: 'pass', detail: null };
   }
 
+  /**
+   * An epic is checked against its own repository only, even when a ticket of it lives in another
+   * repository. An initiative is checked against the repositories of its open tickets and its open
+   * epics. A Jira objective names none.
+   */
+  private static targets(objective: MissionObjective): string[] {
+    if (objective.level === 'epic') {
+      const repository = objectiveRepositories.own(objective);
+      return repository === null ? [] : [repository];
+    }
+    return objectiveRepositories.namedBy([
+      ...objective.tickets,
+      ...objective.epics,
+    ]);
+  }
+
   /** The permissions the objective's work needs and the installation has no write access to. */
   private static lacking(
     permissions: GithubAppInstallationGrant['permissions'],
@@ -108,25 +137,5 @@ export class AgentGithubCheck implements MissionReadinessCheck {
     return needed
       .filter(({ access }) => access !== 'write')
       .map(({ name }) => name);
-  }
-
-  /**
-   * An epic is checked against its own repository only, the one its mission scope
-   * (`ObjectiveMissionScope`) names, even when a ticket of it lives in another repository. An
-   * initiative is checked against the repositories of its open tickets and its open epics. A Jira
-   * objective names none.
-   */
-  private static targets(objective: MissionObjective): string[] {
-    if (objective.level === 'epic') {
-      const repository = ObjectiveMissionScope.of(objective)?.repository;
-      return repository === undefined ? [] : [repository];
-    }
-    const open = [...objective.tickets, ...objective.epics].filter(
-      ({ state }) => state === 'open',
-    );
-    const named = open.flatMap(
-      ({ url }) => GithubIssueReference.of(url)?.repository ?? [],
-    );
-    return [...new Set(named)].toSorted();
   }
 }

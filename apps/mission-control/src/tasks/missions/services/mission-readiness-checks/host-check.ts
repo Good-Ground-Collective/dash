@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import { macOperatingSystem } from '#src/benches/definitions/bench-operating-system/bench-operating-system.ts';
-import type { MissionReadinessCheck } from '#src/tasks/missions/contracts/mission-readiness-check.ts';
+import type { ChatIgnoredReadinessCheck } from '#src/tasks/missions/contracts/mission-readiness-check.ts';
 import type { MissionReadinessResult } from '#src/tasks/missions/contracts/mission-readiness.ts';
 import type { ProposedMission } from '#src/tasks/missions/contracts/proposed-mission.ts';
 import { MissionSandbox } from '#src/tasks/missions/definitions/mission-sandbox/mission-sandbox.ts';
@@ -23,8 +23,9 @@ const macHostCheckPropsSchema = z.object({
 });
 
 /** A mission marked for the host has a Mac to run on. A warning names what is marked. */
-export class MacHostCheck implements MissionReadinessCheck {
+export class MacHostCheck implements ChatIgnoredReadinessCheck {
   readonly id = 'host';
+  readonly blocksChatWhenUnanswered = false;
   private readonly routing: MissionBenchRouting;
   private readonly capabilities: BenchCapabilities;
 

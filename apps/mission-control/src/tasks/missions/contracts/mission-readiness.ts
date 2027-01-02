@@ -45,12 +45,39 @@ export const missionReadinessResultSchema = z.object({
   detail: z.string().nullable(),
 });
 
+export const missionPreparationSchema = z.object({
+  helps: z
+    .boolean()
+    .describe(
+      'True when planning work is left that a preparation chat could do. Always false for Jira.',
+    ),
+  available: z.boolean().describe('True when a preparation chat can run now.'),
+  reason: z
+    .string()
+    .nullable()
+    .describe('Why a preparation chat can’t run. Null when it can.'),
+  repository: z
+    .string()
+    .nullable()
+    .describe(
+      'The `owner/name` a preparation chat would work in: the epic’s own, or the one an initiative’s open epics share. Otherwise null.',
+    ),
+  suggestedRepositories: z
+    .array(z.string())
+    .describe(
+      'The repositories of an initiative’s open epics to choose from when they share none. Otherwise empty.',
+    ),
+});
+
 export const missionReadinessResponseSchema = z.object({
   ready: z.boolean().describe('True when no check fails.'),
   checks: z.array(
     missionReadinessResultSchema.extend({
       id: z.enum(missionReadinessCheckIds),
     }),
+  ),
+  preparation: missionPreparationSchema.describe(
+    'Whether to offer a chat that does the planning work left on the objective.',
   ),
 });
 

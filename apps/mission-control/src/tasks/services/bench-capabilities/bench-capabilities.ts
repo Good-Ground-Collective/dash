@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
+import type { BenchState } from '#src/benches/contracts/bench-state.ts';
 import type { BenchStateRepository } from '#src/benches/repositories/bench-states/bench-state-repository.ts';
 import type { ReportedCapabilities } from '#src/tasks/services/bench-capabilities/reported-capabilities.ts';
 
@@ -34,6 +35,11 @@ export class ReportedBenchCapabilities implements BenchCapabilities {
             workspaceId: principal.workspaceId,
             benchId: principal.benchId,
           });
+    return ReportedBenchCapabilities.reportedIn(state);
+  }
+
+  /** What a held bench state says the daemon reported in its latest `bench.info`. A bench with no state, that never reported, or that reported without saying, can do none of the work, and has no known `os` unless it reported one. */
+  static reportedIn(state: BenchState | null): ReportedCapabilities {
     const reported = state?.info?.tasks;
     return {
       chat: reported?.chat === true,

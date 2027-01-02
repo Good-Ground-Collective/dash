@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { ServicePrincipal } from '#src/auth/contracts/principal.ts';
 import type { BenchState } from '#src/benches/contracts/bench-state.ts';
@@ -16,7 +16,13 @@ const colleaguesPersonal = { personal: true, ownerUserId: colleague };
 
 /** Runs the check over a ready desk bench, changed as a test says. */
 class BenchRun {
-  static of(
+  /** The mission's row alone. */
+  static async of(props: Parameters<typeof BenchRun.finding>[0] = {}) {
+    const { chatBlocker: _chat, ...row } = await BenchRun.finding(props);
+    return row;
+  }
+
+  static finding(
     props: {
       bench?: Partial<TaskBenchView>;
       free?: number;
@@ -197,5 +203,85 @@ describe('AgentBenchCheck and a Personal bench', () => {
         account: { personal: true },
       }),
     ).resolves.toEqual({ status: 'pass', detail: null });
+  });
+});
+
+describe('AgentBenchCheck and a preparation chat', () => {
+  const noAgents: BenchState = {
+    ...ReadyBench.state(),
+    info: {
+      ...ReadyBench.state().info!,
+      tasks: { ready: true, chat: true, agents: false },
+    },
+  };
+
+  it('lets a chat run on a bench too crowded for the mission', async () => {
+    await expect(BenchRun.finding({ free: 1 })).resolves.toEqual({
+      status: 'fail',
+      detail: '“Desk” has 1 free slot and the mission needs 2.',
+      chatBlocker: undefined,
+    });
+  });
+
+  it('stops a chat on a bench with no free slot', async () => {
+    await expect(BenchRun.finding({ free: 0 })).resolves.toMatchObject({
+      chatBlocker: '“Desk” has no free slot for a chat.',
+    });
+  });
+
+  it('ignores the mission’s slot count', async () => {
+    const proposed = mission({ ticketsInFlight: 9 });
+
+    await expect(
+      BenchRun.finding({ proposed, free: 1 }),
+    ).resolves.toMatchObject({ chatBlocker: undefined });
+  });
+
+  it('stops a chat on a bench that can’t run agents and leaves the row', async () => {
+    await expect(BenchRun.finding({ state: noAgents })).resolves.toEqual({
+      status: 'pass',
+      detail: null,
+      chatBlocker: '“Desk” can’t run agents.',
+    });
+  });
+
+  it('reads the bench state once for the chat and the plugin', async () => {
+    const ports = ReadyBench.ports();
+    const find = vi.spyOn(ports.states, 'find');
+
+    await new AgentBenchCheck(ports).run(mission());
+
+    expect(find).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not require the flight-rules plugin for a chat', async () => {
+    await expect(
+      BenchRun.finding({ state: ReadyBench.state([]) }),
+    ).resolves.toMatchObject({ status: 'warn', chatBlocker: undefined });
+  });
+});
+
+describe('AgentBenchCheck stopping a preparation chat with the mission', () => {
+  it.each([
+    ['an offline bench', { bench: { online: false } }, '“Desk” is offline.'],
+    [
+      'a bench that can’t run chats',
+      { bench: { chat: false } },
+      '“Desk” can’t run chats.',
+    ],
+    [
+      'no bench at all',
+      { proposed: mission({ agent: { ...mission().agent, benches: [] } }) },
+      'No bench is chosen and neither the agent nor you have a default bench.',
+    ],
+    [
+      'a bench outside the workspace',
+      { proposed: mission({ benchId: missionFixtureIds.laptop }) },
+      'That bench is not in this workspace.',
+    ],
+  ])('stops a chat on %s', async (_name, change, blocker) => {
+    await expect(BenchRun.finding(change)).resolves.toMatchObject({
+      chatBlocker: blocker,
+    });
   });
 });
