@@ -27,6 +27,14 @@ type chatSpy struct {
 	ackCalls         int
 	deltaCalls       int
 	downloadedImages []string
+
+	// optionsErrors are answered to the next reports of session options, one
+	// each, and optionsDown fails every one. heldOptions, when set, holds the
+	// next report until it is closed.
+	optionsErrors []error
+	optionsDown   bool
+	heldOptions   chan struct{}
+	options       []dash.SessionOptions
 }
 
 func (l *spyLink) FetchChatMessages(ctx context.Context, taskID, claimID string, take dash.MessageTake) (dash.ChatMessages, error) {
@@ -83,6 +91,43 @@ func (l *spyLink) ReportDeltas(ctx context.Context, taskID, claimID, text string
 		return ctx.Err()
 	}
 	return l.Link.ReportDeltas(ctx, taskID, claimID, text)
+}
+
+func (l *spyLink) ReportSessionOptions(ctx context.Context, taskID, claimID string, options dash.SessionOptions) error {
+	l.chat.mu.Lock()
+	l.chat.options = append(l.chat.options, options)
+	held := l.chat.heldOptions
+	l.chat.heldOptions = nil
+	var fail error
+	if len(l.chat.optionsErrors) > 0 {
+		fail, l.chat.optionsErrors = l.chat.optionsErrors[0], l.chat.optionsErrors[1:]
+	}
+	if l.chat.optionsDown {
+		fail = errors.New("the link to Dash is out of reach")
+	}
+	l.chat.mu.Unlock()
+
+	if held != nil {
+		<-held
+	}
+	if fail != nil {
+		return fail
+	}
+	return l.Link.ReportSessionOptions(ctx, taskID, claimID, options)
+}
+
+// optionsAttempts are the reports of session options the Supervisor sent,
+// whether or not Dash got them.
+func (l *spyLink) optionsAttempts() []dash.SessionOptions {
+	l.chat.mu.Lock()
+	defer l.chat.mu.Unlock()
+	return slices.Clone(l.chat.options)
+}
+
+func (l *spyLink) setOptionsDown(down bool) {
+	l.chat.mu.Lock()
+	defer l.chat.mu.Unlock()
+	l.chat.optionsDown = down
 }
 
 func (l *spyLink) FetchTaskImage(ctx context.Context, taskID, claimID, sha256 string) (dash.TaskImage, error) {

@@ -31,6 +31,9 @@ type Link interface {
 	ReportTranscript(ctx context.Context, taskID, claimID string, entries []dash.TranscriptEntry) error
 	// ReportDeltas shows the owner the text the agent just wrote, storing none.
 	ReportDeltas(ctx context.Context, taskID, claimID, text string) error
+	// ReportSessionOptions tells Dash what a chat's session offers, replacing
+	// what it was told before.
+	ReportSessionOptions(ctx context.Context, taskID, claimID string, options dash.SessionOptions) error
 	// FetchTaskImage downloads an image the owner attached to a message.
 	FetchTaskImage(ctx context.Context, taskID, claimID, sha256 string) (dash.TaskImage, error)
 }

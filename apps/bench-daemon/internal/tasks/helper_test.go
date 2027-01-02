@@ -287,6 +287,8 @@ func runHelper(behaviour string) int {
 		return conversation(stdin, out, taskID, true)
 	case "flood":
 		return flood()
+	case scripted:
+		return runScripted(stdin, out, taskID)
 	case "answer-then-idle-on-release":
 		return answerThenIdleOnRelease(stdin, out, taskID)
 	}

@@ -17,6 +17,7 @@ type chatRecord struct {
 	stored     []StoredLine
 	deltas     []string
 	images     map[string]fakeImage
+	options    []dash.SessionOptions
 	acked      []string
 	nextNumber int
 }

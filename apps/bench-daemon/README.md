@@ -1051,9 +1051,10 @@ Some things are lost with no note:
 The credentials reach the runner through its environment, and the GitHub token
 also through the token file described below. They are not written to the ledger
 or the start line, and the daemon masks them in everything it relays from the
-runner: the chat's text, deltas and tool lines, the answer and the errors. It
-masks every token it has fetched since it started, so a resumed chat does not
-repeat one that an earlier runner held.
+runner: the chat's text, deltas and tool lines, the models and slash commands
+its session offers, the model it runs on, the answer and the errors. It masks
+every token it has fetched since it started, so a resumed chat does not repeat
+one that an earlier runner held.
 
 A run also writes to its mailbox and heartbeat outbox: its answer document,
 permission prompts, questions, artifacts and notes. The daemon masks the same
