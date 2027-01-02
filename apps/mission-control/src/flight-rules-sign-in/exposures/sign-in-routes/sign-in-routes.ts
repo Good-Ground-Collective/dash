@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import {
   signInCallbackQuerySchema,
+  signInRenewalRequestSchema,
   signInStartQuerySchema,
   signInTokenAnswerSchema,
   signInTokenRequestSchema,
@@ -19,8 +20,9 @@ const bodyLimitBytes = 32 * 1024;
 const signInRoutesPropsSchema = z.object({ flow: z.custom<SignInFlow>() });
 
 /**
- * `GET /oauth/flight-rules/atlassian/start`, `GET .../callback` and `POST .../token`. No Dash
- * account is needed. The GETs serve no HEAD, which would count a call and make a ticket.
+ * `GET /oauth/flight-rules/atlassian/start`, `GET .../callback`, `POST .../token` and
+ * `POST .../refresh`. No Dash account is needed. The GETs serve no HEAD, which would count a
+ * call and make a ticket.
  */
 export class SignInRoutes {
   private readonly flow: SignInFlow;
@@ -41,6 +43,7 @@ export class SignInRoutes {
     });
     this.registerPages(app);
     this.registerToken(app);
+    this.registerRefresh(app);
   }
 
   private registerPages(app: ZodFastifyInstance): void {
@@ -82,6 +85,24 @@ export class SignInRoutes {
         },
       },
       async (request) => this.flow.token(request.body),
+    );
+  }
+
+  private registerRefresh(app: ZodFastifyInstance): void {
+    app.post(
+      '/oauth/flight-rules/atlassian/refresh',
+      {
+        config: RouteWrites.machine(
+          'flight-rules on a person’s computer renews its login',
+        ),
+        bodyLimit: bodyLimitBytes,
+        errorHandler: this.answers.json,
+        schema: {
+          body: signInRenewalRequestSchema,
+          response: { 200: signInTokenAnswerSchema },
+        },
+      },
+      async (request) => this.flow.renew(request.body),
     );
   }
 }

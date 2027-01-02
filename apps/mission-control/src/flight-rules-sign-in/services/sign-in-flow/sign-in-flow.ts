@@ -10,14 +10,18 @@ import {
 } from '@dash/integrations-core';
 import { z } from 'zod';
 
+import type { SignInLoginContents } from '#src/flight-rules-sign-in/contracts/sign-in-login.ts';
 import type {
   SignInCallbackQuery,
+  SignInRenewalRequest,
   SignInStartQuery,
   SignInTokenAnswer,
   SignInTokenRequest,
 } from '#src/flight-rules-sign-in/contracts/sign-in-requests.ts';
+import type { SignInStep } from '#src/flight-rules-sign-in/contracts/sign-in-step.ts';
 import {
   AtlassianUnavailableError,
+  SignInEndedError,
   SignInRefusedError,
 } from '#src/flight-rules-sign-in/errors.ts';
 import {
@@ -57,6 +61,12 @@ const scopes = [
   'read:content-details:confluence',
 ] as const;
 
+/** A grant with all a login needs. */
+type RenewableGrant = ScopedUserGrant & {
+  refreshToken: string;
+  accessTokenExpiresAt: string;
+};
+
 const signInFlowPropsSchema = z.object({
   signIn: z.custom<OauthSignIn>(),
   appId: z.string().min(1).describe('The client ID of the Atlassian app.'),
@@ -71,6 +81,11 @@ export interface SignInFlow {
   callback(query: SignInCallbackQuery): string;
   /** Exchanges the code in a ticket for the computer that holds its verifier, in one try. */
   token(request: SignInTokenRequest): Promise<SignInTokenAnswer>;
+  /**
+   * Renews a login this app's sign-in issued, for the computer that holds its verifier, in one
+   * try. The new login keeps the id of the old one.
+   */
+  renew(request: SignInRenewalRequest): Promise<SignInTokenAnswer>;
 }
 
 /** The sign-in through one Atlassian app. */
@@ -127,51 +142,88 @@ export class AtlassianSignInFlow implements SignInFlow {
     const { code, challenge, nonce } = this.ticket.open(request);
     this.throttle.count([{ limit: 'token' }, { limit: 'ticket', nonce }]);
 
-    const grant = await this.exchange({ code, nonce });
-    if (grant.refreshToken === null || grant.accessTokenExpiresAt === null) {
-      throw new AtlassianUnavailableError({
-        failure: new SignInAnswerUnexpectedError({
-          provider: 'jira',
-          status: 200,
-        }),
-      });
-    }
-
-    return {
-      accessToken: grant.accessToken,
-      expiresAt: grant.accessTokenExpiresAt,
-      scope: grant.scope,
-      login: this.login.issue({
-        loginId: randomUUID(),
-        appId: this.appId,
-        challenge,
-        refreshToken: grant.refreshToken,
-      }),
-    };
+    const { codeVerifier } = this.pkce.pairFor(nonce);
+    const grant = await this.grantFrom({
+      step: 'sign-in',
+      ask: () => this.signIn.exchangeCode({ code, codeVerifier }),
+    });
+    return this.answerWith({ grant, loginId: randomUUID(), challenge });
   }
 
-  private async exchange(props: {
-    code: string;
-    nonce: string;
-  }): Promise<ScopedUserGrant> {
-    const { codeVerifier } = this.pkce.pairFor(props.nonce);
+  async renew(request: SignInRenewalRequest): Promise<SignInTokenAnswer> {
+    const { loginId, challenge, refreshToken } = this.openLogin(request);
+    this.throttle.count([{ limit: 'renewal' }, { limit: 'login', loginId }]);
+
+    const grant = await this.grantFrom({
+      step: 'renewal',
+      ask: () => this.signIn.renewGrant({ refreshToken }),
+    });
+    return this.answerWith({ grant, loginId, challenge });
+  }
+
+  /** Throws `SignInEndedError` for a login that does not open, or is for another Atlassian app. */
+  private openLogin(request: SignInRenewalRequest): SignInLoginContents {
     try {
-      return await this.signIn.exchangeCode({
-        code: props.code,
-        codeVerifier,
-      });
+      const contents = this.login.open(request);
+      if (contents.appId === this.appId) {
+        return contents;
+      }
+    } catch (error) {
+      if (!(error instanceof SignInRefusedError)) {
+        throw error;
+      }
+    }
+    throw new SignInEndedError();
+  }
+
+  private async grantFrom(props: {
+    step: SignInStep;
+    ask: () => Promise<ScopedUserGrant>;
+  }): Promise<RenewableGrant> {
+    const { step } = props;
+    try {
+      const grant = await props.ask();
+      const { refreshToken, accessTokenExpiresAt } = grant;
+      if (refreshToken === null || accessTokenExpiresAt === null) {
+        throw new SignInAnswerUnexpectedError({
+          provider: 'jira',
+          status: 200,
+        });
+      }
+      return { ...grant, refreshToken, accessTokenExpiresAt };
     } catch (error) {
       if (error instanceof GrantRevokedError) {
-        throw new SignInRefusedError();
+        throw step === 'renewal'
+          ? new SignInEndedError()
+          : new SignInRefusedError();
       }
       if (
         error instanceof SignInTimedOutError ||
         error instanceof SignInUnreachableError ||
         error instanceof SignInAnswerUnexpectedError
       ) {
-        throw new AtlassianUnavailableError({ failure: error });
+        throw new AtlassianUnavailableError({ step, failure: error });
       }
       throw error;
     }
+  }
+
+  private answerWith(props: {
+    grant: RenewableGrant;
+    loginId: string;
+    challenge: string;
+  }): SignInTokenAnswer {
+    const { grant, loginId, challenge } = props;
+    return {
+      accessToken: grant.accessToken,
+      expiresAt: grant.accessTokenExpiresAt,
+      scope: grant.scope,
+      login: this.login.issue({
+        loginId,
+        appId: this.appId,
+        challenge,
+        refreshToken: grant.refreshToken,
+      }),
+    };
   }
 }

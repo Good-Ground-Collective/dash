@@ -275,17 +275,18 @@ describe('the flight-rules sign-in when Atlassian or the request fails', () => {
 });
 
 describe('the flight-rules sign-in unserved routes', () => {
-  it.each(['start', 'callback', 'token'])(
+  it.each(['start', 'callback', 'token', 'refresh'])(
     'answers 404 for %s without the settings',
     async (route) => {
       await served.stop();
       served = new ServedSignIn({ settings: null });
       const app = await served.server();
+      const posted = route === 'token' || route === 'refresh';
 
       const response = await app.inject({
-        method: route === 'token' ? 'POST' : 'GET',
+        method: posted ? 'POST' : 'GET',
         url: `${signInPath}/${route}?code=${atlassianCode}`,
-        ...(route === 'token' && {
+        ...(posted && {
           headers: { 'content-type': 'application/json' },
           payload: '{not json',
         }),
