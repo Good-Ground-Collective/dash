@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+import { githubConnectStatusSchema } from '#lib/api/github-connect/github-connect-contracts.ts';
+import { RepositoryChoices } from '#lib/repository-picker/repository-choices.ts';
+
+class Connected {
+  static repository(fullName: string, archived?: boolean) {
+    return { fullName, defaultBranch: 'main', archived };
+  }
+}
+
+const { connections } = githubConnectStatusSchema.parse({
+  account: null,
+  connections: [
+    {
+      repositories: [
+        Connected.repository('orchard/sync'),
+        Connected.repository('orchard/old', true),
+        Connected.repository('orchard/app'),
+      ],
+    },
+    { suspended: true, repositories: [Connected.repository('paused/app')] },
+    { suspended: false, repositories: [Connected.repository('Orchard/Sync')] },
+  ],
+});
+
+const repositories = ['orchard/app', 'orchard/sync', 'orchard/web'];
+
+describe('RepositoryChoices', () => {
+  it('lists each repository once, without archived or suspended ones', () => {
+    expect(RepositoryChoices.listed(connections)).toEqual([
+      'orchard/app',
+      'Orchard/Sync',
+    ]);
+  });
+
+  it('puts the suggested ones first, in their order, once each', () => {
+    expect(
+      RepositoryChoices.suggestedFirst({
+        repositories,
+        suggested: ['Orchard/Web', 'orchard/sync', 'orchard/web', 'other/repo'],
+      }),
+    ).toEqual(['orchard/web', 'orchard/sync', 'orchard/app']);
+  });
+
+  it.each([
+    { title: 'a listed name in any case', name: 'Orchard/APP', found: true },
+    { title: 'a name that is not listed', name: 'orchard/gone', found: false },
+    { title: 'no name', name: '', found: false },
+  ])('spells $title as the list does', ({ name, found }) => {
+    expect(RepositoryChoices.spelling({ repositories, name })).toBe(
+      found ? 'orchard/app' : '',
+    );
+  });
+});

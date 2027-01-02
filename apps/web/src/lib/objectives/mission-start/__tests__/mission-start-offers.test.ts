@@ -41,8 +41,13 @@ class Offers {
           account: null,
           connections: [
             {
+              suspended: false,
               repositories: [
-                { fullName: 'orchard/sync', defaultBranch: 'trunk' },
+                {
+                  fullName: 'orchard/sync',
+                  defaultBranch: 'trunk',
+                  archived: false,
+                },
               ],
             },
           ],
@@ -106,6 +111,10 @@ class Offers {
 describe('MissionStartOffers.of', () => {
   it('branches an epic from its repository’s default branch', () => {
     expect(Offers.of({})?.baseBranch).toBe('trunk');
+  });
+
+  it('offers the connected repositories to a picker', () => {
+    expect(Offers.of({})?.repositories).toEqual(['orchard/sync']);
   });
 
   it('offers nothing for a done objective', () => {
