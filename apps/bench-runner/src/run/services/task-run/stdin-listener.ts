@@ -57,7 +57,7 @@ export class StdinListener {
         void this.deliver({ abort, chat, message: parsed.data });
       } else if (parsed.data.type === 'messages.done') {
         const { askId } = parsed.data;
-        void chat.passedOn().then(() => {
+        void chat.afterEarlierInput().then(() => {
           this.props.stepMessages.answered(askId);
         });
       } else if (
@@ -66,7 +66,7 @@ export class StdinListener {
         parsed.data.type === 'stop'
       ) {
         const { type } = parsed.data;
-        void chat.passedOn().then(() => {
+        void chat.afterEarlierInput().then(() => {
           this.control(type, controls);
         });
       } else {

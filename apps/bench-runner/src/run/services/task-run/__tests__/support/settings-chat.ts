@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import { z } from 'zod';
 
 import type { MessageSettings } from '#src/protocol/contracts/settings/message-settings.schema.ts';
 import { SdkFixtures } from '#src/run/services/sdk-message-translator/__tests__/support/sdk-fixtures.ts';
@@ -31,6 +32,21 @@ export const readingAhead: ScriptStep[] = [
   { awaitInputEnd: true },
 ];
 
+const settingsChatPropsSchema = z.object({
+  onSettings: z
+    .custom<(call: SettingsCall) => Promise<void>>()
+    .optional()
+    .describe('How the session answers a change.'),
+  commands: z
+    .custom<CommandRunner>()
+    .optional()
+    .describe('What runs the commands of the run, in place of the usual one.'),
+  steps: z
+    .custom<ScriptStep[]>()
+    .default(twoTurns)
+    .describe('The script the session plays.'),
+});
+
 /** A chat run on a scripted session, under faked timers, that is sent messages with settings. */
 export class SettingsChat {
   readonly query: ScriptedQuery;
@@ -39,17 +55,10 @@ export class SettingsChat {
   done: Promise<number> = Promise.resolve(0);
   private readonly checked = Promise.withResolvers<void>();
 
-  constructor(
-    props: {
-      onSettings?: (call: SettingsCall) => Promise<void>;
-      commands?: CommandRunner;
-      steps?: ScriptStep[];
-    } = {},
-  ) {
-    const { onSettings, commands, steps = twoTurns } = props;
-    this.query = new ScriptedQuery(
-      onSettings === undefined ? { steps } : { steps, onSettings },
-    );
+  constructor(props: z.input<typeof settingsChatPropsSchema> = {}) {
+    const { onSettings, commands, steps } =
+      settingsChatPropsSchema.parse(props);
+    this.query = new ScriptedQuery({ steps, onSettings });
     const versionCheck = { assertSupported: () => this.checked.promise };
     this.harness = new TaskHarness(
       commands === undefined

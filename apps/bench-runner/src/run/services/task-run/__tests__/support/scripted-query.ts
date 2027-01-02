@@ -32,6 +32,18 @@ export type ScriptStep =
   | { hang: true }
   | { throw: string };
 
+const scriptedQueryPropsSchema = z.object({
+  steps: z.custom<ScriptStep[]>().describe('The script the session plays.'),
+  interruptError: z
+    .string()
+    .optional()
+    .describe('What an interrupt is rejected with; absent means it succeeds.'),
+  onSettings: z
+    .custom<(call: SettingsCall) => Promise<void>>()
+    .default(() => () => Promise.resolve())
+    .describe('How the session answers a change; by default at once.'),
+});
+
 /** A stand-in for the SDK's `query()` that plays a script and honours the abort controller. */
 export class ScriptedQuery {
   readonly calls: {
@@ -52,15 +64,12 @@ export class ScriptedQuery {
   private readonly interruptError: string | undefined;
   private readonly onSettings: (call: SettingsCall) => Promise<void>;
 
-  constructor(props: {
-    steps: ScriptStep[];
-    interruptError?: string;
-    /** How the session answers a change; by default at once. */
-    onSettings?: (call: SettingsCall) => Promise<void>;
-  }) {
-    this.steps = props.steps;
-    this.interruptError = props.interruptError;
-    this.onSettings = props.onSettings ?? (() => Promise.resolve());
+  constructor(props: z.input<typeof scriptedQueryPropsSchema>) {
+    const { steps, interruptError, onSettings } =
+      scriptedQueryPropsSchema.parse(props);
+    this.steps = steps;
+    this.interruptError = interruptError;
+    this.onSettings = onSettings;
   }
 
   /** Lets a script waiting on `awaitRelease` go on; each call frees one such step. */

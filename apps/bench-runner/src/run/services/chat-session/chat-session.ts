@@ -30,7 +30,7 @@ export interface ChatSession {
    */
   interrupt(): Promise<void>;
   /** Resolves once the messages and interrupts handed over before this call were passed on. */
-  passedOn(): Promise<void>;
+  afterEarlierInput(): Promise<void>;
   /**
    * Plays every SDK message of the session as protocol lines. Each `result` ends one turn, not
    * the session. Ends when the run aborts, the SDK stops, `observe` returns a failure, the mission

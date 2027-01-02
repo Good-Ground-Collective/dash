@@ -5,13 +5,18 @@ import { json } from 'node:stream/consumers';
 
 import { z } from 'zod';
 
-const requestSchema = z.object({
-  model: z.string(),
-  stream: z.boolean().optional(),
-  tools: z.array(z.object({ name: z.string().optional() })).default([]),
-  output_config: z.object({ effort: z.string().optional() }).optional(),
-  messages: z.array(z.object({ role: z.string(), content: z.unknown() })),
-});
+const requestSchema = z
+  .object({
+    model: z.string(),
+    stream: z.boolean().optional(),
+    tools: z.array(z.object({ name: z.string().optional() })).default([]),
+    output_config: z.object({ effort: z.string().optional() }).optional(),
+    messages: z.array(z.object({ role: z.string(), content: z.unknown() })),
+  })
+  .transform(({ output_config: outputConfig, ...request }) => ({
+    ...request,
+    effort: outputConfig?.effort,
+  }));
 
 type MessagesRequest = z.output<typeof requestSchema>;
 
@@ -76,7 +81,7 @@ export class StubMessagesApi {
     if (asked.tools.length > 0) {
       this.requests.push({
         model: asked.model,
-        effort: asked.output_config?.effort,
+        effort: asked.effort,
       });
     }
     if (asked.stream !== true) {

@@ -70,10 +70,10 @@ export class AgentChatSession implements ChatSession {
   private idleTimer: NodeJS.Timeout | null = null;
   private idleFired = false;
   private missionOver = false;
-  /** Settles once everything handed over so far has been passed on, in the order it came. */
-  private handedOver: Promise<unknown> = Promise.resolve();
+  /** Settles once every message and interrupt so far has been passed on, in the order it came. */
+  private inputChain: Promise<unknown> = Promise.resolve();
   /** The messages received and not yet queued, each waiting its turn or on its settings. */
-  private arriving = 0;
+  private unqueuedMessages = 0;
   private sessionId: string | undefined;
   private readonly turn = new ChatTurnState();
   private readonly spend = new ChatSpend();
@@ -112,10 +112,10 @@ export class AgentChatSession implements ChatSession {
     this.props.mission?.messageReceived();
 
     const receivedAt = Date.now();
-    this.arriving += 1;
+    this.unqueuedMessages += 1;
     return this.inOrder(async () => {
       await this.props.settings.apply(message.settings, receivedAt);
-      this.arriving -= 1;
+      this.unqueuedMessages -= 1;
       return this.props.queue.push(message);
     });
   }
@@ -127,7 +127,7 @@ export class AgentChatSession implements ChatSession {
     await answered;
   }
 
-  passedOn(): Promise<void> {
+  afterEarlierInput(): Promise<void> {
     return this.inOrder(() => undefined);
   }
 
@@ -237,8 +237,8 @@ export class AgentChatSession implements ChatSession {
    * event loop, so that the SDK has read a queued message before anything is asked after it.
    */
   private inOrder<T>(step: () => T | Promise<T>): Promise<T> {
-    const done = this.handedOver.then(step);
-    this.handedOver = done.then(() => setImmediate());
+    const done = this.inputChain.then(step);
+    this.inputChain = done.then(() => setImmediate());
     return done;
   }
 
@@ -300,8 +300,8 @@ export class AgentChatSession implements ChatSession {
 
   /** Closes the input of a mission that is over, after any message still on its way in. */
   private async endMissionInput(): Promise<void> {
-    while (this.arriving > 0) {
-      await this.handedOver;
+    while (this.unqueuedMessages > 0) {
+      await this.inputChain;
     }
     this.missionOver = true;
     this.props.queue.close();
@@ -309,7 +309,7 @@ export class AgentChatSession implements ChatSession {
 
   /** Whether a message is still to be read: queued, or still on its way to the queue. */
   private messageWaiting(): boolean {
-    return this.arriving > 0 || this.props.queue.hasUnread();
+    return this.unqueuedMessages > 0 || this.props.queue.hasUnread();
   }
 
   private life(): ChatLife {
