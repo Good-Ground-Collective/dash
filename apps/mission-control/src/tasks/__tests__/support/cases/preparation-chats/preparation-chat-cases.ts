@@ -22,7 +22,7 @@ const mission = { kind: 'chat', mission: MissionFixtures.ASKED } as const;
 
 const objectiveThread = TaskFixtures.thread({ scopeKind, scopeId });
 
-/** Preparation chats: storing them, keeping one open per objective, and what else they leave alone. */
+/** Preparation chats: storing and finding them, keeping one open per objective, and what else they leave alone. */
 export class PreparationChatCases {
   static define(world: () => TaskWorld): void {
     PreparationChatCases.storesTheObjective(world);
@@ -32,6 +32,8 @@ export class PreparationChatCases {
     PreparationChatCases.leavesOtherObjectivesAlone(world);
     PreparationChatCases.takesOneBesideAMission(world);
     PreparationChatCases.leavesRoomForAMission(world);
+    PreparationChatCases.findsTheOpenChat(world);
+    PreparationChatCases.findsNoEndedOrOtherChat(world);
   }
 
   private static newThreadTask() {
@@ -148,6 +150,46 @@ export class PreparationChatCases {
           objectiveId,
         }),
       ).toMatchObject({ mission: MissionFixtures.ASKED });
+    });
+  }
+
+  private static findsTheOpenChat(world: () => TaskWorld): void {
+    it('finds the open preparation chat of the objective', async () => {
+      const first = await TaskQueueing.queue(world(), preparation);
+
+      await expect(
+        world().preparationChats.findOpen({
+          workspaceId: foundingWorkspaceId,
+          objectiveId,
+        }),
+      ).resolves.toEqual({ threadId: first.threadId, taskId: first.id });
+    });
+  }
+
+  private static findsNoEndedOrOtherChat(world: () => TaskWorld): void {
+    it('finds no chat that has ended, or of another objective or workspace', async () => {
+      const first = await TaskQueueing.queue(world(), preparation);
+      const find = (place: { workspaceId: string; objectiveId: string }) =>
+        world().preparationChats.findOpen(place);
+
+      await expect(
+        find({
+          workspaceId: foundingWorkspaceId,
+          objectiveId: 'E_another',
+        }),
+      ).resolves.toBeNull();
+      await expect(
+        find({ workspaceId: taskIds.otherWorkspace, objectiveId }),
+      ).resolves.toBeNull();
+
+      await world().tasks.cancelQueued({
+        workspaceId: foundingWorkspaceId,
+        taskId: first.id,
+        now: TaskFixtures.after(1),
+      });
+      await expect(
+        find({ workspaceId: foundingWorkspaceId, objectiveId }),
+      ).resolves.toBeNull();
     });
   }
 }

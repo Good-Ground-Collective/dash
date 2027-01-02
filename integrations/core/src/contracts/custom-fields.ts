@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import type { SiteLogin } from '#src/contracts/site-login/site-login.ts';
+
 /** A field a person can map onto Dash's priority or due date, in any tracker's terms. */
 export const mappableFieldSchema = z.object({
   id: z.string().min(1),
@@ -32,15 +34,11 @@ export interface CustomFieldReader {
 }
 
 /**
- * An extension for trackers whose fields belong to a site, read with the email and API token a
- * person gave for it.
+ * An extension for trackers whose fields belong to a site, read with a login for it.
  */
 export interface SiteFieldReader {
   /** With `spaceKey`, leaves out the fields the tracker says don't apply to that space. */
-  mappableFields(query: {
-    site: string;
-    email: string;
-    token: string;
-    spaceKey?: string;
-  }): Promise<readonly MappableField[]>;
+  mappableFields(
+    query: { site: string; spaceKey?: string } & SiteLogin,
+  ): Promise<readonly MappableField[]>;
 }

@@ -37,27 +37,29 @@ import {
 const keyBatchSize = 50;
 const ideaIssueType = 'idea';
 
-const jiraTaskTrackerPropsSchema = jiraConnectionPropsSchema.extend({
-  followedKeys: z
-    .array(jiraIssueKeySchema)
-    .describe(
-      'Keys of the ideas or epics the caller follows. Only these, what links to them and their children are read.',
-    ),
-  fieldMapping: z
-    .object({
-      bySpace: z.record(
-        z.string(),
-        z.object({
-          priorityFieldId: z.string().min(1).optional(),
-          dueDateFieldId: z.string().min(1).nullish(),
-        }),
+const jiraTaskTrackerPropsSchema = jiraConnectionPropsSchema.and(
+  z.object({
+    followedKeys: z
+      .array(jiraIssueKeySchema)
+      .describe(
+        'Keys of the ideas or epics the caller follows. Only these, what links to them and their children are read.',
       ),
-    })
-    .default({ bySpace: {} })
-    .describe(
-      'The fields each space’s tickets take priority and due date from. Epics and ideas always use Jira’s own.',
-    ),
-});
+    fieldMapping: z
+      .object({
+        bySpace: z.record(
+          z.string(),
+          z.object({
+            priorityFieldId: z.string().min(1).optional(),
+            dueDateFieldId: z.string().min(1).nullish(),
+          }),
+        ),
+      })
+      .default({ bySpace: {} })
+      .describe(
+        'The fields each space’s tickets take priority and due date from. Epics and ideas always use Jira’s own.',
+      ),
+  }),
+);
 
 interface EpicGathering {
   epics: Map<string, JiraIssue>;
@@ -73,7 +75,7 @@ interface EpicGathering {
  * `droppedKeys`, on the tracker and on the snapshot, instead of failing the read. Records are identified by Jira's issue id,
  * which survives renames and moves; keys only build links and queries. Ideas are
  * found by issue type, so the caller passes one list of keys. The query's installation and
- * account are not used: the site and credentials come from construction. Each search
+ * account are not used: the site and login come from construction. Each search
  * follows its pages up to a cap, and a search the cap cut short marks the snapshot truncated.
  * Read-only.
  */
@@ -90,8 +92,8 @@ export class JiraTaskTracker implements TaskTracker {
     this.site = valid.site;
     this.followedKeys = valid.followedKeys;
     this.fieldMapping = valid.fieldMapping;
-    this.jira = new HttpJiraSearch(valid);
-    this.fieldLookup = new HttpJiraFieldLookup(valid);
+    this.jira = new HttpJiraSearch(props);
+    this.fieldLookup = new HttpJiraFieldLookup(props);
   }
 
   /** The followed keys the most recent successful read skipped. Replaced whole when a read completes, so it is never a partial list. */

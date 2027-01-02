@@ -1072,6 +1072,13 @@
       "when": 1798863548674,
       "tag": "0157_task_preparation",
       "breakpoints": true
+    },
+    {
+      "idx": 158,
+      "version": "7",
+      "when": 1798883763027,
+      "tag": "0158_jira_app_install",
+      "breakpoints": true
     }
   ]
 }

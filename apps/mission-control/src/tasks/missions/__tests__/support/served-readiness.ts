@@ -10,10 +10,12 @@ import {
   otherWorkspaceId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { StoredObjectiveDependencyCycles } from '#src/objectives/services/objective-dependency-cycles/objective-dependency-cycles.ts';
+import { ListedRepositories } from '#src/tasks/missions/__tests__/support/listed-repositories.ts';
 import { missionFixtureIds } from '#src/tasks/missions/__tests__/support/proposed-mission-fixtures.ts';
 import { ReadyBench } from '#src/tasks/missions/__tests__/support/ready-bench.ts';
 import { StoredTickets } from '#src/tasks/missions/__tests__/support/stored-tickets.ts';
 import { TaskMissionsModule } from '#src/tasks/missions/module.ts';
+import { CheckedWorkRepositories } from '#src/tasks/missions/services/work-repositories/work-repositories.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
@@ -106,7 +108,12 @@ export class ServedReadiness {
             : null,
       },
       grants: { of: async () => ({ state: 'not_connected' }) },
+      repositories: new CheckedWorkRepositories({
+        grants: { of: async () => ({ state: 'not_connected' }) },
+        listed: ListedRepositories.of([]),
+      }),
       missions: { start: async () => Promise.reject(new Error('unused')) },
+      preparations: { start: async () => Promise.reject(new Error('unused')) },
       doneSweep: { run: async () => 0 },
       controls: ServedReadiness.unusedControls(),
       chats: { forObjective: async () => Promise.reject(new Error('unused')) },

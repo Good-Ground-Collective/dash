@@ -14,21 +14,27 @@ import {
   jiraAdminWebhookSchema,
   jiraCreatedWebhookSchema,
 } from '#src/contracts/jira-admin-webhooks/jira-admin-webhook.ts';
-import { jiraConnectionPropsSchema } from '#src/contracts/jira-connection.ts';
+import {
+  jiraApiTokenConnectionSchema,
+  jiraFetchSchema,
+} from '#src/contracts/jira-connection.ts';
 import { unresolvedHostErrorSchema } from '#src/contracts/jira-myself.ts';
 
 const provider = 'jira';
 
 const webhooksPath = '/rest/webhooks/1.0/webhook';
 
-const jiraAdminWebhooksPropsSchema = jiraConnectionPropsSchema.extend({
-  timeoutMs: z
-    .number()
-    .int()
-    .positive()
-    .default(10_000)
-    .describe('How long Atlassian has to answer before the call gives up.'),
-});
+const jiraAdminWebhooksPropsSchema = jiraApiTokenConnectionSchema.and(
+  z.object({
+    fetch: jiraFetchSchema,
+    timeoutMs: z
+      .number()
+      .int()
+      .positive()
+      .default(10_000)
+      .describe('How long Atlassian has to answer before the call gives up.'),
+  }),
+);
 
 /**
  * A site's webhooks through Jira's admin REST API, which takes an email and API token but only
@@ -38,15 +44,16 @@ const jiraAdminWebhooksPropsSchema = jiraConnectionPropsSchema.extend({
  */
 export class JiraAdminWebhooks implements SiteWebhookAdmin {
   private readonly site: string;
+  private readonly baseUrl: string;
   private readonly authorization: string;
   private readonly fetcher: typeof fetch;
   private readonly timeoutMs: number;
 
   constructor(props: z.input<typeof jiraAdminWebhooksPropsSchema>) {
     const parsed = jiraAdminWebhooksPropsSchema.parse(props);
-    const basic = Buffer.from(`${parsed.email}:${parsed.token}`);
     this.site = parsed.site;
-    this.authorization = `Basic ${basic.toString('base64')}`;
+    this.baseUrl = parsed.baseUrl;
+    this.authorization = parsed.authorization;
     this.fetcher = parsed.fetch;
     this.timeoutMs = parsed.timeoutMs;
   }
@@ -118,7 +125,7 @@ export class JiraAdminWebhooks implements SiteWebhookAdmin {
     body?: z.output<typeof jiraAdminWebhookBodySchema>;
   }): Promise<Response> {
     try {
-      return await this.fetcher(`https://${this.site}${props.path}`, {
+      return await this.fetcher(`${this.baseUrl}${props.path}`, {
         method: props.method,
         headers: {
           accept: 'application/json',

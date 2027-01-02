@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
-import { jiraConnectionPropsSchema } from '#src/contracts/jira-connection.ts';
+import {
+  type JiraConnection,
+  jiraConnectionPropsSchema,
+} from '#src/contracts/jira-connection.ts';
 import {
   JiraResponseUnreadableError,
   JiraUnreachableError,
@@ -28,37 +31,37 @@ export interface JiraRestReader {
 }
 
 export class HttpJiraRestReader implements JiraRestReader {
-  private readonly site: string;
-  private readonly authorization: string;
+  private readonly connection: JiraConnection;
   private readonly fetcher: typeof fetch;
 
   constructor(props: z.input<typeof jiraConnectionPropsSchema>) {
     const valid = jiraConnectionPropsSchema.parse(props);
-    this.site = valid.site;
+    this.connection = valid;
     this.fetcher = valid.fetch;
-    this.authorization = `Basic ${Buffer.from(`${valid.email}:${valid.token}`).toString('base64')}`;
   }
 
   async get<Schema extends z.ZodType>(
     path: string,
     schema: Schema,
   ): Promise<z.output<Schema>> {
+    const { site, baseUrl, authorization, redirectPolicy } = this.connection;
     let response: Response;
 
     try {
-      response = await this.fetcher(`https://${this.site}/rest/api/3${path}`, {
+      response = await this.fetcher(`${baseUrl}/rest/api/3${path}`, {
         headers: {
-          authorization: this.authorization,
+          authorization,
           accept: 'application/json',
         },
+        ...redirectPolicy,
       });
     } catch (cause) {
-      throw new JiraUnreachableError({ site: this.site, cause });
+      throw new JiraUnreachableError({ site, cause });
     }
 
     const failure = await JiraResponseFailure.failureOf({
       response,
-      site: this.site,
+      site,
     });
     if (failure !== null) {
       throw failure;
@@ -67,7 +70,7 @@ export class HttpJiraRestReader implements JiraRestReader {
     try {
       return schema.parse(await response.json());
     } catch (cause) {
-      throw new JiraResponseUnreadableError({ site: this.site, cause });
+      throw new JiraResponseUnreadableError({ site, cause });
     }
   }
 
@@ -92,7 +95,7 @@ export class HttpJiraRestReader implements JiraRestReader {
       }
     }
     throw new JiraResponseUnreadableError({
-      site: this.site,
+      site: this.connection.site,
       cause: new RangeError(
         `${path} did not end within ${String(maxPages)} pages`,
       ),

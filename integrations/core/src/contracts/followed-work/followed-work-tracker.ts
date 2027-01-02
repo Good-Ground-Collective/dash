@@ -1,3 +1,4 @@
+import type { SiteLogin } from '#src/contracts/site-login/site-login.ts';
 import type { TrackerSnapshot } from '#src/contracts/task-tracker-records.ts';
 
 /**
@@ -22,11 +23,11 @@ export interface FollowedWorkFieldMapping {
  * provider's budget for the credential is used up.
  */
 export interface FollowedWorkTracker {
-  read(props: {
-    site: string;
-    email: string;
-    token: string;
-    followedKeys: readonly string[];
-    fieldMapping?: FollowedWorkFieldMapping | undefined;
-  }): Promise<TrackerSnapshot>;
+  read(
+    props: {
+      site: string;
+      followedKeys: readonly string[];
+      fieldMapping?: FollowedWorkFieldMapping | undefined;
+    } & SiteLogin,
+  ): Promise<TrackerSnapshot>;
 }

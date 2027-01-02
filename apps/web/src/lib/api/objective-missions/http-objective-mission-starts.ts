@@ -10,6 +10,9 @@ import {
   type MissionReadiness,
   missionReadinessSchema,
   type MissionStartRequest,
+  type PreparationChat,
+  preparationChatSchema,
+  type PreparationStartRequest,
   type StartedMission,
   startedMissionSchema,
 } from '#lib/api/objective-missions/objective-mission-contracts.ts';
@@ -39,7 +42,7 @@ export interface MissionReadinessQuery {
   ticketsInFlight: number;
 }
 
-/** Starting a mission on an initiative or epic. Failures are `MissionControlError`s. */
+/** Starting a mission or a preparation chat on an initiative or epic. Failures are `MissionControlError`s. */
 export interface ObjectiveMissionStarts {
   missionReadiness(props: {
     id: string;
@@ -50,9 +53,14 @@ export interface ObjectiveMissionStarts {
     id: string;
     request: MissionStartRequest;
   }): Promise<StartedMission>;
+  /** Starts a preparation chat, or answers with the objective's open one. */
+  prepare(props: {
+    id: string;
+    request: PreparationStartRequest;
+  }): Promise<PreparationChat>;
 }
 
-/** Calls Mission Control's mission readiness and start routes with credentials. */
+/** Calls Mission Control's mission readiness, start and prepare routes with credentials. */
 export class HttpObjectiveMissionStarts implements ObjectiveMissionStarts {
   private readonly endpoint: MissionControlEndpoint;
   private readonly fetcher: typeof fetch;
@@ -93,16 +101,7 @@ export class HttpObjectiveMissionStarts implements ObjectiveMissionStarts {
     request: MissionStartRequest;
   }): Promise<StartedMission> {
     const path = `objectives/${encodeURIComponent(props.id)}/mission/start`;
-    const response = await this.fetcher(this.endpoint.url(path), {
-      method: 'POST',
-      credentials: 'include',
-      headers: {
-        accept: 'application/json',
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify(props.request),
-      signal: AbortSignal.timeout(this.timeoutMs),
-    });
+    const response = await this.post({ path, body: props.request });
     const running = await this.runningThreadId(response);
     if (running !== null) {
       throw new MissionAlreadyRunningError({ path, threadId: running });
@@ -111,6 +110,32 @@ export class HttpObjectiveMissionStarts implements ObjectiveMissionStarts {
       path,
       response,
       schema: startedMissionSchema,
+    });
+  }
+
+  async prepare(props: {
+    id: string;
+    request: PreparationStartRequest;
+  }): Promise<PreparationChat> {
+    const path = `objectives/${encodeURIComponent(props.id)}/mission/prepare`;
+    const response = await this.post({ path, body: props.request });
+    return this.endpoint.read({
+      path,
+      response,
+      schema: preparationChatSchema,
+    });
+  }
+
+  private post(props: { path: string; body: object }): Promise<Response> {
+    return this.fetcher(this.endpoint.url(props.path), {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        accept: 'application/json',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(props.body),
+      signal: AbortSignal.timeout(this.timeoutMs),
     });
   }
 

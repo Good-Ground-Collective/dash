@@ -2,6 +2,7 @@ import type { AgentProfile } from '#lib/api/agent-profiles/agent-profile-contrac
 import type { ObjectiveMissionStarts } from '#lib/api/objective-missions/http-objective-mission-starts.ts';
 import type {
   MissionReadiness,
+  PreparationChat,
   StartedMission,
 } from '#lib/api/objective-missions/objective-mission-contracts.ts';
 import type { ObjectiveSync } from '#lib/api/objective-sync/http-objective-sync.ts';
@@ -52,5 +53,9 @@ class SilentStarts implements ObjectiveMissionStarts {
 
   startMission(): Promise<StartedMission> {
     return Promise.reject(new Error('a mission was started'));
+  }
+
+  prepare(): Promise<PreparationChat> {
+    return Promise.reject(new Error('a preparation chat was started'));
   }
 }

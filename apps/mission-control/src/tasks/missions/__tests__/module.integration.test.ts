@@ -15,6 +15,8 @@ import {
   objectiveSyncTable,
 } from '#src/objectives/repositories/objective-records/objective-records-table.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
+import { InMemoryAgentGithubGrants } from '#src/tasks/__tests__/support/agents/in-memory-agent-github-grants.ts';
+import { DatabaseTaskQueue } from '#src/tasks/__tests__/support/services/database-task-queue.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TasksDatabase } from '#src/tasks/__tests__/support/tasks-database.ts';
 import { startedMissionSchema } from '#src/tasks/missions/contracts/mission-start-routes.ts';
@@ -113,7 +115,7 @@ class MissionServer {
               profiles: new DrizzleAgentProfileRepository({ database }),
               assignments: new DrizzleAgentProfileBenchRepository({ database }),
             }),
-            githubGrants: { of: async () => ({ state: 'not_connected' }) },
+            githubGrants: new InMemoryAgentGithubGrants(),
             tokenSelection: store.claudeTokens.selection,
             claudeTokenLabels: new StoredClaudeTokenLabels({
               tokens: store.claudeTokens.tokens,
@@ -122,7 +124,10 @@ class MissionServer {
           objectives: {
             dependencyCycles: { find: async () => [], findIn: async () => [] },
           },
-          tasks: { changes: new ListenedTaskChanges() },
+          tasks: {
+            changes: new ListenedTaskChanges(),
+            queue: new DatabaseTaskQueue({ store }),
+          },
         }),
       ],
     }).build();

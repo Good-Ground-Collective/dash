@@ -11,7 +11,7 @@ import {
   startedMissionSchema,
 } from '#src/tasks/missions/contracts/mission-start-routes.ts';
 import { MissionAlreadyRunningError } from '#src/tasks/missions/errors.ts';
-import type { MissionStart } from '#src/tasks/missions/services/mission-start/mission-start.ts';
+import type { MissionStart } from '#src/tasks/missions/starts/services/mission-start/mission-start.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const missionStartRoutesPropsSchema = z.object({

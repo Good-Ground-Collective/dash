@@ -5,12 +5,14 @@ import type {
 } from '#lib/api/objective-missions/http-objective-mission-starts.ts';
 import {
   baseBranchSchema,
+  type MissionPreparation,
   type MissionReadiness,
   type MissionReadinessCheck,
   ticketsInFlightSchema,
   trustedLoginSchema,
 } from '#lib/api/objective-missions/objective-mission-contracts.ts';
 import type { ObjectiveSync } from '#lib/api/objective-sync/http-objective-sync.ts';
+import { MissionPreparationOffers } from '#lib/objectives/mission-start/mission-preparation-offers.ts';
 import { MissionRunDefaults } from '#lib/objectives/mission-start/mission-run-defaults.ts';
 import type { MissionStartOffer } from '#lib/objectives/mission-start/mission-start-offers.ts';
 import {
@@ -54,6 +56,8 @@ export class MissionStartDraftSvelte {
   logins = $state<string[]>([]);
   baseBranch = $state('');
   tickets = $state<number | null>(null);
+  /** The repository picked for a preparation chat, `''` while none is. */
+  repository = $state('');
   private readonly starts: ObjectiveMissionStarts;
   private readonly ticketSync: MissionTicketSync;
   private ticketsChosen = false;
@@ -122,6 +126,21 @@ export class MissionStartDraftSvelte {
     return this.checks.length === 0
       ? [{ id: 'bench', check: null }]
       : this.checks.map((check) => ({ id: check.id, check }));
+  }
+
+  get preparation(): MissionPreparation | null {
+    return MissionPreparationOffers.of({
+      provider: this.offer.provider,
+      preparation: this.answer?.preparation,
+    });
+  }
+
+  get canPrepare(): boolean {
+    return MissionPreparationOffers.canPrepare({
+      offered: this.preparation,
+      checked: this.readinessKey !== null && !this.checking,
+      repository: this.repository,
+    });
   }
 
   /** Whether the answered checks leave the mission to run on a Mac, once the person agrees. */

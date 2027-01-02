@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { createdTaskSchema } from '#src/tasks/contracts/task-routes.ts';
 import { HarnessPeople } from '#src/tasks/__tests__/support/people/harness-people.ts';
 import { TasksHarness } from '#src/tasks/__tests__/support/tasks-harness.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const unknownId = '00000000-0000-4000-8000-00000000dead';
 const question = 'Which queue?';
-const stranger = '00000000-0000-4000-8000-0000000000a9';
 
 let harness: TasksHarness;
 let deskId: string;
@@ -86,6 +87,42 @@ describe('POST /api/tasks', () => {
 
     expect(foreign.statusCode).toBe(404);
     expect(anonymous.statusCode).toBe(401);
+  });
+});
+
+describe('POST /api/tasks with preparation fields', () => {
+  it('takes no repository, title or preparation objective from the request', async () => {
+    const preparationObjectiveId = 'PVT_launch';
+
+    const answer = await harness.request({
+      method: 'POST',
+      url: '/api/tasks',
+      payload: {
+        question,
+        benchId: deskId,
+        repository: 'acme/app',
+        title: 'Prepare epic 12',
+        preparationObjectiveId,
+      },
+    });
+
+    const { thread, task } = createdTaskSchema.parse(answer.body);
+    await expect(harness.storedTask(task.id)).resolves.toMatchObject({
+      repository: null,
+      preparationObjectiveId: null,
+    });
+    await expect(
+      harness.world.threads.find({
+        workspaceId: foundingWorkspaceId,
+        threadId: thread.id,
+      }),
+    ).resolves.toMatchObject({ title: question, repository: null });
+    await expect(
+      harness.world.preparationChats.findOpen({
+        workspaceId: foundingWorkspaceId,
+        objectiveId: preparationObjectiveId,
+      }),
+    ).resolves.toBeNull();
   });
 });
 
@@ -290,53 +327,5 @@ describe('retrying with no body', () => {
 
     expect(retried.statusCode).toBe(201);
     expect(retried.body).toMatchObject({ benchId: otherId });
-  });
-});
-
-describe('the agent refusals of the task routes', () => {
-  it('answers 404 to create, follow-up and retry as an unknown agent', async () => {
-    const { threadId, taskId } = await harness.startedTask({
-      question: 'Which queue?',
-      benchId: deskId,
-    });
-    await harness.request({
-      method: 'POST',
-      url: `/api/tasks/${taskId}/cancel`,
-    });
-    const payload = { question: 'And why?', agentId: stranger };
-
-    const answers = await Promise.all(
-      [
-        { url: '/api/tasks', payload },
-        { url: `/api/tasks/threads/${threadId}/follow-ups`, payload },
-        { url: `/api/tasks/${taskId}/retry`, payload: { agentId: stranger } },
-      ].map((request) => harness.request({ method: 'POST', ...request })),
-    );
-
-    for (const answer of answers) {
-      expect(answer).toMatchObject({
-        statusCode: 404,
-        body: { code: 'AGENT_PROFILE_NOT_FOUND' },
-      });
-    }
-  });
-
-  it('answers 409 for a bench the agent is not assigned to', async () => {
-    const spareId = await harness.pairBench({ benchId: 'spare' });
-    const agentId = harness.agents.add({
-      benchIds: [spareId],
-      defaultBenchId: spareId,
-    });
-
-    const answer = await harness.request({
-      method: 'POST',
-      url: '/api/tasks',
-      payload: { question: 'Which queue?', benchId: deskId, agentId },
-    });
-
-    expect(answer).toMatchObject({
-      statusCode: 409,
-      body: { code: 'BENCH_NOT_ASSIGNED' },
-    });
   });
 });

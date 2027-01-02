@@ -10,6 +10,15 @@ export const knownTaskSandboxModes = ['container', 'host'] as const;
 /** What a task may reach: the internet alone, or the bench and its local network as well. The wire accepts any other value, and a reader treats one it does not know as `internet`, never as `local`. */
 export const knownTaskNetworkModes = ['internet', 'local'] as const;
 
+/** The effort levels a chat can ask for today. The wire accepts any other level, and a reader treats one it does not know as absent, which is Claude Code's default. */
+export const knownTaskEffortLevels = [
+  'low',
+  'medium',
+  'high',
+  'xhigh',
+  'max',
+] as const;
+
 /** The states a running task reports. The wire accepts any other state, so a newer bench never breaks an older reader. */
 export const knownTaskStates = [
   'starting',
@@ -78,8 +87,11 @@ export const taskSummaryMax = 500;
 /** The longest failure message, in characters. */
 export const taskFailureMessageMax = 2000;
 
-/** The longest open string for a kind, work type, sandbox mode, network mode, state, failure code, rate-limit status or rate-limit type, in characters. */
+/** The longest open string for a kind, work type, sandbox mode, network mode, effort level, state, failure code, rate-limit status or rate-limit type, in characters. */
 export const taskOpenStringMax = 64;
+
+/** The longest model name, in characters. */
+export const taskModelMax = 256;
 
 /** The most tickets a mission has in flight at once. */
 export const taskMissionTicketsInFlightMax = 20;

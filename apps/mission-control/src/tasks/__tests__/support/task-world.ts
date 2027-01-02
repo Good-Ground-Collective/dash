@@ -1,6 +1,7 @@
 import type { SessionStarters } from '#src/questions/repositories/session-starters/session-starters.ts';
 import type { TaskClaudeTokens } from '#src/tasks/__tests__/support/claude-tokens/task-claude-tokens.ts';
 import type { BenchSlotRepository } from '#src/tasks/slots/repositories/bench-slots/bench-slot-repository.ts';
+import type { PreparationChatRepository } from '#src/tasks/repositories/preparation-chats/preparation-chat-repository.ts';
 import type { ResearchThreadRepository } from '#src/tasks/repositories/research-threads/research-thread-repository.ts';
 import type { TaskChatMessageRepository } from '#src/tasks/repositories/task-chat-messages/task-chat-message-repository.ts';
 import type { TaskImageRepository } from '#src/tasks/repositories/task-images/task-image-repository.ts';
@@ -16,6 +17,7 @@ export interface TaskWorld {
   threads: ResearchThreadRepository;
   tasks: TaskRepository;
   chatTasks: ChatTaskRepository;
+  preparationChats: PreparationChatRepository;
   missionRunControls: MissionRunControlRepository;
   settings: TaskSettingsRepository;
   transcript: TaskTranscriptRepository;

@@ -5,10 +5,14 @@ import { TaskMessages } from '#src/messages/task/__tests__/support/task-messages
 import { taskAssigned } from '#src/messages/task/task-messages.js';
 import {
   taskMissionTicketsInFlightMax,
+  knownTaskEffortLevels,
   knownTaskWorkTypes,
+  taskModelMax,
+  taskOpenStringMax,
   taskSlotsMax,
 } from '#src/messages/task/task-vocabulary.js';
 
+const fixtures = await SharedFixtures.load(taskAssigned);
 const validate = await SharedFixtures.compileJsonSchema(taskAssigned);
 
 const mission = { scope: 'epic', id: '1197', ticketsInFlight: 1 };
@@ -90,4 +94,83 @@ describe('task.assigned work', () => {
       });
     },
   );
+});
+
+describe('task.assigned model', () => {
+  it.each([
+    'claude-opus-5-6',
+    'opus',
+    'opus[1m]',
+    'us.anthropic.claude-sonnet-4-5-20250929-v1:0',
+    'claude-opus-4-1@20250805',
+    'arn:aws:bedrock:us-east-1:123456789012:inference-profile/us.anthropic.claude-sonnet-4-5-20250929-v1:0',
+    'm'.repeat(taskModelMax),
+  ])('parses the model %s, in Zod and in the JSON Schema', (model) => {
+    expect(Assignment.verdicts({ model })).toEqual({
+      zod: true,
+      jsonSchema: true,
+    });
+  });
+
+  it.each([
+    ['an empty model', ''],
+    ['a model past the limit', 'm'.repeat(taskModelMax + 1)],
+    ['a leading dash', '-opus'],
+    ['a space', 'claude opus'],
+    ['a trailing newline', 'opus\n'],
+    ['a semicolon', 'opus;id'],
+    ['a dollar sign', 'opus$HOME'],
+    ['a backtick', 'opus`id`'],
+    ['a pipe', 'opus|id'],
+    ['a quote', "opus'"],
+    ['a backslash', 'opus\\x'],
+  ])('fails to parse %s, in Zod and in the JSON Schema', (_name, model) => {
+    expect(Assignment.verdicts({ model })).toEqual({
+      zod: false,
+      jsonSchema: false,
+    });
+  });
+});
+
+describe('task.assigned effort', () => {
+  it('knows five levels', () => {
+    expect(knownTaskEffortLevels).toEqual([
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max',
+    ]);
+  });
+
+  it.each([...knownTaskEffortLevels, 'ultra'])(
+    'parses the effort %s, in Zod and in the JSON Schema',
+    (effort) => {
+      expect(Assignment.verdicts({ effort })).toEqual({
+        zod: true,
+        jsonSchema: true,
+      });
+    },
+  );
+
+  it.each([
+    ['an empty effort', ''],
+    ['an effort past the limit', 'e'.repeat(taskOpenStringMax + 1)],
+  ])('fails to parse %s, in Zod and in the JSON Schema', (_name, effort) => {
+    expect(Assignment.verdicts({ effort })).toEqual({
+      zod: false,
+      jsonSchema: false,
+    });
+  });
+});
+
+describe('task.assigned from a 1.6 sender', () => {
+  it('parses a full message unchanged, in Zod and in the JSON Schema', () => {
+    const full = fixtures.find(({ file }) => file === 'valid/full-1-6.json');
+    const message = structuredClone(full?.message);
+
+    expect(taskAssigned.schema.parse(message)).toStrictEqual(full?.message);
+    expect(validate(message)).toBe(true);
+    expect(message).toStrictEqual(full?.message);
+  });
 });

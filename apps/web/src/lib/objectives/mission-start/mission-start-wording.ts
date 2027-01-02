@@ -30,6 +30,7 @@ export interface ReadinessFix {
 /** The Start mission sheet's words. */
 export class MissionStartWording {
   static readonly TRIGGER = 'Start mission';
+  static readonly PREPARE = 'Prepare in chat';
   static readonly HOST_PILL = 'Host';
   static readonly HOST_SWITCH = 'Run on Mac';
   static readonly HOST_SWITCH_NAME = 'Run on Mac, outside a container';

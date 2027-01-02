@@ -146,7 +146,7 @@ export class MixedIdCases {
       {
         route: 'POST /objectives/:id/mission/start',
         detail: 'own epic, another workspace’s agent',
-        arrange: (stage) => AgentArrangements.chattingBenches(stage),
+        arrange: (stage) => AgentArrangements.preparingAgent(stage),
         call: (t, own) => ({
           url: '/objectives/E_shared/mission/start',
           payload: {
@@ -155,6 +155,32 @@ export class MixedIdCases {
             trustedLogins: ['someone'],
             baseBranch: 'main',
             ticketsInFlight: 1,
+          },
+        }),
+      },
+      {
+        route: 'POST /objectives/:id/mission/prepare',
+        detail: 'own epic, another workspace’s agent',
+        arrange: (stage) => AgentArrangements.preparingAgent(stage),
+        call: (t, own) => ({
+          url: '/objectives/E_shared/mission/prepare',
+          payload: { benchId: own.id(10), agentId: t.id(30) },
+        }),
+      },
+      {
+        route: 'POST /objectives/:id/mission/prepare',
+        detail: 'own initiative, another workspace’s repository',
+        arrange: (stage) => AgentArrangements.choosingRepository(stage),
+        refusal: {
+          status: [422],
+          because: 'the repository is not one of the caller’s workspace',
+        },
+        call: (t, own) => ({
+          url: '/objectives/N_shared/mission/prepare',
+          payload: {
+            benchId: own.id(10),
+            agentId: own.id(30),
+            repository: `${t.marker}-org/store`,
           },
         }),
       },

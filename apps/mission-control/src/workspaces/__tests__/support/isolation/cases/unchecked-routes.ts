@@ -70,6 +70,12 @@ export const machineRoutes = {
     'the artifact origin’s deployment-wide key; the web origin decides who reads',
   'POST /integrations/jira/webhooks/:hookId':
     'Jira’s signature under the hook’s secret; the hook’s record holds its workspace',
+  'POST /integrations/jira/app/events':
+    'Atlassian’s signed token; an install belongs to a site, not to a workspace',
+  'POST /integrations/jira/app/token':
+    'Atlassian’s signed token; an install belongs to a site, not to a workspace',
+  'POST /integrations/jira/app/uninstall':
+    'Atlassian’s signed token; an install belongs to a site, not to a workspace',
   'POST /integrations/github/webhooks':
     'GitHub’s signature; the installation’s connection holds its workspace',
 } satisfies Readonly<Record<string, string>>;

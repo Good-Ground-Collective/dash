@@ -97,6 +97,7 @@ export class CheckedMissionReadiness implements MissionReadiness {
       workspaceId,
       objective,
       agent,
+      pickedRepository: request.repository,
       benchId: request.benchId,
       claudeTokenId: request.claudeTokenId,
       ticketsInFlight,
@@ -147,7 +148,7 @@ export class CheckedMissionReadiness implements MissionReadiness {
       helps: findings.some(({ preparationHelps }) => preparationHelps),
       available: reason === null,
       reason,
-      ...objectiveRepositories.forPreparation(mission.objective),
+      ...objectiveRepositories.choiceFor(mission.objective),
     };
   }
 

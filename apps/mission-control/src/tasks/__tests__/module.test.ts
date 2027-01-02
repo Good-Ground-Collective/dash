@@ -148,6 +148,65 @@ describe('the live events of the task routes', () => {
   });
 });
 
+describe('the agent refusals of the task routes', () => {
+  const stranger = '00000000-0000-4000-8000-0000000000a9';
+  let harness: TasksHarness;
+  let deskId: string;
+  beforeEach(async () => {
+    harness = await TasksHarness.start();
+    deskId = await harness.pairBench({ benchId: 'desk' });
+  });
+  afterEach(async () => {
+    await harness.stop();
+  });
+
+  it('answers 404 to create, follow-up and retry as an unknown agent', async () => {
+    const { threadId, taskId } = await harness.startedTask({
+      question: 'Which queue?',
+      benchId: deskId,
+    });
+    await harness.request({
+      method: 'POST',
+      url: `/api/tasks/${taskId}/cancel`,
+    });
+    const payload = { question: 'And why?', agentId: stranger };
+
+    const answers = await Promise.all(
+      [
+        { url: '/api/tasks', payload },
+        { url: `/api/tasks/threads/${threadId}/follow-ups`, payload },
+        { url: `/api/tasks/${taskId}/retry`, payload: { agentId: stranger } },
+      ].map((request) => harness.request({ method: 'POST', ...request })),
+    );
+
+    for (const answer of answers) {
+      expect(answer).toMatchObject({
+        statusCode: 404,
+        body: { code: 'AGENT_PROFILE_NOT_FOUND' },
+      });
+    }
+  });
+
+  it('answers 409 for a bench the agent is not assigned to', async () => {
+    const spareId = await harness.pairBench({ benchId: 'spare' });
+    const agentId = harness.agents.add({
+      benchIds: [spareId],
+      defaultBenchId: spareId,
+    });
+
+    const answer = await harness.request({
+      method: 'POST',
+      url: '/api/tasks',
+      payload: { question: 'Which queue?', benchId: deskId, agentId },
+    });
+
+    expect(answer).toMatchObject({
+      statusCode: 409,
+      body: { code: 'BENCH_NOT_ASSIGNED' },
+    });
+  });
+});
+
 describe('what a bench reports about the Claude token of an agent run', () => {
   let run: Awaited<ReturnType<typeof ClaimedAgentRun.claimed>>;
   beforeEach(async () => {

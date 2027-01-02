@@ -31,6 +31,7 @@ export class ObjectiveCases {
   static writes(): RouteCase[] {
     return [
       ...ObjectiveCases.objectives(),
+      ...ObjectiveCases.missions(),
       ...ObjectiveCases.settings(),
       ...MappingCases.writes(),
     ];
@@ -86,24 +87,6 @@ export class ObjectiveCases {
         call: (t) => ({ url: `${ObjectiveCases.epic(t)}/sync` }),
       },
       {
-        route: 'POST /objectives/:id/mission/start',
-        arrange: (stage) => AgentArrangements.readyBench(stage),
-        call: (t) => ({
-          url: `${ObjectiveCases.epic(t)}/mission/start`,
-          payload: {
-            benchId: t.id(10),
-            agentId: t.id(30),
-            trustedLogins: ['someone'],
-            baseBranch: 'main',
-            ticketsInFlight: 1,
-          },
-        }),
-      },
-      {
-        route: 'POST /objectives/:id/mission/stop',
-        call: (t) => ({ url: `${ObjectiveCases.epic(t)}/mission/stop` }),
-      },
-      {
         route: 'PATCH /objectives/:id/notes/:noteId',
         call: (t) => ({
           url: `/objectives/E_shared/notes/${t.id(41)}`,
@@ -127,6 +110,37 @@ export class ObjectiveCases {
           url: `/objectives/orphans/gone_${t.marker}/resolve`,
           payload: { action: 'delete' },
         }),
+      },
+    ];
+  }
+
+  private static missions(): RouteCase[] {
+    return [
+      {
+        route: 'POST /objectives/:id/mission/start',
+        arrange: (stage) => AgentArrangements.startingAgent(stage),
+        call: (t) => ({
+          url: `${ObjectiveCases.epic(t)}/mission/start`,
+          payload: {
+            benchId: t.id(10),
+            agentId: t.id(30),
+            trustedLogins: ['someone'],
+            baseBranch: 'main',
+            ticketsInFlight: 1,
+          },
+        }),
+      },
+      {
+        route: 'POST /objectives/:id/mission/prepare',
+        arrange: (stage) => AgentArrangements.preparingAgent(stage),
+        call: (t) => ({
+          url: `${ObjectiveCases.epic(t)}/mission/prepare`,
+          payload: { benchId: t.id(10), agentId: t.id(30) },
+        }),
+      },
+      {
+        route: 'POST /objectives/:id/mission/stop',
+        call: (t) => ({ url: `${ObjectiveCases.epic(t)}/mission/stop` }),
       },
     ];
   }

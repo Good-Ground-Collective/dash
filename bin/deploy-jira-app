@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Deploys the Jira app in apps/jira-app to Forge production. `forge deploy`
+# lints first, but deploys anyway when a lint check could not run, so this lints
+# on its own beforehand and stops on a failed lint or a check that did not run.
+# A change that needs every site admin's consent fails that lint.
+# Needs forge on PATH, and FORGE_EMAIL and FORGE_API_TOKEN for the real one.
+# Usage: bin/deploy-jira-app
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/../apps/jira-app"
+
+forge settings set usage-analytics false
+
+status=0
+report=$(forge lint --non-interactive -e production 2>&1) || status=$?
+printf '%s\n' "$report"
+
+cause=''
+if [[ $report == *'Could not perform some linting actions'* ]]; then
+  cause='A forge lint check could not run, so a change that needs consent could go out unnoticed'
+elif ((status != 0)); then
+  cause='forge lint failed, which it also does for a change that needs every site admin to consent'
+fi
+
+if [[ -n $cause ]]; then
+  echo "::error title=Jira app not deployed::$cause. See apps/jira-app/README.md, When a deploy stops."
+  exit 1
+fi
+
+forge deploy --non-interactive -e production

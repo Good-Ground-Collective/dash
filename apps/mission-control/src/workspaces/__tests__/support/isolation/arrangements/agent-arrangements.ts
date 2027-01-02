@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, generateKeyPairSync } from 'node:crypto';
 import { GithubAnswers } from '#src/workspaces/__tests__/support/isolation/arrangements/github-answers.ts';
 import type { CaseStage } from '#src/workspaces/__tests__/support/isolation/cases/contracts/case-stage.ts';
 
@@ -7,9 +7,22 @@ const png = Buffer.from(
   'base64',
 );
 
+const { privateKey } = generateKeyPairSync('rsa', {
+  modulusLength: 2048,
+  privateKeyEncoding: { type: 'pkcs1', format: 'pem' },
+  publicKeyEncoding: { type: 'pkcs1', format: 'pem' },
+});
+
 /** What the bench, agent and task cases need before the target's own member can succeed. */
 export class AgentArrangements {
   static readonly IMAGE = png;
+  /** The GitHub App a case connects, as `githubApp` answers for it. */
+  static readonly APP = {
+    appId: '1',
+    installationId: '2',
+    slug: 'app',
+    privateKey,
+  };
   static readonly IMAGE_SHA = createHash('sha256').update(png).digest('hex');
 
   /** A bench paired with leave to update harnesses, which has reported one Dash tracks. */
@@ -68,6 +81,14 @@ export class AgentArrangements {
         id: 2,
         app_id: 1,
         suspended_at: null,
+        account: {
+          id: 3,
+          login: 'shared-org',
+          type: 'Organization',
+          html_url: 'https://github.com/shared-org',
+        },
+        repository_selection: 'all',
+        html_url: 'https://github.com/settings/installations/2',
         permissions: Object.fromEntries(
           [
             'contents',
@@ -86,6 +107,48 @@ export class AgentArrangements {
       }),
     );
     stage.answering(GithubAnswers.installationToken());
+  }
+
+  /** Has every bench run chats, and connects the agent’s GitHub App, covering the workspace’s repository. */
+  static async preparingAgent(stage: CaseStage): Promise<void> {
+    const { marker } = stage.side;
+    const repository = `${marker}-org/store`;
+    await AgentArrangements.chattingBenches(stage);
+    await AgentArrangements.githubApp(stage);
+    stage.answering(
+      GithubAnswers.at(/\/installation\/repositories/, {
+        total_count: 1,
+        repositories: [
+          {
+            id: 1,
+            full_name: repository,
+            html_url: `https://github.com/${repository}`,
+            default_branch: 'main',
+            archived: false,
+            pushed_at: null,
+          },
+        ],
+      }),
+    );
+    await stage.asMember('PUT /api/agent-profiles/:id/github-app', {
+      url: `/api/agent-profiles/${stage.side.id(30)}/github-app`,
+      payload: AgentArrangements.APP,
+    });
+  }
+
+  /** `readyBench` and `preparingAgent`, as a mission with a repository needs both. */
+  static async startingAgent(stage: CaseStage): Promise<void> {
+    await AgentArrangements.readyBench(stage);
+    await AgentArrangements.preparingAgent(stage);
+  }
+
+  /** `preparingAgent`, with the shared initiative on a Project board and none of its epics open, so that a preparation chat needs a repository chosen. */
+  static async choosingRepository(stage: CaseStage): Promise<void> {
+    await stage.run(
+      `update objective_initiative set url = 'https://github.com/orgs/shared-org/projects/1' where node_id = 'N_shared'`,
+    );
+    await stage.run(`update objective_epic set state = 'closed'`);
+    await AgentArrangements.preparingAgent(stage);
   }
 
   /** Stores an image on the running chat, uploaded as its own member does. */
