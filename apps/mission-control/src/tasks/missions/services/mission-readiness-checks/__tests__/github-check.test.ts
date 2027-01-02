@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { AgentGithubGrant } from '#src/agent-profiles/contracts/agent-github-grant.ts';
+import type { GithubAppInstallationGrant } from '#src/agent-profiles/contracts/github-app-minting.ts';
 import { ProposedMissionFixtures } from '#src/tasks/missions/__tests__/support/proposed-mission-fixtures.ts';
 import type { MissionObjective } from '#src/tasks/missions/contracts/mission-objective.ts';
 import { AgentGithubCheck } from '#src/tasks/missions/services/mission-readiness-checks/github-check.ts';
@@ -26,15 +27,11 @@ class Scenario {
     );
   }
 
-  static without(
-    changes: Partial<
-      Extract<AgentGithubGrant, { state: 'connected' }>['permissions']
-    >,
-  ): AgentGithubGrant {
+  static without(changes: Partial<GithubAppInstallationGrant['permissions']>) {
     return {
       ...connected,
       permissions: { ...connected.permissions, ...changes },
-    };
+    } satisfies AgentGithubGrant;
   }
 
   static initiative(changes: Partial<MissionObjective> = {}) {
@@ -152,6 +149,18 @@ describe('AgentGithubCheck tracker permissions', () => {
     },
   );
 
+  it('names the missing permission before the missing repository', async () => {
+    await expect(
+      Scenario.run(
+        { ...Scenario.without({ issues: null }), repositories: [] },
+        Scenario.initiative(),
+      ),
+    ).resolves.toEqual({
+      status: 'fail',
+      detail: 'The agent’s GitHub App lacks issues: write.',
+    });
+  });
+
   it('asks no organization projects access of a GitHub epic', async () => {
     await expect(
       Scenario.run(Scenario.without({ organizationProjects: null })),
@@ -194,6 +203,35 @@ describe('AgentGithubCheck initiative repositories', () => {
     await expect(
       Scenario.run({ ...connected, repositories: ['acme/web'] }, proposed),
     ).resolves.toEqual({ status: 'pass', detail: null });
+  });
+
+  it('checks the open epics of an initiative that also has tickets', async () => {
+    const proposed = Scenario.initiative({
+      tickets: [ticket()],
+      epics: [epic({ url: 'https://github.com/acme/web/issues/1' })],
+    });
+
+    await expect(Scenario.run(connected, proposed)).resolves.toEqual({
+      status: 'fail',
+      detail: 'The agent’s GitHub App is not installed on acme/web.',
+    });
+  });
+
+  it('ignores the repository of an initiative’s closed ticket', async () => {
+    const proposed = Scenario.initiative({
+      tickets: [
+        ticket(),
+        ticket({
+          url: 'https://github.com/acme/old/issues/2',
+          state: 'closed',
+        }),
+      ],
+    });
+
+    await expect(Scenario.run(connected, proposed)).resolves.toEqual({
+      status: 'pass',
+      detail: null,
+    });
   });
 
   it('warns that an initiative with no tickets or open epics names no repository', async () => {

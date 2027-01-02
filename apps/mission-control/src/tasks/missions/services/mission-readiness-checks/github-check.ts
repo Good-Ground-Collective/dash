@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { AgentGithubGrant } from '#src/agent-profiles/contracts/agent-github-grant.ts';
+import type { GithubAppInstallationGrant } from '#src/agent-profiles/contracts/github-app-minting.ts';
 import type { AgentGithubGrants } from '#src/agent-profiles/services/agent-github-grants/agent-github-grants.ts';
 import { ObjectiveMissionScope } from '#src/missions/services/objective-mission-scope/objective-mission-scope.ts';
 import type { MissionObjective } from '#src/tasks/missions/contracts/mission-objective.ts';
@@ -57,7 +57,10 @@ export class AgentGithubCheck implements MissionReadinessCheck {
       };
     }
 
-    const lacking = AgentGithubCheck.lacking(grant, mission.objective);
+    const lacking = AgentGithubCheck.lacking(
+      grant.permissions,
+      mission.objective,
+    );
     if (lacking.length > 0) {
       return {
         status: 'fail',
@@ -83,7 +86,7 @@ export class AgentGithubCheck implements MissionReadinessCheck {
 
   /** The permissions the objective's work needs and the installation has no write access to. */
   private static lacking(
-    { permissions }: Extract<AgentGithubGrant, { state: 'connected' }>,
+    permissions: GithubAppInstallationGrant['permissions'],
     { provider, level }: MissionObjective,
   ): string[] {
     const tracksOnGithub = provider === 'github';
@@ -110,7 +113,7 @@ export class AgentGithubCheck implements MissionReadinessCheck {
   /**
    * An epic is checked against its own repository only, the one its mission scope
    * (`ObjectiveMissionScope`) names, even when a ticket of it lives in another repository. An
-   * initiative is checked against the repositories of its tickets and its open epics. A Jira
+   * initiative is checked against the repositories of its open tickets and its open epics. A Jira
    * objective names none.
    */
   private static targets(objective: MissionObjective): string[] {
@@ -118,8 +121,10 @@ export class AgentGithubCheck implements MissionReadinessCheck {
       const repository = ObjectiveMissionScope.of(objective)?.repository;
       return repository === undefined ? [] : [repository];
     }
-    const openEpics = objective.epics.filter(({ state }) => state === 'open');
-    const named = [...objective.tickets, ...openEpics].flatMap(
+    const open = [...objective.tickets, ...objective.epics].filter(
+      ({ state }) => state === 'open',
+    );
+    const named = open.flatMap(
       ({ url }) => GithubIssueReference.of(url)?.repository ?? [],
     );
     return [...new Set(named)].toSorted();
