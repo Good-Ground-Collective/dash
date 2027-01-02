@@ -86,6 +86,7 @@ const suite = defineConfig({
         '**/jira-settings.e2e.test.ts',
         '**/github-guests.e2e.test.ts',
         '**/jira-follows.e2e.test.ts',
+        '**/jira-agent-access.e2e.test.ts',
         '**/github-follows.e2e.test.ts',
         '**/second-passkey.e2e.test.ts',
         '**/home.e2e.test.ts',

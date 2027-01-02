@@ -1,0 +1,1 @@
+ALTER TABLE "task" ADD COLUMN "jira_access" jsonb;

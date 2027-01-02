@@ -35,7 +35,10 @@ export interface JiraServiceAccountVault {
   ): Promise<void>;
   /** Throws `JiraServiceAccountSecretUnreadableError` when the secret no longer opens. */
   secret(account: StoredJiraServiceAccount): string;
-  /** Whether the secret still opens. */
+  /**
+   * Whether the account's sealed secret still opens, false where `secret` would throw
+   * `JiraServiceAccountSecretUnreadableError`.
+   */
   secretOpens(account: StoredJiraServiceAccount): boolean;
   /** The kept login, or null when it no longer opens. */
   token(account: StoredJiraServiceAccount): JiraServiceAccountToken | null;

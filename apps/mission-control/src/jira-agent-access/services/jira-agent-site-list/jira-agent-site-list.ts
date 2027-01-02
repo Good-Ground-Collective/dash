@@ -15,7 +15,7 @@ import type {
 } from '#src/jira-agent-access/repositories/jira-app-connections/jira-app-connection-repository.ts';
 import type { JiraAppSites } from '#src/jira-app/services/jira-app-sites/jira-app-sites.ts';
 
-/** What the workspace's agents have on each of its Jira sites. */
+/** What the workspace's agents have on each of its Jira sites, and where the app is installed from. */
 export interface JiraAgentSiteList {
   /** Every site the workspace has connected, or keeps an app connection or a service account for, by address. */
   list(props: { workspaceId: string }): Promise<JiraAgentSites>;
@@ -26,6 +26,7 @@ const storedJiraAgentSiteListPropsSchema = z.object({
   appConnections: z.custom<JiraAppConnectionRepository>(),
   appSites: z.custom<JiraAppSites>().nullable(),
   serviceAccounts: z.custom<JiraServiceAccountVault>(),
+  installUrl: z.string().nullable(),
 });
 
 export class StoredJiraAgentSiteList implements JiraAgentSiteList {
@@ -53,7 +54,10 @@ export class StoredJiraAgentSiteList implements JiraAgentSiteList {
         account: accounts.find((one) => one.site === site) ?? null,
       }),
     );
-    return { sites: await Promise.all(sites) };
+    return {
+      sites: await Promise.all(sites),
+      installUrl: this.props.installUrl,
+    };
   }
 
   private async shown(stored: {

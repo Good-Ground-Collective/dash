@@ -151,6 +151,7 @@ func New(t *testing.T, options Options) *Server {
 	mux.HandleFunc("POST /api/benches/{benchID}/tasks/{taskID}/transcript", server.handleChatTranscript)
 	mux.HandleFunc("POST /api/benches/{benchID}/tasks/{taskID}/deltas", server.handleChatDeltas)
 	mux.HandleFunc("GET /api/benches/{benchID}/tasks/{taskID}/images/{sha256}", server.handleChatImage)
+	mux.HandleFunc("PUT /api/benches/{benchID}/tasks/{taskID}/session-options", server.handleChatSessionOptions)
 	mux.HandleFunc("POST /api/agents/{reporterName}/heartbeats/batch", server.handleHeartbeatBatch)
 	mux.HandleFunc("POST /api/agents/{reporterName}/mailbox", server.handleMailbox)
 	mux.HandleFunc("GET /api/agents/{reporterName}/inbox", server.handleAnswers)

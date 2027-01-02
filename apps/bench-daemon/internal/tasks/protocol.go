@@ -257,6 +257,8 @@ func decodeLine(raw []byte) (any, error) {
 		return decodeAs[restrictionAppliedLine](raw)
 	case "session":
 		return decodeAs[sessionLine](raw)
+	case "session.options":
+		return decodeAs[sessionOptionsLine](raw)
 	case "rate_limit":
 		return decodeAs[rateLimitLine](raw)
 	case "permission.waiting":

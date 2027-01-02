@@ -12,7 +12,7 @@ export class JiraAgentAccessRouteScenes {
   private readonly running: JiraAgentAccessScene[] = [];
 
   async started(
-    props: { withApp?: boolean } = {},
+    props: { withApp?: boolean; installUrl?: string } = {},
   ): Promise<JiraAgentAccessScene> {
     const scene = await JiraAgentAccessScene.started(props);
     this.running.push(scene);

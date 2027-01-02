@@ -42,6 +42,7 @@ env:
     FLIGHT_RULES_ATLASSIAN_CLIENT_ID: '<%= ENV.fetch(%q(DASH_FLIGHT_RULES_ATLASSIAN_CLIENT_ID), %q()) %>'
     JIRA_APP_ID: '<%= ENV.fetch(%q(DASH_JIRA_APP_ID), %q()) %>'
     JIRA_APP_ENVIRONMENT: '<%= ENV.fetch(%q(DASH_JIRA_APP_ENVIRONMENT), %q()) %>'
+    JIRA_APP_INSTALL_URL: '<%= ENV.fetch(%q(DASH_JIRA_APP_INSTALL_URL), %q()) %>'
     PGSSLMODE: verify-full
     DATABASE_TLS_DIR: /etc/dash/db-tls
     ARTIFACT_S3_ENDPOINT: https://us-southeast-1.linodeobjects.com

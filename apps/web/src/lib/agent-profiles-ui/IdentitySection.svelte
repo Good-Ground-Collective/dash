@@ -4,17 +4,21 @@
   import AgentPanel from '#lib/agent-profiles-ui/AgentPanel.svelte';
   import GithubAppConnectForm from '#lib/agent-profiles-ui/GithubAppConnectForm.svelte';
   import IdentityRow from '#lib/agent-profiles-ui/IdentityRow.svelte';
+  import JiraIdentityRows from '#lib/agent-profiles-ui/JiraIdentityRows.svelte';
   import { PendingSaveSvelte } from '#lib/agent-profiles/pending-save.svelte.ts';
   import type { AgentGithubApp } from '#lib/api/agent-profiles/agent-profile-contracts.ts';
+  import type { JiraAgentAccessState } from '#lib/connections/agent-access/jira-agent-access-flow.ts';
   import ConfirmDialog from '#lib/dialogs-ui/ConfirmDialog.svelte';
   import type { AgentIdentityResult } from '#lib/server/agents/agent-identity-action.ts';
   import { getConnectionManagement } from '#lib/workspaces/connection-management-context.ts';
 
   let {
     app,
+    jira,
     result,
   }: {
     app: AgentGithubApp | null;
+    jira: JiraAgentAccessState;
     /** What the last identity form answered, or `null`. */
     result: AgentIdentityResult['identity'] | null;
   } = $props();
@@ -98,7 +102,7 @@
         <p class="auth-error" role="alert">{result.message}</p>
       {/if}
     </IdentityRow>
-    <IdentityRow name="Jira" icon="jira" tone="neutral" status="Later" later />
+    <JiraIdentityRows {jira} manageable={management.allowed} />
   </ul>
 </AgentPanel>
 

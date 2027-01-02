@@ -44,6 +44,8 @@ export class JiraAppModule implements HttpModule, WorkflowModule {
   readonly plugin: FastifyPluginAsyncZod;
   /** Null without settings, when no site has an install. */
   readonly sites: JiraAppSites | null;
+  /** The app's installation link, or null without settings or a link. */
+  readonly installUrl: string | null;
   private readonly workflows: readonly WorkflowModule[];
 
   constructor(input: z.input<typeof jiraAppModulePropsSchema>) {
@@ -97,6 +99,7 @@ export class JiraAppModule implements HttpModule, WorkflowModule {
     );
 
     this.sites = served[0]?.sites ?? null;
+    this.installUrl = settings?.installUrl ?? null;
     this.workflows = served.map(({ lookup }) => lookup);
     this.plugin = async (app) => {
       for (const { routes } of served) {

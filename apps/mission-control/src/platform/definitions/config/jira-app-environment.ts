@@ -9,12 +9,14 @@ export interface JiraAppSettings {
   appId: string;
   environment: SiteAppEnvironment;
   tokenSecret: string;
+  /** Where a Jira admin installs the app, or null when unset. */
+  installUrl: string | null;
 }
 
 const appIdPattern =
   /^ari:cloud:ecosystem::app\/[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/u;
 
-/** The two Jira app variables of the environment schema. A variable left empty counts as unset. */
+/** The Jira app variables of the environment schema. A variable left empty counts as unset. */
 const jiraAppVariableSchemas = {
   JIRA_APP_ID: z
     .preprocess(
@@ -33,6 +35,16 @@ const jiraAppVariableSchemas = {
       siteAppEnvironmentSchema.default('PRODUCTION'),
     )
     .describe('Which deployment of the app may call.'),
+  JIRA_APP_INSTALL_URL: z
+    .preprocess(
+      (value) => (value === '' ? undefined : value),
+      z
+        .url({ protocol: /^https$/u, error: 'Expected an https link' })
+        .optional(),
+    )
+    .describe(
+      'The installation link of the Dash app for Jira, from Atlassian’s developer console. Unset, Dash offers no link.',
+    ),
 };
 
 type JiraAppVariables = z.output<z.ZodObject<typeof jiraAppVariableSchemas>> & {
@@ -70,6 +82,7 @@ export class JiraAppEnvironment {
       appId: env.JIRA_APP_ID,
       environment: env.JIRA_APP_ENVIRONMENT,
       tokenSecret: env.JIRA_TOKEN_SECRET,
+      installUrl: env.JIRA_APP_INSTALL_URL ?? null,
     };
   }
 }

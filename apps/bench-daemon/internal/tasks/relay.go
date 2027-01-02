@@ -13,7 +13,8 @@ import (
 // off the loop that reads the runner's output: it moves the owner's messages
 // down, acknowledging each to Dash once the runner has queued it, and moves the
 // agent's text up, as deltas that may be dropped and as transcript lines that
-// are not. It lives for as long as the claim and the runner do.
+// are not, and what the session offers, of which only the latest counts. It
+// lives for as long as the claim and the runner do.
 type chatRelay struct {
 	supervisor *Supervisor
 	taskID     string
@@ -22,6 +23,7 @@ type chatRelay struct {
 	messages   *messagePump
 	deltas     *deltaSender
 	transcript *transcriptSender
+	options    *sessionOptionsSender
 
 	// leaseLost says Dash no longer holds the claim, so every call it would
 	// make is refused.
@@ -38,6 +40,7 @@ func newChatRelay(s *Supervisor, taskID, claimID string, runner runnerProcess) *
 	r.messages = &messagePump{relay: r, runner: runner, known: map[string]struct{}{}, wake: make(chan struct{}, 1)}
 	r.deltas = &deltaSender{relay: r, wake: make(chan struct{}, 1)}
 	r.transcript = &transcriptSender{relay: r, wake: make(chan struct{}, 1), nextSeq: 1}
+	r.options = &sessionOptionsSender{relay: r, wake: make(chan struct{}, 1)}
 	return r
 }
 
@@ -50,6 +53,7 @@ func (r *chatRelay) start(ctx context.Context) {
 	r.workers.Go(func() { r.messages.run(polling) })
 	r.workers.Go(func() { r.deltas.run(polling) })
 	r.workers.Go(func() { r.transcript.run(ctx) })
+	r.workers.Go(func() { r.options.run(ctx) })
 }
 
 // note takes a line the runner wrote, if it is one the relay carries. It never
@@ -60,6 +64,10 @@ func (r *chatRelay) note(line any) {
 		return
 	}
 	switch line := line.(type) {
+	case sessionLine:
+		r.options.setModel(line.Model)
+	case sessionOptionsLine:
+		r.options.setLists(line)
 	case turnStartLine:
 		r.messages.turnStarted()
 	case textDeltaLine:
@@ -80,10 +88,10 @@ func (r *chatRelay) note(line any) {
 }
 
 // finish ends the relay once the runner's output has ended. It stops the
-// polling and the deltas, then tries to leave Dash with every finished line
-// and every message the runner took, which Dash needs before it is told the
-// chat is resumable or over: after that, both are refused. A nil relay does
-// nothing.
+// polling and the deltas, then tries to leave Dash with the latest session
+// options, every finished line and every message the runner took, which Dash
+// needs before it is told the chat is resumable or over: after that, all are
+// refused. A nil relay does nothing.
 func (r *chatRelay) finish(ctx context.Context) {
 	if r == nil {
 		return
@@ -92,6 +100,16 @@ func (r *chatRelay) finish(ctx context.Context) {
 	close(r.closed)
 	r.workers.Wait()
 	r.messages.flush(ctx)
+}
+
+// isClosing says whether finish has been called.
+func (r *chatRelay) isClosing() bool {
+	select {
+	case <-r.closed:
+		return true
+	default:
+		return false
+	}
 }
 
 // noteLeaseLost notes that Dash no longer holds the claim when err says so, and

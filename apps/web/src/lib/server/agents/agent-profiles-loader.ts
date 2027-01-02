@@ -6,6 +6,7 @@ import {
   HttpAgentProfiles,
 } from '#lib/api/agent-profiles/agent-profiles.ts';
 import { HttpClaudeTokens } from '#lib/api/claude-tokens/claude-tokens.ts';
+import { HttpJiraAgentAccess } from '#lib/api/jira-agent-access/jira-agent-access.ts';
 import {
   HttpMissionControl,
   missionControlBaseUrlSchema,
@@ -17,6 +18,10 @@ import {
   type PluginChoice,
   type TokenChoice,
 } from '#lib/agent-profiles/agent-profile-view.ts';
+import {
+  JiraAgentAccessFlow,
+  type JiraAgentAccessState,
+} from '#lib/connections/agent-access/jira-agent-access-flow.ts';
 import {
   type AuthPageLoadEvent,
   shellDataSchema,
@@ -48,6 +53,7 @@ export type AgentProfileState =
       tokens: TokenChoice[] | null;
       /** `null` when Mission Control couldn't list the workspace's benches. */
       benches: BenchChoice[] | null;
+      jira: JiraAgentAccessState;
     }
   | { status: 'failed' };
 
@@ -105,11 +111,12 @@ export class MissionControlAgentProfilesLoader implements AgentProfilesLoader {
     if (!id.success) error(404, notFound);
 
     const listing = this.benches(event);
-    const [profile, benches, reported, tokens] = await Promise.all([
+    const [profile, benches, reported, tokens, jira] = await Promise.all([
       this.read({ event, id: id.data }),
       listing,
       listing.then((found) => this.reportedPlugins({ event, benches: found })),
       this.tokens({ event, profileId: id.data }),
+      this.jira(event),
     ]);
     if (profile === null) return { agent: { status: 'failed' } };
 
@@ -119,6 +126,7 @@ export class MissionControlAgentProfilesLoader implements AgentProfilesLoader {
         profile,
         plugins: AgentProfileView.pluginChoices({ profile, reported }),
         tokens,
+        jira,
         benches:
           benches === null
             ? null
@@ -180,6 +188,23 @@ export class MissionControlAgentProfilesLoader implements AgentProfilesLoader {
       );
       return null;
     }
+  }
+
+  /** What agents use on the workspace's Jira sites. */
+  private async jira(event: AuthPageLoadEvent): Promise<JiraAgentAccessState> {
+    const reading = await new JiraAgentAccessFlow({
+      access: new HttpJiraAgentAccess({
+        baseUrl: this.apiBaseUrl,
+        fetch: event.fetch,
+        timeoutMs: 5000,
+      }),
+    }).read();
+    if (reading.kind !== 'failed') return reading;
+
+    console.warn(
+      `Mission Control did not send Jira agent access: ${reading.reason}`,
+    );
+    return { kind: 'failed' };
   }
 
   /** The service accounts that are benches, the same rule Mission Control assigns by. `null` when it could not list them. */

@@ -41,6 +41,7 @@ export class ObjectiveHolding {
       id,
       connectionId: connection.connectionId,
       provider: connection.provider,
+      site: connection.site,
       level,
       title: record.title,
       url: record.url,

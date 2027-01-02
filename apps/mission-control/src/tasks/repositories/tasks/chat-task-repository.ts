@@ -135,6 +135,7 @@ export class DrizzleChatTaskRepository implements ChatTaskRepository {
           resumableAt: null,
           interruptRequestedAt: null,
           credentialsRevokedAt: null,
+          jiraAccess: null,
           failureReason: null,
           failureMessage: null,
         })

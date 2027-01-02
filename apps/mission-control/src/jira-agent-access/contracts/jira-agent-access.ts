@@ -64,6 +64,12 @@ export const jiraAgentSiteSchema = z.strictObject({
 
 export const jiraAgentSitesSchema = z.strictObject({
   sites: z.array(jiraAgentSiteSchema),
+  installUrl: z
+    .url({ protocol: /^https$/u })
+    .nullable()
+    .describe(
+      'Where a Jira admin installs the Dash app, or null when Mission Control has no link.',
+    ),
 });
 
 export type JiraAgentNoLoginReason = z.infer<

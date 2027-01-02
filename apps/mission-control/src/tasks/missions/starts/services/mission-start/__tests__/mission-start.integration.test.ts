@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm';
 import {
   afterAll,
   beforeAll,
@@ -10,6 +11,7 @@ import {
 
 import { SeededConnection } from '#src/connections/__tests__/support/workspaces/seeded-connection.ts';
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
+import { connectionJiraCredentialTable } from '#src/connections/repositories/jira-sites/jira-sites-table.ts';
 import {
   objectiveDetailTable,
   objectiveEpicTable,
@@ -70,6 +72,24 @@ class JiraMission {
     await PostgresMissionServer.seedBench(store);
   }
 
+  /** Gives the Jira connection the site it reads, as the token `connectedBy` added. */
+  static async holdSite(store: TasksDatabase, connectedBy: string) {
+    const { system } = store.database;
+    const [jira] = await system
+      .select({ id: connectionTable.id })
+      .from(connectionTable)
+      .where(eq(connectionTable.provider, 'jira'));
+    await system.insert(connectionJiraCredentialTable).values({
+      connectionId: jira?.id ?? '',
+      workspaceId: foundingWorkspaceId,
+      connectedBy,
+      site: 'acme.atlassian.net',
+      email: 'person@example.com',
+      sealedToken: 'v1.sealed',
+      lastFour: 'abcd',
+    });
+  }
+
   static async start(store: TasksDatabase, repository?: string) {
     const agentId = await store.claudeTokens.addAgent();
     const app = await PostgresMissionServer.serve(store);
@@ -101,6 +121,7 @@ describe.skipIf(databaseUrl === null)(
       });
     });
     beforeEach(async () => {
+      await store.database.system.delete(connectionTable);
       await store.reset();
       await JiraMission.seed(store);
     });
@@ -121,6 +142,30 @@ describe.skipIf(databaseUrl === null)(
       await expect(
         store.threads.find({ workspaceId: foundingWorkspaceId, threadId }),
       ).resolves.toMatchObject({ repository: 'Acme/App' });
+    });
+
+    it.each([
+      [
+        'names a starter when only another member has a connection to the site',
+        taskIds.grace,
+        true,
+      ],
+      [
+        'leaves a starter with their own connection unnamed',
+        taskIds.ada,
+        false,
+      ],
+    ])('%s', async (_, connectedBy, named) => {
+      await JiraMission.holdSite(store, connectedBy);
+
+      const answer = await JiraMission.start(store, 'acme/app');
+
+      const { taskId } = startedMissionSchema.parse(answer.json());
+      const task = await store.tasks.find({
+        workspaceId: foundingWorkspaceId,
+        taskId,
+      });
+      expect(task?.question.includes('Name them, "Ada"')).toBe(named);
     });
 
     it('refuses a start with no repository', async () => {

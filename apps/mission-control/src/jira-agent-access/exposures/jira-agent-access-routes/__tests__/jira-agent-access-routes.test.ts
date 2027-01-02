@@ -53,6 +53,7 @@ describe('connecting the Jira app', () => {
           },
         }),
       ],
+      installUrl: null,
     });
     expect([...scene.appConnections.rows.values()]).toEqual([
       {

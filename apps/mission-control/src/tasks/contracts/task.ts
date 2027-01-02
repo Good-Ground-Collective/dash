@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { runJiraAccessSchema } from '#src/tasks/contracts/jira-run-credentials/run-jira-access.ts';
 import {
   missionRunControlFields,
   taskMissionSchema,
@@ -137,6 +138,11 @@ export const taskSchema = z.object({
     .nullable()
     .describe(
       'When a credential the run draws on was taken away while a bench held it, until the task is queued or claimed again.',
+    ),
+  jiraAccess: runJiraAccessSchema
+    .nullable()
+    .describe(
+      'The Jira access the latest login given to the run came from, until the task is queued or claimed again, or `null` when none was given.',
     ),
   interruptRequestedAt: z
     .date()

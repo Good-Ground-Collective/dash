@@ -75,6 +75,7 @@ export class InMemoryChatTasks implements ChatTaskRepository {
     found.leaseExpiresAt = null;
     found.resumableAt = null;
     found.interruptRequestedAt = null;
+    found.jiraAccess = null;
     TaskLeases.clearRevocation(found);
     return structuredClone(found);
   }

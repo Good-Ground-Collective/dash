@@ -312,3 +312,33 @@ describe('the route inventory behind the write sweeps', () => {
     ).toEqual([]);
   });
 });
+
+describe('HttpServer unserved addresses', () => {
+  it.each(['/missing', '/handed-on'])(
+    'logs and answers %s without its query string',
+    async (path) => {
+      const app = await new HttpServer({
+        config: { corsOrigins: [], environment: 'test', logLevel: 'trace' },
+        modules: [
+          {
+            plugin: async (scope) => {
+              scope.get('/handed-on', (_, reply) => void reply.callNotFound());
+            },
+          },
+        ],
+      }).build();
+      const log = new CapturedLog();
+      log.attach(app);
+
+      const response = await app.inject({ url: `${path}?code=one-time` });
+      await app.close();
+
+      expect(response.json()).toMatchObject({
+        message: `Route GET:${path} not found`,
+        statusCode: 404,
+      });
+      expect(log.text()).toContain(`Route GET:${path} not found`);
+      expect(log.text()).not.toContain('one-time');
+    },
+  );
+});

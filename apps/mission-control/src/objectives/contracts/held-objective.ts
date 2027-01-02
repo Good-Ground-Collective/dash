@@ -16,6 +16,8 @@ export interface HeldObjective {
   id: string;
   connectionId: string;
   provider: ProviderId;
+  /** The Jira site that connection reads, or null for a tracker with no site. */
+  site: string | null;
   level: 'initiative' | 'epic';
   title: string;
   url: string;

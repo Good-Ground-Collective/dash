@@ -27,10 +27,12 @@ export class HeldTaskObjectives {
     });
     holdings.store(taskObjectives.jiraEpic, {
       provider: 'jira',
+      site: 'acme.atlassian.net',
       url: 'https://acme.atlassian.net/browse/APP-7',
     });
     holdings.store(taskObjectives.jiraInitiative, {
       provider: 'jira',
+      site: 'acme.atlassian.net',
       level: 'initiative',
       url: 'https://acme.atlassian.net/browse/IDEA-3',
       tickets: [],

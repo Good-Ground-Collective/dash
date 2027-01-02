@@ -51,6 +51,10 @@ const jiraAgentAccessModulePropsSchema = z.object({
     .custom<JiraAppSites>()
     .nullable()
     .describe('Null leaves every site without an install.'),
+  installUrl: z
+    .string()
+    .nullable()
+    .describe('Where the app is installed from, as the list answers it.'),
 });
 
 type JiraAgentAccessModuleProps = z.output<
@@ -85,7 +89,7 @@ export class JiraAgentAccessModule implements HttpModule {
       ConnectionsModule,
       'jiraSiteVault' | 'jiraServiceAccountVault' | 'jiraServiceAccountLogins'
     >;
-    jiraApp: Pick<JiraAppModule, 'sites'>;
+    jiraApp: Pick<JiraAppModule, 'sites' | 'installUrl'>;
     identity: Pick<Identity, 'session'>;
     workspaces: Pick<WorkspaceRepository, 'membership'>;
     authorization: WorkspaceAuthorization;
@@ -101,6 +105,7 @@ export class JiraAgentAccessModule implements HttpModule {
       serviceAccountLogins: connections.jiraServiceAccountLogins,
       appConnections: new DrizzleJiraAppConnectionRepository({ database }),
       appSites: jiraApp.sites,
+      installUrl: jiraApp.installUrl,
     });
   }
 
@@ -135,6 +140,7 @@ export class JiraAgentAccessModule implements HttpModule {
           appConnections,
           appSites,
           serviceAccounts,
+          installUrl: props.installUrl,
         }),
         apps: new AdminCheckedJiraAppConnecting({
           sites,
