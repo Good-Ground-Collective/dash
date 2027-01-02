@@ -42,6 +42,7 @@ export * from '#src/contracts/site-app/site-app-errors.ts';
 export * from '#src/contracts/site-app/site-app-records.ts';
 export type * from '#src/contracts/site-credential/site-credential.ts';
 export * from '#src/contracts/site-credential/site-credential-records.ts';
+export * from '#src/contracts/site-login/site-login.ts';
 export type * from '#src/contracts/site-webhooks/site-webhook-admin.ts';
 export type * from '#src/contracts/site-webhooks/site-webhooks.ts';
 export type * from '#src/contracts/source-control.ts';

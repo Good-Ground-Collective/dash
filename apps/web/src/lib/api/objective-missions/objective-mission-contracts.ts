@@ -100,6 +100,28 @@ export const startedMissionSchema = z.object({
   taskId: z.uuid(),
 });
 
+/** The `owner/name` a preparation chat is asked to work in. */
+export const preparationRepositorySchema = z.string().min(1).max(200);
+
+/** The body of `POST /objectives/:id/mission/prepare`, which starts or finds a preparation chat. */
+export const preparationStartRequestSchema = missionStartRequestSchema
+  .pick({ agentId: true, benchId: true, network: true })
+  .extend({ repository: preparationRepositorySchema.optional() });
+
+/** The chat a preparation start answers with, whether it just started it or it was already open. */
+export const preparationChatSchema = startedMissionSchema;
+
+/** Whether preparing in chat would help, and whether and where it can run. */
+export const missionPreparationSchema = z.object({
+  helps: z.boolean(),
+  available: z.boolean(),
+  repository: z
+    .string()
+    .nullable()
+    .describe('The repository the chat would work in, `null` to pick one.'),
+  suggestedRepositories: z.array(z.string()),
+});
+
 /** The 409 body that names the mission already running on the objective. */
 export const missionAlreadyRunningSchema = z.object({
   code: z.literal('MISSION_ALREADY_RUNNING'),
@@ -117,10 +139,13 @@ export const missionReadinessSchema = z.object({
   ready: z.boolean(),
   checks: z.array(missionReadinessCheckSchema),
   preparation: z
-    .object({ helps: z.boolean() })
+    .union([
+      missionPreparationSchema,
+      missionPreparationSchema.pick({ helps: true }),
+    ])
     .optional()
     .describe(
-      'Whether preparing in chat would help. Older Mission Control leaves it out.',
+      'Older Mission Control leaves it out, or says only whether a chat would help.',
     ),
 });
 
@@ -139,6 +164,14 @@ export type ObjectiveMissionReport = z.infer<
 export type MissionStartRequest = z.infer<typeof missionStartRequestSchema>;
 
 export type StartedMission = z.infer<typeof startedMissionSchema>;
+
+export type MissionPreparation = z.infer<typeof missionPreparationSchema>;
+
+export type PreparationStartRequest = z.infer<
+  typeof preparationStartRequestSchema
+>;
+
+export type PreparationChat = z.infer<typeof preparationChatSchema>;
 
 export type MissionReadiness = z.infer<typeof missionReadinessSchema>;
 

@@ -118,6 +118,10 @@
               "description": "Whether the daemon supports chat sessions. Absent from a daemon that predates chat: Mission Control offers it no chat.",
               "type": "boolean"
             },
+            "chatSettings": {
+              "description": "Whether the daemon runs a chat with the `model` and `effort` its `task.assigned` names. Absent from a daemon that predates chat settings, which ignores both.",
+              "type": "boolean"
+            },
             "claude": {
               "description": "The Claude Code the runner uses.",
               "properties": {
@@ -238,7 +242,7 @@
     },
     "schemaVersion": {
       "description": "The `<major>.<minor>` version of this message kind. Readers accept any `1.x`.",
-      "examples": ["1.7"],
+      "examples": ["1.8"],
       "pattern": "^1\\.(0|[1-9]\\d*)$",
       "type": "string"
     }

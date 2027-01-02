@@ -34,6 +34,22 @@ const refusals = new Map<string, string>([
     'TASK_NOT_RETRYABLE',
     'Only a failed or cancelled task can be retried. Reload to see where it is.',
   ],
+  [
+    'AGENT_PROFILE_NOT_FOUND',
+    'That agent isn’t in this workspace or was archived.',
+  ],
+  ['BENCH_NOT_ASSIGNED', 'That bench isn’t assigned to this agent.'],
+  ['AGENT_GITHUB_APP_NOT_CONNECTED', 'That agent has no GitHub identity.'],
+  ['AGENT_GITHUB_APP_REFUSED', 'GitHub refused the agent’s identity.'],
+  ['GITHUB_UNREACHABLE', 'GitHub didn’t answer. Try again.'],
+  ['OBJECTIVE_HAS_NO_MISSION_SCOPE', 'This objective can’t be prepared.'],
+  ['PREPARATION_NEEDS_GITHUB', 'Only GitHub work can be prepared in chat.'],
+  ['PREPARATION_REPOSITORY_REQUIRED', 'Choose a repository.'],
+  ['PREPARATION_REPOSITORY_UNAVAILABLE', 'That repository isn’t available.'],
+  [
+    'PREPARATION_REPOSITORY_NOT_COVERED',
+    'The agent’s GitHub identity doesn’t cover that repository.',
+  ],
 ]);
 
 export interface TaskRefusal {
@@ -41,7 +57,7 @@ export interface TaskRefusal {
   message: string;
 }
 
-/** How a refusal from Mission Control reads on the Tasks pages. */
+/** How a refusal from Mission Control reads on the Tasks pages and for a preparation chat. */
 export class TaskRefusals {
   /** The status to answer with and the sentence for the person; an unknown refusal is logged and worded generally. */
   static of(props: { error: unknown; didNot: string }): TaskRefusal {

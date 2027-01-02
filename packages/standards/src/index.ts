@@ -212,10 +212,13 @@ export {
   taskUpdate,
 } from '#src/messages/task/task-messages.js';
 export {
+  taskEffortSchema,
   taskMissionSchema,
+  taskModelSchema,
   taskSlotsSchema,
 } from '#src/messages/task/task-fields.js';
 export {
+  knownTaskEffortLevels,
   knownTaskFailureCodes,
   knownTaskKinds,
   knownTaskNetworkModes,
@@ -229,6 +232,7 @@ export {
   taskEarlierMax,
   taskFailureMessageMax,
   taskMissionTicketsInFlightMax,
+  taskModelMax,
   taskOpenStringMax,
   taskPermissionWaitMaxSeconds,
   taskQuestionMax,

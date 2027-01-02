@@ -34,17 +34,12 @@ export class JiraFollowableWorkSearch implements FollowableWorkSearch {
     this.fetcher = props.fetch ?? globalThis.fetch.bind(globalThis);
   }
 
-  async find(props: {
-    site: string;
-    email: string;
-    token: string;
-    text: string;
-  }): Promise<FollowableWork[]> {
+  async find(
+    props: Parameters<FollowableWorkSearch['find']>[0],
+  ): Promise<FollowableWork[]> {
     const { site } = props;
     const search = new HttpJiraSearch({
-      site,
-      email: props.email,
-      token: props.token,
+      ...props,
       pageSize,
       maxPages: 1,
       fetch: this.fetcher,

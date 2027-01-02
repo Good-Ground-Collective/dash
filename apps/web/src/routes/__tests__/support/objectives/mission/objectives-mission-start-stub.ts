@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { missionStartRequestSchema } from '#lib/api/objective-missions/objective-mission-contracts.ts';
+import { MissionPreparationStub } from './preparation/mission-preparation-stub.ts';
 
 /** The thread the stub's started and already running missions chat in, one `TasksStub` seeds. */
 export const missionThreadId = '10000000-0000-4000-8000-000000000001';
@@ -16,6 +17,7 @@ const readinessSchema = z.enum([
   'no-tickets',
   'unsynced-dependencies',
   'empty-epic',
+  'full-bench-no-tickets',
 ]);
 export type ReadinessScenario = z.infer<typeof readinessSchema>;
 const startSchema = z.enum(['ok', 'running', 'refused', 'needs-mac']);
@@ -27,12 +29,13 @@ interface Reply {
 
 /**
  * Mission Control's `GET /objectives/:id/mission/readiness` and
- * `POST /objectives/:id/mission/start`. Hooks:
- * `POST /objectives/__stub/readiness?name=ready|warning|failing|host|host-blocked|bench-warning|bench-failing|no-tickets|unsynced-dependencies|empty-epic`
+ * `POST /objectives/:id/mission/start`, with `MissionPreparationStub` for preparation chats.
+ * Hooks:
+ * `POST /objectives/__stub/readiness?name=ready|warning|failing|host|host-blocked|bench-warning|bench-failing|no-tickets|unsynced-dependencies|empty-epic|full-bench-no-tickets`
  * picks the checks, `&marked=` naming the work a `host` answer finds marked for a Mac host. The last
- * three change the ticket row: `no-tickets` fails it as a server without `preparation` does,
- * `unsynced-dependencies` warns with nothing to prepare and `empty-epic` warns with
- * preparation helping.
+ * four change the ticket row: `no-tickets` fails it, `unsynced-dependencies` warns, `empty-epic`
+ * warns and `full-bench-no-tickets` fails it and the bench. Of those four, preparing
+ * helps all but `unsynced-dependencies`.
  * `__stub/mission-start?name=ok|running|refused|needs-mac` how a start is answered, and
  * `GET /objectives/__stub/mission-starts` what was asked and started. A start of work marked for a
  * host that doesn't confirm it is refused whatever `name` says.
@@ -43,6 +46,7 @@ export class ObjectivesMissionStartStub {
   private start: z.infer<typeof startSchema> = 'ok';
   private asked: Record<string, string>[] = [];
   private started: object[] = [];
+  private readonly preparation = new MissionPreparationStub();
 
   reset(): void {
     this.readiness = 'ready';
@@ -50,6 +54,7 @@ export class ObjectivesMissionStartStub {
     this.start = 'ok';
     this.asked = [];
     this.started = [];
+    this.preparation.reset();
   }
 
   /** The stub's answer to a readiness, start or hook request, `null` for any other. */
@@ -60,8 +65,15 @@ export class ObjectivesMissionStartStub {
     signedIn: boolean;
   }): Reply | null {
     const { url } = props;
-    if (url.pathname.startsWith('/objectives/__stub/')) return this.hook(url);
+    if (url.pathname.startsWith('/objectives/__stub/')) {
+      return this.preparation.hook(url) ?? this.hook(url);
+    }
     if (!props.signedIn) return null;
+    const prepared = this.preparation.answer({
+      ...props,
+      threadId: missionThreadId,
+    });
+    if (prepared !== null) return prepared;
     if (/^\/objectives\/[^/]+\/mission\/readiness$/u.test(url.pathname)) {
       this.asked.push(Object.fromEntries(url.searchParams));
       return { status: 200, body: this.report() };
@@ -87,7 +99,11 @@ export class ObjectivesMissionStartStub {
     }
     return {
       status: 200,
-      body: { asked: this.asked, started: this.started },
+      body: {
+        asked: this.asked,
+        started: this.started,
+        prepared: this.preparation.prepared,
+      },
     };
   }
 
@@ -136,7 +152,10 @@ export class ObjectivesMissionStartStub {
       const detail = 'The bench has room for fewer tickets than asked.';
       return { id: 'bench', status: 'warn', detail };
     }
-    if (this.readiness === 'bench-failing') {
+    if (
+      this.readiness === 'bench-failing' ||
+      this.readiness === 'full-bench-no-tickets'
+    ) {
       const detail = 'The bench is full.';
       return { id: 'bench', status: 'fail', detail };
     }
@@ -144,7 +163,10 @@ export class ObjectivesMissionStartStub {
   }
 
   private breakdownCheck() {
-    if (this.readiness === 'no-tickets') {
+    if (
+      this.readiness === 'no-tickets' ||
+      this.readiness === 'full-bench-no-tickets'
+    ) {
       const detail = 'There are no tickets to work.';
       return { id: 'breakdown', status: 'fail', detail };
     }
@@ -159,23 +181,22 @@ export class ObjectivesMissionStartStub {
     return { id: 'breakdown', status: 'pass', detail: null };
   }
 
-  private preparation() {
-    if (this.readiness === 'unsynced-dependencies') return { helps: false };
-    if (this.readiness === 'empty-epic') return { helps: true };
-    return undefined;
-  }
-
   private report() {
     const failing = this.readiness === 'failing';
     const blocked =
       failing ||
       this.readiness === 'no-tickets' ||
+      this.readiness === 'full-bench-no-tickets' ||
       this.readiness === 'host-blocked' ||
       this.readiness === 'bench-failing';
     const resetsAt = new Date(Date.now() + 2 * 60 * 60_000).toISOString();
     return {
       ready: !blocked,
-      preparation: this.preparation(),
+      preparation: this.preparation.report({
+        helps: ['no-tickets', 'empty-epic', 'full-bench-no-tickets'].includes(
+          this.readiness,
+        ),
+      }),
       checks: [
         this.breakdownCheck(),
         failing
