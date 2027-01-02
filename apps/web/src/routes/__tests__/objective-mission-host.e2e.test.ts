@@ -117,8 +117,7 @@ test('the Mac run is off again after the sheet is reopened, or the agent or benc
   await expectOff();
 
   await switchOn();
-  await sheet.getByText('Run settings').click();
-  await sheet.getByLabel('Bench').selectOption('');
+  await start.benchSelect().selectOption('');
   await expectOff();
 });
 
@@ -175,7 +174,7 @@ test('a refusal that asks for a Mac run scrolls its switch into view', async () 
   const sheet = await start.open(epicPath);
   await expect(start.submit()).toBeEnabled();
   await sheet.getByText('Run settings').click();
-  await expect(sheet.getByLabel('Bench')).toBeVisible();
+  await expect(sheet.getByLabel('Base branch')).toBeVisible();
   await sheet.locator('.body').evaluate((body) => {
     body.scrollTop = body.scrollHeight;
   });

@@ -1,6 +1,5 @@
 <script lang="ts">
   import '#lib/auth-ui/auth-form.css';
-  import TaskBenchSelect from '#lib/tasks-ui/TaskBenchSelect.svelte';
   import TrustedReviewersField from '#lib/objectives-ui/mission-start/TrustedReviewersField.svelte';
   import { MissionRunDefaults } from '#lib/objectives/mission-start/mission-run-defaults.ts';
   import type { MissionStartDraftSvelte } from '#lib/objectives/mission-start/mission-start-draft.svelte.ts';
@@ -26,13 +25,6 @@
 <details bind:open>
   <summary>Run settings</summary>
   <div class="fields">
-    <TaskBenchSelect
-      id="mission-bench"
-      benches={draft.offer.benches}
-      hints={false}
-      bind:picked={() => draft.benchId, (id) => draft.pickBench(id)}
-    />
-
     <div class="auth-field">
       <label for="mission-token">Claude token</label>
       <select
