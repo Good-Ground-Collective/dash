@@ -155,6 +155,10 @@ the heartbeats.
   works. It names the runtime and its version, or gives the reason there is
   none. A bench that is not ready for containers takes no tasks, and
   `tasks.reason` says why.
+  Its `tasks.chatSettings` field says the bench passes a chat's model and
+  effort to the agent, from the chat's start and with each message. A resumed
+  chat for which Mission Control names no model goes back to the default with
+  its first message.
 - **`bench.metrics`** is one sample every sampling interval, 30 seconds unless
   the bench's config says otherwise: processor use, memory, disk use for each
   mounted volume and network traffic since the previous sample. On a Mac,

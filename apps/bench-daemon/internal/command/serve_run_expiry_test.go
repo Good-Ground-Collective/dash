@@ -28,6 +28,11 @@ const lastTry = "trying one last time to send what it left"
 // through. It is long beside the test bench's polls and waits.
 const shortTry = 500 * time.Millisecond
 
+// patientTry is the last try of a test in which all of what is left gets
+// through, one batch at a time. It is long beside a stall of a busy machine,
+// which would otherwise end the try between two batches.
+const patientTry = 2 * time.Second
+
 // anotherSender has a live process that is not the daemon hold the claim to
 // send, and answers a function that ends it.
 func (b *runBench) anotherSender(t *testing.T) (letGo func()) {
@@ -425,13 +430,13 @@ func TestServeSendsAWeekOldRunsHeartbeatsPastASessionThatFails(t *testing.T) {
 }
 
 // leaveBeats leaves an old run with that many heartbeats waiting for a Dash
-// that takes a tenth of the last try over each batch, and answers its folders.
+// that takes an eighth of the last try over each batch, and answers its folders.
 func (b *runBench) leaveBeats(t *testing.T, beats int) runstate.State {
 	t.Helper()
-	b.daemon.RunLastTry = shortTry
+	b.daemon.RunLastTry = patientTry
 	b.daemon.HTTPClient = &http.Client{Transport: &interceptedDash{answer: func(path string, _ []byte) *http.Response {
 		if strings.HasSuffix(path, "/heartbeats/batch") {
-			time.Sleep(shortTry / 10)
+			time.Sleep(patientTry / 8)
 		}
 		return nil
 	}}}

@@ -29,6 +29,9 @@ type ChatMessage struct {
 	ImageIDs  []string  `json:"imageIds"`
 	SendNow   bool      `json:"sendNow"`
 	CreatedAt time.Time `json:"createdAt"`
+	// Settings are the model and effort to change to from this message on.
+	// Dash may name less of them on a later read than on an earlier one.
+	Settings ChatSettings `json:"settings,omitzero"`
 }
 
 // ChatMessages is Dash's answer to a read of a chat's messages: the messages

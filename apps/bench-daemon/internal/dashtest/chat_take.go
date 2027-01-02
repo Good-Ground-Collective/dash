@@ -16,6 +16,9 @@ type olderDash struct {
 	ignoreTake bool
 	// noSessionOptions answers 404 to a report of a chat's session options.
 	noSessionOptions bool
+	// noChatSettings assigns tasks as task.assigned 1.6, and leaves the model
+	// and effort out of assignments and messages.
+	noChatSettings bool
 }
 
 func (o olderDash) urgentOnly(query url.Values) bool {

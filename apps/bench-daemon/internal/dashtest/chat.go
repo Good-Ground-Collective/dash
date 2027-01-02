@@ -20,6 +20,9 @@ type chatRecord struct {
 	options    []dash.SessionOptions
 	acked      []string
 	nextNumber int
+	// model and effort are what the owner chose for the chat, nil for the
+	// default.
+	model, effort *string
 }
 
 type fakeMessage struct {
@@ -28,6 +31,7 @@ type fakeMessage struct {
 	text     string
 	imageIDs []string
 	sendNow  bool
+	settings dash.ChatSettings
 	acked    bool
 }
 
@@ -187,6 +191,7 @@ func (s *Server) handleChatMessages(w http.ResponseWriter, r *http.Request) {
 		if !message.acked && (message.sendNow || !urgentOnly) {
 			answer.Messages = append(answer.Messages, dash.ChatMessage{
 				ID: message.id, Seq: message.seq, Text: message.text, ImageIDs: cloneStrings(message.imageIDs), SendNow: message.sendNow,
+				Settings: s.tasks.messageSettings(message),
 			})
 		}
 	}

@@ -34,10 +34,12 @@ type chatRelay struct {
 	workers     sync.WaitGroup
 }
 
-// newChatRelay makes the relay of a claimed chat for its runner.
-func newChatRelay(s *Supervisor, taskID, claimID string, runner runnerProcess) *chatRelay {
+// newChatRelay makes the relay of a claimed chat for its runner. With
+// restoreModel set, the first message written to the runner names the default
+// model unless it names one itself.
+func newChatRelay(s *Supervisor, taskID, claimID string, runner runnerProcess, restoreModel bool) *chatRelay {
 	r := &chatRelay{supervisor: s, taskID: taskID, claimID: claimID, closed: make(chan struct{})}
-	r.messages = &messagePump{relay: r, runner: runner, known: map[string]struct{}{}, wake: make(chan struct{}, 1)}
+	r.messages = &messagePump{relay: r, runner: runner, restoreModel: restoreModel, known: map[string]struct{}{}, wake: make(chan struct{}, 1)}
 	r.deltas = &deltaSender{relay: r, wake: make(chan struct{}, 1)}
 	r.transcript = &transcriptSender{relay: r, wake: make(chan struct{}, 1), nextSeq: 1}
 	r.options = &sessionOptionsSender{relay: r, wake: make(chan struct{}, 1)}

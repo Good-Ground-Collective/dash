@@ -440,7 +440,7 @@ func (s *Server) handleTaskClaim(w http.ResponseWriter, r *http.Request) {
 	if task.kind == "chat" {
 		limits.SilenceLimitSeconds, limits.IdleTimeoutSeconds = new(600), new(300)
 	}
-	writeJSON(w, standards.TaskAssignedV1{
+	assigned := standards.TaskAssignedV1{
 		SchemaVersion: standards.TaskAssignedV1Version,
 		Kind:          "task.assigned",
 		ID:            fmt.Sprintf("00000000-0000-4000-8000-%012d", s.tasks.assignments),
@@ -463,8 +463,14 @@ func (s *Server) handleTaskClaim(w http.ResponseWriter, r *http.Request) {
 			Limits:          limits,
 			QueuedAt:        task.queuedAt,
 			ResumeSessionID: task.resumeSessionID,
+			Model:           task.chat.model,
+			Effort:          task.chat.effort,
 		},
-	})
+	}
+	if s.tasks.noChatSettings {
+		assigned.SchemaVersion, assigned.Payload.Model, assigned.Payload.Effort = "1.6", nil, nil
+	}
+	writeJSON(w, assigned)
 }
 
 func (s *Server) handleTaskLease(w http.ResponseWriter, r *http.Request) {
