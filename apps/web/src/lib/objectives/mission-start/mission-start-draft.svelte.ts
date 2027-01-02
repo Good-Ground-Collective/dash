@@ -314,7 +314,8 @@ export class MissionStartDraftSvelte {
       checks: report?.checks ?? null,
       preparation: report?.preparation,
     };
-    if (report !== null) this.repositoryChoice.take(report.preparation);
+    if (report !== null)
+      this.repositoryChoice.decidePickNeeded(report.preparation);
 
     if (this.ticketReadiness === 'unready') void this.ticketSync.ask();
     return true;

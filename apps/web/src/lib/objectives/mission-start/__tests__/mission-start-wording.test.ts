@@ -53,16 +53,36 @@ describe('MissionStartWording.fix for other checks', () => {
 
 describe('MissionStartWording.checkText', () => {
   it.each([
-    { id: 'jira', detail: null, text: 'The agent can work in Jira' },
-    { id: 'quota', detail: 'The quota is spent.', text: 'The quota is spent.' },
-    { id: 'jira-permission', detail: null, text: 'Jira permission' },
-    { id: 'constructor', detail: null, text: 'Constructor' },
-    { id: '__proto__', detail: null, text: 'Proto' },
-    { id: '', detail: null, text: 'Unnamed check' },
-    { id: 'toString', detail: '', text: 'ToString' },
-  ])('writes $text for $id with detail $detail', ({ id, detail, text }) => {
-    expect(
-      MissionStartWording.checkText({ id, status: 'warn', detail }, 'UTC'),
-    ).toBe(text);
-  });
+    {
+      id: 'jira',
+      status: 'pass',
+      detail: null,
+      text: 'The agent can work in Jira',
+    },
+    { id: 'jira', status: 'warn', detail: null, text: 'Jira' },
+    { id: 'github', status: 'fail', detail: '', text: 'GitHub' },
+    {
+      id: 'quota',
+      status: 'warn',
+      detail: 'The quota is spent.',
+      text: 'The quota is spent.',
+    },
+    {
+      id: 'jira-permission',
+      status: 'warn',
+      detail: null,
+      text: 'Jira permission',
+    },
+    { id: 'constructor', status: 'warn', detail: null, text: 'Constructor' },
+    { id: '__proto__', status: 'warn', detail: null, text: 'Proto' },
+    { id: '', status: 'warn', detail: null, text: 'Unnamed check' },
+    { id: 'toString', status: 'warn', detail: '', text: 'ToString' },
+  ] as const)(
+    'writes $text for a $status $id with detail $detail',
+    ({ id, status, detail, text }) => {
+      expect(MissionStartWording.checkText({ id, status, detail }, 'UTC')).toBe(
+        text,
+      );
+    },
+  );
 });

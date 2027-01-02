@@ -40,12 +40,13 @@ interface Reply {
  * `POST /objectives/:id/mission/start`, with `MissionPreparationStub` for preparation chats.
  * Hooks:
  * `POST /objectives/__stub/readiness?name=ready|warning|failing|host|host-blocked|bench-warning|bench-failing|no-tickets|unsynced-dependencies|empty-epic|full-bench-no-tickets|newer-checks`
- * picks the checks, `&marked=` naming the work a `host` answer finds marked for a Mac host. The last
- * four change the ticket row: `no-tickets` fails it, `unsynced-dependencies` warns, `empty-epic`
- * warns and `full-bench-no-tickets` fails it and the bench. Of those four, preparing
- * helps all but `unsynced-dependencies`. `newer-checks` adds a Jira warning and two checks the
- * sheet doesn't know. The GitHub check warns while no repository is known or picked.
- * `__stub/mission-start?name=ok|running|refused|needs-mac|refused-repository` how a start is answered, and
+ * picks the checks, `&marked=` naming the work a `host` answer finds marked for a Mac host. These
+ * change the ticket row: `no-tickets` fails it, `unsynced-dependencies` warns, `empty-epic` warns
+ * and `full-bench-no-tickets` fails it and the bench. Of those four, preparing helps all but
+ * `unsynced-dependencies`. `newer-checks` adds a Jira warning and two checks the sheet doesn't
+ * know. The GitHub check warns while no repository is known or picked.
+ * `__stub/mission-start?name=ok|running|refused|needs-mac|refused-repository` says how a start is
+ * answered, and
  * `GET /objectives/__stub/mission-starts` what was asked and started. A start of work marked for a
  * host that doesn't confirm it is refused whatever `name` says.
  */
@@ -198,7 +199,7 @@ export class ObjectivesMissionStartStub {
       const detail = 'The agent has no GitHub identity.';
       return { id: 'github', status: 'fail', detail };
     }
-    if (this.preparation.unnamed && !query.has('repository')) {
+    if (this.preparation.objectiveHasNoRepository && !query.has('repository')) {
       const detail = 'No repository is picked yet.';
       return { id: 'github', status: 'warn', detail };
     }

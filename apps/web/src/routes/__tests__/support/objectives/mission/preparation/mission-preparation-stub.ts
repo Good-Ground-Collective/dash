@@ -35,7 +35,7 @@ export class MissionPreparationStub {
   }
 
   /** Whether readiness says the objective has no repository of its own. */
-  get unnamed(): boolean {
+  get objectiveHasNoRepository(): boolean {
     return this.scenario === 'no-repository';
   }
 
@@ -96,8 +96,8 @@ export class MissionPreparationStub {
       helps,
       available,
       reason: available ? null : 'The bench is offline.',
-      repository: this.unnamed ? null : 'acme/app',
-      suggestedRepositories: this.unnamed ? ['acme/app'] : [],
+      repository: this.objectiveHasNoRepository ? null : 'acme/app',
+      suggestedRepositories: this.objectiveHasNoRepository ? ['acme/app'] : [],
     };
   }
 }

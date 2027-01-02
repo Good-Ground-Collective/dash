@@ -11,6 +11,7 @@
     suggested = [],
     picked = $bindable(''),
     labelHidden = false,
+    describedBy,
   }: {
     id: string;
     /** The workspace the choice is remembered for, `null` to remember none. */
@@ -23,6 +24,8 @@
     picked?: string;
     /** Whether the label is left to screen readers, where the surroundings already name the list. */
     labelHidden?: boolean;
+    /** The id of the text that says more about the chosen repository. */
+    describedBy?: string | undefined;
   } = $props();
 
   const options = $derived(
@@ -58,6 +61,7 @@
   <select
     {id}
     name="repository"
+    aria-describedby={describedBy}
     disabled={options.length === 0}
     bind:value={picked}
     onchange={(event) => memory?.remember(event.currentTarget.value)}

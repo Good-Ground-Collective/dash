@@ -7,6 +7,7 @@ class Drawn {
     repositories: string[] | null;
     suggested?: string[];
     workspaceId?: string | null;
+    describedBy?: string;
   }): string {
     return render(RepositorySelect, {
       props: { id: 'repository', workspaceId: 'workspace-1', ...props },
@@ -52,6 +53,12 @@ describe('RepositorySelect', () => {
     const html = Drawn.of({ repositories: [] });
 
     expect(html).toMatch(/<select[^>]* name="repository"/u);
+  });
+
+  it('is described by the text it is given', () => {
+    const html = Drawn.of({ repositories: [], describedBy: 'detail' });
+
+    expect(html).toMatch(/<select[^>]* aria-describedby="detail"/u);
   });
 
   it.each([

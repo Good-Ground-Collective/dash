@@ -6,12 +6,19 @@ import type {
   StartedMission,
 } from '#lib/api/objective-missions/objective-mission-contracts.ts';
 import type { ObjectiveSync } from '#lib/api/objective-sync/http-objective-sync.ts';
+import { HeldStarts } from '#lib/objectives/mission-start/__tests__/support/held-starts.ts';
 import { RecordedObjectiveSync } from '#lib/objectives/mission-start/__tests__/support/recorded-objective-sync.ts';
 import { MissionStartDraftSvelte } from '#lib/objectives/mission-start/mission-start-draft.svelte.ts';
 import type { MissionStartOffer } from '#lib/objectives/mission-start/mission-start-offers.ts';
 
 /** A draft for Goodie, whose bench list holds only Mini, for a person whose default is Studio. */
 export class MissionStartDrafts {
+  /** Goodie's draft, with Mission Control holding its answers. */
+  static held() {
+    const starts = new HeldStarts();
+    return { starts, draft: MissionStartDrafts.goodie(starts) };
+  }
+
   static goodie(
     starts: ObjectiveMissionStarts = new SilentStarts(),
     sync: ObjectiveSync = new RecordedObjectiveSync({}),

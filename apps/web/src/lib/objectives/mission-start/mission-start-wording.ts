@@ -25,6 +25,15 @@ const passed = {
   jira: 'The agent can work in Jira',
 } satisfies Record<MissionReadinessCheckId, string>;
 
+const checkNames = {
+  breakdown: 'Tickets',
+  github: 'GitHub',
+  bench: 'Bench',
+  host: 'Mac host',
+  claude: 'Claude token',
+  jira: 'Jira',
+} satisfies Record<MissionReadinessCheckId, string>;
+
 const resetTime = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/gu;
 
 /** Where the setting that fixes a failed check lives. */
@@ -63,14 +72,15 @@ export class MissionStartWording {
   }
 
   /**
-   * The check's own detail, with each reset instant written on the viewer's clock. A check with
-   * none says what it passed, and one this sheet doesn't know is named by its id in plain words.
+   * The check's own detail, with each reset instant written on the viewer's clock. A known check
+   * with none says what it passed, or only its name when it warns or fails. One this sheet doesn't
+   * know is named by its id in plain words.
    */
   static checkText(
     check: MissionReadinessCheck,
     timeZone: string | undefined,
   ): string {
-    if (!check.detail) return MissionStartWording.undetailed(check.id);
+    if (!check.detail) return MissionStartWording.undetailed(check);
     const clock = new Intl.DateTimeFormat('en-US', {
       timeZone,
       hour: 'numeric',
@@ -121,9 +131,11 @@ export class MissionStartWording {
     return fixes[known.data];
   }
 
-  private static undetailed(id: string): string {
+  private static undetailed({ id, status }: MissionReadinessCheck): string {
     const known = knownCheckSchema.safeParse(id);
-    if (known.success) return passed[known.data];
+    if (known.success) {
+      return status === 'pass' ? passed[known.data] : checkNames[known.data];
+    }
     const words = id.replace(/[-_\s]+/gu, ' ').trim();
     return words === ''
       ? 'Unnamed check'

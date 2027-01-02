@@ -117,6 +117,7 @@
               repositories={picker.repositories}
               suggested={picker.suggested}
               labelHidden
+              describedBy={check === null ? undefined : textId}
               bind:picked={
                 () => picker.picked, (fullName) => picker.pick(fullName)
               }

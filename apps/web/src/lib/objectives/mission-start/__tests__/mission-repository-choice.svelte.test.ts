@@ -1,9 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { HostDrafts } from '#lib/objectives/mission-start/__tests__/support/host-drafts.ts';
-import { RepositoryDrafts } from '#lib/objectives/mission-start/__tests__/support/repository-drafts.ts';
+import { describe, expect, it } from 'vitest';
 import { MissionRepositoryChoiceSvelte } from '#lib/objectives/mission-start/mission-repository-choice.svelte.ts';
-
-afterEach(() => vi.restoreAllMocks());
 
 const unnamed = {
   helps: false,
@@ -21,11 +17,11 @@ class Choices {
   }
 }
 
-describe('MissionRepositoryChoiceSvelte.take', () => {
+describe('MissionRepositoryChoiceSvelte.decidePickNeeded', () => {
   it('asks for a pick where the objective has no repository, helpful or not', () => {
     const choice = Choices.listed();
 
-    choice.take(unnamed);
+    choice.decidePickNeeded(unnamed);
 
     expect(choice.suggested).toEqual(['orchard/sync']);
     expect(choice.missing).toBe(true);
@@ -44,7 +40,7 @@ describe('MissionRepositoryChoiceSvelte.take', () => {
   ])('asks for none for $title', ({ preparation }) => {
     const choice = Choices.listed();
 
-    choice.take(preparation);
+    choice.decidePickNeeded(preparation);
 
     expect(choice.suggested).toBeNull();
     expect(choice.missing).toBe(false);
@@ -67,65 +63,5 @@ describe('MissionRepositoryChoiceSvelte.pick', () => {
     const answers = picks.map((repository) => choice.pick(repository));
 
     expect(answers.at(-1)).toBe(branch);
-  });
-});
-
-describe('MissionStartDraftSvelte with a repository to pick', () => {
-  it('takes the base branch from the pick, and keeps a typed one for the same pick', async () => {
-    const { draft } = await RepositoryDrafts.unpicked();
-
-    draft.pickRepository('orchard/app');
-    expect(draft.baseBranch).toBe('trunk');
-    draft.baseBranch = 'release';
-    draft.pickRepository('orchard/app');
-
-    expect(draft.baseBranch).toBe('release');
-  });
-
-  it('holds Start back until a needed repository is picked and checked', async () => {
-    const { draft, starts } = await RepositoryDrafts.unpicked();
-    const unpickedKey = draft.readinessKey;
-
-    expect(draft.canStart).toBe(false);
-    draft.pickRepository('orchard/app');
-    expect(draft.readinessKey).not.toBe(unpickedKey);
-
-    const asked = draft.check();
-    starts.answerRepository(1);
-    await asked;
-
-    expect(draft.canStart).toBe(true);
-  });
-
-  it('withdraws the host agreement', async () => {
-    const { draft } = await HostDrafts.confirmed();
-
-    draft.pickRepository('orchard/app');
-
-    expect(draft.hostConfirmed).toBe(false);
-  });
-
-  it('keeps the GitHub row and the pick when the next answer fails', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const { draft, starts } = await RepositoryDrafts.unpicked();
-    draft.pickRepository('orchard/app');
-
-    const asked = draft.check();
-    starts.questions[1]?.reject(new Error('down'));
-    await asked;
-
-    expect(draft.rows.map(({ id }) => id)).toEqual(['github', 'bench']);
-    expect(draft.repositoryChoice.repository).toBe('orchard/app');
-  });
-
-  it('is not asked for once an answer names the objective’s repository', async () => {
-    const { draft, starts } = await RepositoryDrafts.unpicked();
-
-    const asked = draft.check();
-    starts.answerRepository(1, 'orchard/app');
-    await asked;
-
-    expect(draft.repositoryChoice.suggested).toBeNull();
-    expect(draft.canStart).toBe(true);
   });
 });

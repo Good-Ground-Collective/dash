@@ -14,16 +14,20 @@ export type MissionRepositoryChoiceProps = z.input<
 
 /** The repository a person picks for an objective that has none of its own. */
 export class MissionRepositoryChoiceSvelte {
-  /**
-   * The repositories to offer first while the person has to pick one, `null` while the objective
-   * has its own or Mission Control hasn't said it has none.
-   */
-  suggested = $state<string[] | null>(null);
+  private offered = $state<string[] | null>(null);
   private picked = $state('');
   private readonly props: z.output<typeof missionRepositoryChoicePropsSchema>;
 
   constructor(props: MissionRepositoryChoiceProps) {
     this.props = missionRepositoryChoicePropsSchema.parse(props);
+  }
+
+  /**
+   * The repositories to offer first while the person has to pick one, `null` while the objective
+   * has its own or Mission Control hasn't said it has none.
+   */
+  get suggested(): string[] | null {
+    return this.offered;
   }
 
   /** `''` while none is picked. */
@@ -33,15 +37,16 @@ export class MissionRepositoryChoiceSvelte {
 
   /** Whether one has to be picked and none is. */
   get missing(): boolean {
-    return this.suggested !== null && this.picked === '';
+    return this.offered !== null && this.picked === '';
   }
 
   /**
-   * Takes what an answer that arrived says of preparing. Preparing need not help, and the work
-   * may be tracked anywhere. Older Mission Control says too little to ask for a pick.
+   * Decides from the preparation in a readiness answer whether a pick is needed. Preparing need
+   * not help, and the work may be tracked anywhere. Older Mission Control says too little to ask
+   * for one.
    */
-  take(preparation: MissionReadiness['preparation']): void {
-    this.suggested =
+  decidePickNeeded(preparation: MissionReadiness['preparation']): void {
+    this.offered =
       preparation !== undefined &&
       'repository' in preparation &&
       preparation.repository === null
