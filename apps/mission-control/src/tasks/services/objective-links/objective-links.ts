@@ -14,7 +14,7 @@ const githubIssueUrl =
 
 /**
  * What a linked task takes from its objective: the thread's scope, the task's links, and the
- * repository the task runs in, if any. `provider` is the tracker that holds the objective.
+ * repository its URL names, if any. `provider` is the tracker that holds the objective.
  */
 export interface ObjectiveScope {
   scopeKind: ThreadScopeKind;
@@ -35,7 +35,7 @@ export interface ObjectiveLinks {
   }): Promise<ObjectiveScope>;
 }
 
-/** Resolves an objective from what the workspace's connections stored. Only a GitHub epic, whose URL is an issue, names a repository; an initiative or a Jira epic runs in a scratch folder. */
+/** Resolves an objective from what the workspace's connections stored. Only a GitHub epic, whose URL is an issue, gets a repository here, so research on an initiative or a Jira epic runs in a scratch folder. A mission chooses its repository in `MissionCheckouts`. */
 export class StoredObjectiveLinks implements ObjectiveLinks {
   private readonly objectives: ObjectiveLinkReader;
 

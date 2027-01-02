@@ -10,6 +10,7 @@ export const taskObjectives = {
   githubEpic: 'epic-github',
   jiraEpic: 'epic-jira',
   initiative: 'PVT_launch',
+  jiraInitiative: 'idea-jira',
   unseen: 'epic-unseen',
   pullRequest: 'epic-pull-request',
 } as const;
@@ -29,6 +30,14 @@ const sampleObjectives: ReadonlyMap<string, ObjectiveLink> = new Map([
       level: 'epic',
       provider: 'jira',
       url: 'https://acme.atlassian.net/browse/APP-7',
+    },
+  ],
+  [
+    taskObjectives.jiraInitiative,
+    {
+      level: 'initiative',
+      provider: 'jira',
+      url: 'https://acme.atlassian.net/browse/IDEA-3',
     },
   ],
   [
@@ -53,7 +62,7 @@ const inMemoryObjectiveLinksPropsSchema = z.object({
   visibleTo: z.custom<() => string>(),
 });
 
-/** An initiative and three epics, one with no mission scope, held in memory. Only the workspace `visibleTo` names has them, and `unseen` is in none. */
+/** Two initiatives and three epics, one with no mission scope, held in memory. Only the workspace `visibleTo` names has them, and `unseen` is in none. */
 export class InMemoryObjectiveLinks implements ObjectiveLinkReader {
   private readonly visibleTo: () => string;
 

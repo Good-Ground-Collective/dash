@@ -1,11 +1,18 @@
 import type { Installation } from '@dash/integrations-core';
 
+/** A repository as a test has an installation list it. */
+export interface ListedFixtureRepository {
+  fullName: string;
+  archived?: boolean;
+  defaultBranch?: string;
+}
+
 /** GitHub installations of the `acme` organization, as a connection stores one. */
 export class InstallationFixtures {
-  /** An installation listing `repositories`, neither suspended nor with an archived repository unless said otherwise. */
+  /** An installation listing `repositories`: not suspended, and each unarchived with the default branch `main`, unless said otherwise. */
   static of(props: {
     installationId: string;
-    repositories: { fullName: string; archived?: boolean }[];
+    repositories: ListedFixtureRepository[];
     suspended?: boolean;
   }): Installation {
     return {
@@ -26,7 +33,7 @@ export class InstallationFixtures {
         externalId: repository.fullName,
         url: `https://github.com/${repository.fullName}`,
         fullName: repository.fullName,
-        defaultBranch: 'main',
+        defaultBranch: repository.defaultBranch ?? 'main',
         archived: repository.archived ?? false,
       })),
     };

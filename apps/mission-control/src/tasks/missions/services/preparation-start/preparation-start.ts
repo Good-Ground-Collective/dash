@@ -1,14 +1,5 @@
 import { z } from 'zod';
 
-import type { AgentGithubGrant } from '#src/agent-profiles/contracts/agent-github-grant.ts';
-import { githubFailureSchema } from '#src/agent-profiles/definitions/github-failure/github-failure.ts';
-import {
-  AgentGithubAppNotConnectedError,
-  AgentGithubAppRefusedError,
-  GithubUnreachableError,
-} from '#src/agent-profiles/errors.ts';
-import type { AgentGithubGrants } from '#src/agent-profiles/services/agent-github-grants/agent-github-grants.ts';
-import type { ConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
 import { ObjectiveMissionScope } from '#src/missions/services/objective-mission-scope/objective-mission-scope.ts';
 import type { TaskRequester } from '#src/tasks/contracts/task-requester.ts';
 import { PreparationChatAlreadyOpenError } from '#src/tasks/errors.ts';
@@ -20,13 +11,12 @@ import type {
 import {
   MissionScopeUnknownError,
   PreparationNeedsGithubError,
-  PreparationRepositoryNotCoveredError,
-  PreparationRepositoryRequiredError,
-  PreparationRepositoryUnavailableError,
+  RepositoryRequiredError,
 } from '#src/tasks/missions/errors.ts';
 import type { MissionObjectives } from '#src/tasks/missions/services/mission-objectives/mission-objectives.ts';
 import { objectiveRepositories } from '#src/tasks/missions/services/objective-repositories/objective-repositories.ts';
 import { PreparationPrompt } from '#src/tasks/missions/services/preparation-prompt/preparation-prompt.ts';
+import type { WorkRepositories } from '#src/tasks/missions/services/work-repositories/work-repositories.ts';
 import type { PreparationChatRepository } from '#src/tasks/repositories/preparation-chats/preparation-chat-repository.ts';
 import type { TaskQueue } from '#src/tasks/services/task-queue/task-queue.ts';
 import type { TaskRouting } from '#src/tasks/services/task-routing/task-routing.ts';
@@ -34,9 +24,8 @@ import type { TaskRouting } from '#src/tasks/services/task-routing/task-routing.
 const storedPreparationStartPropsSchema = z.object({
   holdings: z.custom<MissionObjectives>(),
   chats: z.custom<PreparationChatRepository>(),
-  connections: z.custom<Pick<ConnectionRepository, 'listOwned'>>(),
+  repositories: z.custom<Pick<WorkRepositories, 'choose' | 'requireCovered'>>(),
   routing: z.custom<TaskRouting>(),
-  grants: z.custom<AgentGithubGrants>(),
   queue: z.custom<Pick<TaskQueue, 'create'>>(),
 });
 
@@ -58,12 +47,10 @@ export interface PreparationStart {
    * an unended one, which is answered whatever else the request says. Rejects with
    * `ObjectiveNotFoundError` for an objective the workspace cannot see. To start a chat, it also
    * rejects with `PreparationNeedsGithubError` for work tracked elsewhere than GitHub, with
-   * `MissionScopeUnknownError`, with `PreparationRepositoryRequiredError` or
-   * `PreparationRepositoryUnavailableError` for an objective with no repository of its own, as
-   * `TaskRouting.route` does, with `AgentGithubAppNotConnectedError`,
-   * `AgentGithubAppRefusedError` or `PreparationRepositoryNotCoveredError` for the agent's GitHub
-   * App, with `GithubUnreachableError` when reading its grant fails with an HTTP status, with any
-   * other failure of that read unchanged, and as `TaskQueue.create` does.
+   * `MissionScopeUnknownError`, with `RepositoryRequiredError` or `RepositoryUnavailableError`
+   * for an objective with no repository of its own, as `TaskRouting.route` does, as
+   * `WorkRepositories.requireCovered` does for the agent's GitHub App, and as `TaskQueue.create`
+   * does.
    */
   start(request: PreparationStartRequest): Promise<PreparationStartResult>;
 }
@@ -116,14 +103,28 @@ export class StoredPreparationStart implements PreparationStart {
       throw new MissionScopeUnknownError({ objectiveId });
     }
 
-    const repository =
-      objectiveRepositories.forPreparation(objective).repository ??
-      (await this.chosenRepository(request));
+    const repository = await this.props.repositories.choose({
+      asker: 'preparation',
+      workspaceId,
+      objective,
+      picked: request.repository,
+    });
+    if (repository === null) {
+      throw new RepositoryRequiredError({
+        asker: 'preparation',
+        objectiveId,
+      });
+    }
     const { bench } = await this.props.routing.route({
       ...request,
       workOwnerId: userId,
     });
-    await this.requireCovered({ workspaceId, agentId, repository });
+    await this.props.repositories.requireCovered({
+      asker: 'preparation',
+      workspaceId,
+      agentId,
+      repository,
+    });
 
     const otherRepositories = objectiveRepositories
       .namedBy(objective.epics)
@@ -146,71 +147,5 @@ export class StoredPreparationStart implements PreparationStart {
       network,
     });
     return { threadId: thread.id, taskId: task.id };
-  }
-
-  /** The repository the person chose, spelled as the workspace's GitHub connection lists it. */
-  private async chosenRepository(
-    request: PreparationStartRequest,
-  ): Promise<string> {
-    const { workspaceId, objectiveId, repository } = request;
-    if (repository === undefined) {
-      throw new PreparationRepositoryRequiredError({ objectiveId });
-    }
-
-    const connections = await this.props.connections.listOwned({
-      provider: 'github',
-      workspaceId,
-    });
-    const listed = connections
-      .filter((connection) => !connection.suspended)
-      .flatMap((connection) => connection.repositories)
-      .find(
-        (candidate) =>
-          !candidate.archived &&
-          candidate.fullName.toLowerCase() === repository.toLowerCase(),
-      );
-    if (listed === undefined) {
-      throw new PreparationRepositoryUnavailableError({ repository });
-    }
-    return listed.fullName;
-  }
-
-  private async requireCovered(props: {
-    workspaceId: string;
-    agentId: string;
-    repository: string;
-  }): Promise<void> {
-    const { workspaceId, agentId: agentProfileId, repository } = props;
-    const grant = await this.grantOf({ workspaceId, agentProfileId });
-    if (grant.state === 'not_connected') {
-      throw new AgentGithubAppNotConnectedError({ agentProfileId });
-    }
-    if (grant.state === 'broken') {
-      throw new AgentGithubAppRefusedError({
-        agentProfileId,
-        reason: grant.reason,
-      });
-    }
-
-    const covered = grant.repositories.some(
-      (candidate) => candidate.toLowerCase() === repository.toLowerCase(),
-    );
-    if (!covered) {
-      throw new PreparationRepositoryNotCoveredError({ repository });
-    }
-  }
-
-  private async grantOf(props: {
-    workspaceId: string;
-    agentProfileId: string;
-  }): Promise<AgentGithubGrant> {
-    try {
-      return await this.props.grants.of(props);
-    } catch (error) {
-      if (githubFailureSchema.safeParse(error).success) {
-        throw new GithubUnreachableError({ cause: error });
-      }
-      throw error;
-    }
   }
 }

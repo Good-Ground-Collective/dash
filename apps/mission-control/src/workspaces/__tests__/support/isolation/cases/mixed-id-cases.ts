@@ -146,7 +146,7 @@ export class MixedIdCases {
       {
         route: 'POST /objectives/:id/mission/start',
         detail: 'own epic, another workspace’s agent',
-        arrange: (stage) => AgentArrangements.chattingBenches(stage),
+        arrange: (stage) => AgentArrangements.preparingAgent(stage),
         call: (t, own) => ({
           url: '/objectives/E_shared/mission/start',
           payload: {

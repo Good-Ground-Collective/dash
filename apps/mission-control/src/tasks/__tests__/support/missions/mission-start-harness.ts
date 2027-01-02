@@ -2,6 +2,11 @@ import { expect } from 'vitest';
 import { z } from 'zod';
 
 import { taskObjectives } from '#src/tasks/__tests__/support/in-memory-objective-links.ts';
+import { HeldTaskObjectives } from '#src/tasks/__tests__/support/missions/held-task-objectives.ts';
+import {
+  type HarnessGithubConnection,
+  HarnessGithubConnections,
+} from '#src/tasks/__tests__/support/preparation-starts/harness-github-connections.ts';
 import {
   type TasksHttpAnswer,
   TasksHarness,
@@ -16,7 +21,10 @@ const missionStartHarnessPropsSchema = z.object({
   agentId: z.uuid(),
 });
 
-/** The tasks harness with Ada's desk bench reporting chat, and an agent of hers assigned to it. */
+/**
+ * The tasks harness with Ada's desk bench reporting chat, an agent of hers assigned to it, and
+ * the objectives `HeldTaskObjectives` holds.
+ */
 export class MissionStartHarness {
   readonly harness: TasksHarness;
   readonly deskId: string;
@@ -47,6 +55,11 @@ export class MissionStartHarness {
       },
       cookie,
     });
+  }
+
+  /** Gives the workspace a GitHub connection, as `HarnessGithubConnections.save` does. */
+  async connect(connection: HarnessGithubConnection): Promise<void> {
+    await HarnessGithubConnections.save(this.harness, connection);
   }
 
   async threadCount(): Promise<number> {
@@ -91,6 +104,7 @@ export class MissionStartHarness {
       benchIds: [deskId],
       defaultBenchId: deskId,
     });
+    HeldTaskObjectives.into(harness.holdings);
     return new MissionStartHarness({ harness, deskId, agentId });
   }
 }

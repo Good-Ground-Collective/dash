@@ -80,6 +80,7 @@ export class ProposedMissionFixtures {
         archived: false,
         benches: [{ benchId: missionFixtureIds.desk, isDefault: true }],
       },
+      pickedRepository: undefined,
       benchId: undefined,
       claudeTokenId: undefined,
       ticketsInFlight: 1,

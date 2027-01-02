@@ -9,26 +9,28 @@ import type {
 } from '#src/tasks/missions/contracts/mission-readiness-check.ts';
 import type { MissionReadinessResult } from '#src/tasks/missions/contracts/mission-readiness.ts';
 import type { ProposedMission } from '#src/tasks/missions/contracts/proposed-mission.ts';
-import { objectiveRepositories } from '#src/tasks/missions/services/objective-repositories/objective-repositories.ts';
+import { GithubCheckTargets } from '#src/tasks/missions/definitions/github-check-targets/github-check-targets.ts';
+import type { WorkRepositories } from '#src/tasks/missions/services/work-repositories/work-repositories.ts';
 
 const permissionList = new Intl.ListFormat('en-GB', { type: 'conjunction' });
 
 const agentGithubCheckPropsSchema = z.object({
   grants: z.custom<AgentGithubGrants>(),
+  repositories: z.custom<Pick<WorkRepositories, 'pick'>>(),
 });
 
 /**
- * The agent's GitHub identity can push branches and open pull requests in the repositories the
- * objective names. For GitHub work it can also write issues, and organization projects for an
- * initiative. Whatever fails it also stops a preparation chat.
+ * The agent's GitHub identity can push branches and open pull requests in the mission's
+ * repository and in those the objective's work names. For GitHub work it can also write issues,
+ * and organization projects for an initiative. Whatever fails it also stops a preparation chat.
  */
 export class AgentGithubCheck implements ChatBlockingReadinessCheck {
   readonly id = 'github';
   readonly blocksChatWhenUnanswered = true;
-  private readonly grants: AgentGithubGrants;
+  private readonly props: z.output<typeof agentGithubCheckPropsSchema>;
 
   constructor(props: z.input<typeof agentGithubCheckPropsSchema>) {
-    this.grants = agentGithubCheckPropsSchema.parse(props).grants;
+    this.props = agentGithubCheckPropsSchema.parse(props);
   }
 
   async run(mission: ProposedMission): Promise<MissionReadinessFinding> {
@@ -42,7 +44,7 @@ export class AgentGithubCheck implements ChatBlockingReadinessCheck {
   private async judge(
     mission: ProposedMission,
   ): Promise<MissionReadinessResult> {
-    const grant = await this.grants.of({
+    const grant = await this.props.grants.of({
       workspaceId: mission.workspaceId,
       agentProfileId: mission.agent.id,
     });
@@ -56,10 +58,26 @@ export class AgentGithubCheck implements ChatBlockingReadinessCheck {
       };
     }
 
+    const pick = await this.props.repositories.pick({
+      workspaceId: mission.workspaceId,
+      objective: mission.objective,
+      picked: mission.pickedRepository,
+    });
+    if (pick.kind === 'unavailable') {
+      return {
+        status: 'fail',
+        detail: `Repository “${pick.repository}” is not available.`,
+      };
+    }
+
     const covered = new Set(
       grant.repositories.map((repository) => repository.toLowerCase()),
     );
-    const targets = AgentGithubCheck.targets(mission.objective);
+    const repository = pick.kind === 'usable' ? pick.repository : null;
+    const targets = GithubCheckTargets.of({
+      objective: mission.objective,
+      repository,
+    });
     const outside = targets.filter(
       (repository) => !covered.has(repository.toLowerCase()),
     );
@@ -81,36 +99,20 @@ export class AgentGithubCheck implements ChatBlockingReadinessCheck {
       };
     }
 
-    const { provider, level } = mission.objective;
-    if (
-      provider === 'github' &&
-      level === 'initiative' &&
-      targets.length === 0
-    ) {
-      return covered.size === 0
-        ? {
-            status: 'fail',
-            detail: 'The agent’s GitHub App covers no repository.',
-          }
-        : { status: 'warn', detail: 'No repository is named yet.' };
+    if (repository === null) {
+      return AgentGithubCheck.unpicked(covered.size);
     }
     return { status: 'pass', detail: null };
   }
 
-  /**
-   * An epic is checked against its own repository only, even when a ticket of it lives in another
-   * repository. An initiative is checked against the repositories of its open tickets and its open
-   * epics. A Jira objective names none.
-   */
-  private static targets(objective: MissionObjective): string[] {
-    if (objective.level === 'epic') {
-      const repository = objectiveRepositories.own(objective);
-      return repository === null ? [] : [repository];
-    }
-    return objectiveRepositories.namedBy([
-      ...objective.tickets,
-      ...objective.epics,
-    ]);
+  /** With no repository to check, a pick can still help only when the App covers one. */
+  private static unpicked(coveredCount: number): MissionReadinessResult {
+    return coveredCount === 0
+      ? {
+          status: 'fail',
+          detail: 'The agent’s GitHub App covers no repository.',
+        }
+      : { status: 'warn', detail: 'No repository is picked yet.' };
   }
 
   /** The permissions the objective's work needs and the installation has no write access to. */

@@ -7,6 +7,7 @@ export interface ProposedMission {
   workspaceId: string;
   objective: MissionObjective;
   agent: AssignedAgentProfile;
+  pickedRepository: string | undefined;
   benchId: string | undefined;
   claudeTokenId: string | undefined;
   ticketsInFlight: number;

@@ -1,12 +1,15 @@
 import { z } from 'zod';
 
 import { taskObjectives } from '#src/tasks/__tests__/support/in-memory-objective-links.ts';
-import { InstallationFixtures } from '#src/tasks/__tests__/support/preparation-starts/installation-fixtures.ts';
+import { HeldTaskObjectives } from '#src/tasks/__tests__/support/missions/held-task-objectives.ts';
+import {
+  type HarnessGithubConnection,
+  HarnessGithubConnections,
+} from '#src/tasks/__tests__/support/preparation-starts/harness-github-connections.ts';
 import {
   type TasksHttpAnswer,
   TasksHarness,
 } from '#src/tasks/__tests__/support/tasks-harness.ts';
-import { ProposedMissionFixtures } from '#src/tasks/missions/__tests__/support/proposed-mission-fixtures.ts';
 import type { PreparationStartBody } from '#src/tasks/missions/contracts/preparation-start-routes.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
@@ -55,19 +58,9 @@ export class PreparationStartHarness {
       .length;
   }
 
-  /** Gives the workspace, the founding one unless said otherwise, a GitHub connection listing `repositories`. */
-  async connect(props: {
-    installationId: string;
-    repositories: { fullName: string; archived?: boolean }[];
-    suspended?: boolean;
-    workspaceId?: string;
-  }): Promise<void> {
-    await this.harness.connections.saveOwned({
-      provider: 'github',
-      workspaceId: props.workspaceId ?? foundingWorkspaceId,
-      connectedBy: this.harness.ownerId(),
-      installation: InstallationFixtures.of(props),
-    });
+  /** Gives the workspace a GitHub connection, as `HarnessGithubConnections.save` does. */
+  async connect(connection: HarnessGithubConnection): Promise<void> {
+    await HarnessGithubConnections.save(this.harness, connection);
   }
 
   static async start(): Promise<PreparationStartHarness> {
@@ -78,34 +71,7 @@ export class PreparationStartHarness {
       benchIds: [deskId],
       defaultBenchId: deskId,
     });
-    PreparationStartHarness.holdObjectives(harness);
+    HeldTaskObjectives.into(harness.holdings);
     return new PreparationStartHarness({ harness, deskId, agentId });
-  }
-
-  private static holdObjectives(harness: TasksHarness): void {
-    const { holdings } = harness;
-    holdings.store(taskObjectives.githubEpic, {
-      url: 'https://github.com/acme/app/issues/12',
-    });
-    holdings.store(taskObjectives.initiative, {
-      level: 'initiative',
-      url: 'https://github.com/orgs/acme/projects/2',
-      epics: [
-        ProposedMissionFixtures.epic({
-          url: 'https://github.com/acme/web/issues/1',
-        }),
-        ProposedMissionFixtures.epic({
-          nodeId: 'E2',
-          url: 'https://github.com/acme/api/issues/2',
-        }),
-      ],
-    });
-    holdings.store(taskObjectives.jiraEpic, {
-      provider: 'jira',
-      url: 'https://acme.atlassian.net/browse/APP-7',
-    });
-    holdings.store(taskObjectives.pullRequest, {
-      url: 'https://github.com/acme/app/pull/3',
-    });
   }
 }

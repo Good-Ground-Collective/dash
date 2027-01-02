@@ -15,11 +15,9 @@ import {
   type BenchStateRepository,
   DrizzleBenchStateRepository,
 } from '#src/benches/repositories/bench-states/bench-state-repository.ts';
-import { DrizzleConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
 import type { MissionChats } from '#src/missions/contracts/mission-chat.ts';
 import type { MissionTaskStops } from '#src/missions/contracts/mission-stop.ts';
 import type { ObjectivesModule } from '#src/objectives/module.ts';
-import { DrizzleObjectiveLinkReader } from '#src/objectives/repositories/objective-records/objective-link-reader.ts';
 import {
   DrizzleObjectiveRecordReader,
   type ObjectiveRecordReader,
@@ -28,21 +26,17 @@ import type { ObjectiveDependencyCycles } from '#src/objectives/services/objecti
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
-import { MissionRunControlRoutes } from '#src/tasks/missions/exposures/mission-run-control-routes/mission-run-control-routes.ts';
 import { MissionReadinessRoutes } from '#src/tasks/missions/exposures/mission-readiness-routes/mission-readiness-routes.ts';
+import { MissionRunControlRoutes } from '#src/tasks/missions/exposures/mission-run-control-routes/mission-run-control-routes.ts';
 import { MissionStartRoutes } from '#src/tasks/missions/exposures/mission-start-routes/mission-start-routes.ts';
 import { PreparationStartRoutes } from '#src/tasks/missions/exposures/preparation-start-routes/preparation-start-routes.ts';
 import { DrizzleMissionTaskRepository } from '#src/tasks/missions/repositories/mission-tasks/mission-task-repository.ts';
-import {
-  type MissionRunControls,
-  StoredMissionRunControls,
-} from '#src/tasks/missions/services/mission-run-controls/mission-run-controls.ts';
 import { StoredMissionChats } from '#src/tasks/missions/services/mission-chats/mission-chats.ts';
+import { DbosMissionDoneSweepWorkflows } from '#src/tasks/missions/services/mission-done-sweep-workflows/mission-done-sweep-workflows.ts';
 import {
   type MissionDoneSweep,
   StoredMissionDoneSweep,
 } from '#src/tasks/missions/services/mission-done-sweep/mission-done-sweep.ts';
-import { DbosMissionDoneSweepWorkflows } from '#src/tasks/missions/services/mission-done-sweep-workflows/mission-done-sweep-workflows.ts';
 import { StoredMissionObjectives } from '#src/tasks/missions/services/mission-objectives/mission-objectives.ts';
 import { AgentBenchCheck } from '#src/tasks/missions/services/mission-readiness-checks/bench-check.ts';
 import { TicketBreakdownCheck } from '#src/tasks/missions/services/mission-readiness-checks/breakdown-check.ts';
@@ -51,26 +45,23 @@ import { AgentGithubCheck } from '#src/tasks/missions/services/mission-readiness
 import { MacHostCheck } from '#src/tasks/missions/services/mission-readiness-checks/host-check.ts';
 import { CheckedMissionReadiness } from '#src/tasks/missions/services/mission-readiness/mission-readiness.ts';
 import {
-  type MissionStart,
-  StoredMissionStart,
-} from '#src/tasks/missions/services/mission-start/mission-start.ts';
-import {
-  type PreparationStart,
-  StoredPreparationStart,
-} from '#src/tasks/missions/services/preparation-start/preparation-start.ts';
+  type MissionRunControls,
+  StoredMissionRunControls,
+} from '#src/tasks/missions/services/mission-run-controls/mission-run-controls.ts';
+import type { MissionStart } from '#src/tasks/missions/services/mission-start/mission-start.ts';
+import type { PreparationStart } from '#src/tasks/missions/services/preparation-start/preparation-start.ts';
+import type { WorkRepositories } from '#src/tasks/missions/services/work-repositories/work-repositories.ts';
+import { DrizzleMissionStartsModule } from '#src/tasks/missions/starts/module.ts';
 import type { TasksModule } from '#src/tasks/module.ts';
-import { DrizzlePreparationChatRepository } from '#src/tasks/repositories/preparation-chats/preparation-chat-repository.ts';
 import { DrizzleResearchThreadRepository } from '#src/tasks/repositories/research-threads/research-thread-repository.ts';
 import {
   DrizzleTaskSettingsRepository,
   type TaskSettingsRepository,
 } from '#src/tasks/repositories/task-settings/task-settings-repository.ts';
-import { DrizzleMissionRunControlRepository } from '#src/tasks/repositories/tasks/mission-run-control-repository.ts';
 import { DrizzleChatTaskRepository } from '#src/tasks/repositories/tasks/chat-task-repository.ts';
+import { DrizzleMissionRunControlRepository } from '#src/tasks/repositories/tasks/mission-run-control-repository.ts';
 import { DrizzleTaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
 import { ReportedBenchCapabilities } from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
-import { StoredObjectiveLinks } from '#src/tasks/services/objective-links/objective-links.ts';
-import { PrincipalOwnedTaskBenches } from '#src/tasks/services/owned-task-benches/owned-task-benches.ts';
 import {
   type TaskAnnouncements,
   ThreadedTaskAnnouncements,
@@ -79,10 +70,6 @@ import {
   OwnerTaskBenchPicker,
   type TaskBenchPicker,
 } from '#src/tasks/services/task-bench-picker/task-bench-picker.ts';
-import {
-  AgentTaskRouting,
-  type TaskRouting,
-} from '#src/tasks/services/task-routing/task-routing.ts';
 import { DrizzleBenchSlotsModule } from '#src/tasks/slots/module.ts';
 import type { BenchSlots } from '#src/tasks/slots/services/bench-slots/bench-slots.ts';
 import type { WorkspacesModule } from '#src/workspaces/module.ts';
@@ -95,6 +82,7 @@ const taskMissionsModulePropsSchema = z.object({
   cycles: z.custom<Pick<ObjectiveDependencyCycles, 'findIn'>>(),
   agents: z.custom<Pick<AgentProfileLookup, 'forWorkspace'>>(),
   grants: z.custom<AgentGithubGrants>(),
+  repositories: z.custom<WorkRepositories>(),
   tokens: z.custom<Pick<ClaudeTokenSelection, 'standingFor'>>(),
   benches: z.custom<TaskBenchPicker>(),
   slots: z.custom<BenchSlots>(),
@@ -110,9 +98,9 @@ const taskMissionsModulePropsSchema = z.object({
 
 /**
  * Missions a person runs as one of their agents. `GET /objectives/:id/mission/readiness` answers
- * whether one can start: the objective is broken down, the agent can push to its repositories, a
- * bench has room, work marked for the host has a Mac and a Claude token has headroom. It also says
- * whether a chat could prepare the objective.
+ * whether one can start: the objective is broken down, the agent can push to its repositories and
+ * to a picked one in use, a bench has room, work marked for the host has a Mac and a Claude token
+ * has headroom. It also says whether a chat could prepare the objective.
  * `POST /objectives/:id/mission/prepare` starts that chat, or answers with the one already open.
  * `POST /objectives/:id/mission/start` starts one, and `POST /api/tasks/:taskId/pause`, `/resume`
  * and `/stop` control it. A mission whose objective is closed or done in its tracker is stopped.
@@ -215,7 +203,7 @@ export class TaskMissionsModule implements HttpModule, WorkflowModule {
       principals,
       states,
       settings,
-      ...TaskMissionsModule.startServices({
+      ...DrizzleMissionStartsModule.on({
         ...props,
         principals,
         states,
@@ -265,62 +253,5 @@ export class TaskMissionsModule implements HttpModule, WorkflowModule {
         stops: controls,
       }),
     };
-  }
-
-  /** What starts a mission, and what starts a preparation chat. Both route the agent alike. */
-  private static startServices(
-    props: Parameters<typeof TaskMissionsModule.on>[0] &
-      Pick<
-        z.output<typeof taskMissionsModulePropsSchema>,
-        'slots' | 'settings'
-      > & {
-        principals: ServicePrincipalRepository;
-        states: BenchStateRepository;
-        records: ObjectiveRecordReader;
-        announcements: TaskAnnouncements;
-      },
-  ) {
-    const { database, agentProfiles, principals, settings } = props;
-    const routing = new AgentTaskRouting({
-      benches: new PrincipalOwnedTaskBenches({ principals, settings }),
-      agents: agentProfiles.lookup,
-    });
-    return {
-      missions: TaskMissionsModule.missionStart({ ...props, routing }),
-      preparations: new StoredPreparationStart({
-        holdings: new StoredMissionObjectives({ reader: props.records }),
-        chats: new DrizzlePreparationChatRepository({ database }),
-        connections: new DrizzleConnectionRepository({ database }),
-        routing,
-        grants: agentProfiles.githubGrants,
-        queue: props.tasks.queue,
-      }),
-    };
-  }
-
-  private static missionStart(
-    props: Parameters<typeof TaskMissionsModule.on>[0] &
-      Pick<z.output<typeof taskMissionsModulePropsSchema>, 'slots'> & {
-        routing: TaskRouting;
-        principals: ServicePrincipalRepository;
-        states: BenchStateRepository;
-        announcements: TaskAnnouncements;
-      },
-  ): MissionStart {
-    const { database, agentProfiles, principals, states, slots } = props;
-    return new StoredMissionStart({
-      objectives: new StoredObjectiveLinks({
-        objectives: new DrizzleObjectiveLinkReader({ database }),
-      }),
-      holdings: new StoredMissionObjectives({
-        reader: new DrizzleObjectiveRecordReader({ database }),
-      }),
-      routing: props.routing,
-      capabilities: new ReportedBenchCapabilities({ principals, states }),
-      tokenLoans: agentProfiles.tokenSelection,
-      slots,
-      missions: new DrizzleMissionTaskRepository({ database }),
-      announcements: props.announcements,
-    });
   }
 }

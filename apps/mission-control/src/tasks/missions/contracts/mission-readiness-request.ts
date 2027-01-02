@@ -8,6 +8,7 @@ export interface MissionReadinessRequest {
   workspaceId: string;
   objectiveId: string;
   agentId: string;
+  repository?: string | undefined;
   benchId?: string | undefined;
   claudeTokenId?: string | undefined;
   ticketsInFlight: number;
