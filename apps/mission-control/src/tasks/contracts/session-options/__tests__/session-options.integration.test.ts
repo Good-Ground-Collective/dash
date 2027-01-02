@@ -25,7 +25,10 @@ const { COMMAND: command, MODEL: model, REPORT: report } = SessionOptionReports;
 
 class Reported {
   static stored(taskId: string) {
-    return harness.world.sessionOptions.find({ ...founding, taskId });
+    return SessionOptionReports.offered(harness.world.sessionOptions, {
+      ...founding,
+      taskId,
+    });
   }
 
   static events() {
@@ -115,10 +118,7 @@ describe('PUT …/session-options, what it keeps', () => {
     });
 
     expect(answer.statusCode).toBe(204);
-    await expect(Reported.stored(task.id)).resolves.toEqual({
-      ...printed,
-      reportedAt: expect.any(String),
-    });
+    await expect(Reported.stored(task.id)).resolves.toEqual(printed);
   });
 });
 
@@ -225,7 +225,9 @@ describe('PUT …/session-options refusals', () => {
       { statusCode: 409, body: { code: 'TASK_LEASE_LOST' } },
       { statusCode: 409, body: { code: 'TASK_LEASE_LOST' } },
     ]);
-    await expect(Reported.stored(task.id)).resolves.toBeNull();
+    await expect(Reported.stored(task.id)).resolves.toEqual(
+      SessionOptionReports.NOTHING,
+    );
     expect(Reported.events()).toEqual([]);
   });
 
@@ -243,6 +245,8 @@ describe('PUT …/session-options refusals', () => {
       statusCode: 409,
       body: { code: 'TASK_NOT_CHAT' },
     });
-    await expect(Reported.stored(task.id)).resolves.toBeNull();
+    await expect(Reported.stored(task.id)).resolves.toEqual(
+      SessionOptionReports.NOTHING,
+    );
   });
 });

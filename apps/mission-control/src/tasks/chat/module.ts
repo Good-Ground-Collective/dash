@@ -17,6 +17,10 @@ import {
   FencedBenchTaskChat,
 } from '#src/tasks/chat/services/bench-task-chat/bench-task-chat.ts';
 import {
+  type ChatSessionOptions,
+  ReportedChatSessionOptions,
+} from '#src/tasks/chat/services/chat-session-options/chat-session-options.ts';
+import {
   type OwnedTaskChats,
   StoredOwnedTaskChats,
 } from '#src/tasks/chat/services/owned-task-chats/owned-task-chats.ts';
@@ -42,6 +46,7 @@ export interface TaskChatModule {
   messages: TaskChatMessageRepository;
   /** What a bench's daemon says it runs. */
   capabilities: BenchCapabilities;
+  chatOptions: ChatSessionOptions;
   chats: OwnedTaskChats;
   benchChat: BenchTaskChat;
   questionWatch: TaskQuestionWatch;
@@ -65,6 +70,9 @@ export class DrizzleTaskChatModule {
     const events = new PublishedTaskLiveUpdates({
       liveEvents: props.liveEvents,
     });
+    const sessionOptions = new DrizzleTaskSessionOptionsRepository({
+      database,
+    });
 
     const capabilities = new ReportedBenchCapabilities({
       principals: props.principals,
@@ -75,6 +83,7 @@ export class DrizzleTaskChatModule {
       chatTasks,
       messages,
       capabilities,
+      chatOptions: new ReportedChatSessionOptions({ tasks, sessionOptions }),
       chats: new StoredOwnedTaskChats({
         tasks,
         chatTasks,
@@ -97,7 +106,7 @@ export class DrizzleTaskChatModule {
         events,
         controls: new DrizzleMissionRunControlRepository({ database }),
         announcements,
-        sessionOptions: new DrizzleTaskSessionOptionsRepository({ database }),
+        sessionOptions,
       }),
       questionWatch: new LiveTaskQuestionWatch({
         liveEvents: props.liveEvents,

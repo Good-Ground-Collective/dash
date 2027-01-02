@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { expect, it } from 'vitest';
 
+import { SessionOptionReports } from '#src/tasks/__tests__/support/chat/session-option-reports.ts';
 import {
   founding,
   taskIds,
@@ -48,25 +49,25 @@ export class SessionOptionCases {
         options: first,
         now: new Date('2027-01-01T10:00:00.000Z'),
       });
-      await expect(world().sessionOptions.find(chat)).resolves.toEqual({
-        ...first,
-        reportedAt: '2027-01-01T10:00:00.000Z',
-      });
+      await expect(SessionOptionCases.offered(world(), chat)).resolves.toEqual(
+        first,
+      );
 
       await world().sessionOptions.store({
         ...claim,
         options: second,
         now: new Date('2027-01-01T11:00:00.000Z'),
       });
-      await expect(world().sessionOptions.find(chat)).resolves.toEqual({
-        ...second,
-        reportedAt: '2027-01-01T11:00:00.000Z',
-      });
+      await expect(SessionOptionCases.offered(world(), chat)).resolves.toEqual(
+        second,
+      );
     });
 
     it('answers nothing for a chat with no report, or from another workspace', async () => {
       const { chat, claim } = await SessionOptionCases.claimedChat(world());
-      await expect(world().sessionOptions.find(chat)).resolves.toBeNull();
+      await expect(SessionOptionCases.offered(world(), chat)).resolves.toEqual(
+        SessionOptionReports.NOTHING,
+      );
 
       await world().sessionOptions.store({
         ...claim,
@@ -75,11 +76,11 @@ export class SessionOptionCases {
       });
 
       await expect(
-        world().sessionOptions.find({
+        SessionOptionCases.offered(world(), {
           workspaceId: taskIds.otherWorkspace,
           taskId: chat.taskId,
         }),
-      ).resolves.toBeNull();
+      ).resolves.toEqual(SessionOptionReports.NOTHING);
     });
 
     SessionOptionCases.defineClaims(world);
@@ -113,10 +114,9 @@ export class SessionOptionCases {
         }),
       ).resolves.toBe(false);
 
-      await expect(world().sessionOptions.find(chat)).resolves.toEqual({
-        ...first,
-        reportedAt: now.toISOString(),
-      });
+      await expect(SessionOptionCases.offered(world(), chat)).resolves.toEqual(
+        first,
+      );
     });
 
     it('reads back a stored report that is over the limits of a new one', async () => {
@@ -137,11 +137,17 @@ export class SessionOptionCases {
 
       await world().sessionOptions.store({ ...claim, options, now });
 
-      await expect(world().sessionOptions.find(chat)).resolves.toEqual({
-        ...options,
-        reportedAt: now.toISOString(),
-      });
+      await expect(SessionOptionCases.offered(world(), chat)).resolves.toEqual(
+        options,
+      );
     });
+  }
+
+  private static offered(
+    world: TaskWorld,
+    chat: { workspaceId: string; taskId: string },
+  ) {
+    return SessionOptionReports.offered(world.sessionOptions, chat);
   }
 
   private static async claimedChat(world: TaskWorld) {

@@ -54,7 +54,7 @@ export class TasksModuleWiring {
     return new TasksModule({
       authentication: accounts.auth.agentAuthentication,
       agents: props.agents,
-      capabilities: chat.capabilities,
+      ...chat,
       tokenWaits: world.claudeTokens.waits,
       settings: TasksModuleWiring.settingsOf(props),
       queue: TasksModuleWiring.queueOf({
@@ -68,9 +68,6 @@ export class TasksModuleWiring {
         capabilities: chat.capabilities,
       }),
       runCredentialRelease: TasksModuleWiring.releaseOf(props),
-      chats: chat.chats,
-      benchChat: chat.benchChat,
-      questionWatch: chat.questionWatch,
       sweep: TasksModuleWiring.sweepOf({ ...props, announcements }),
       changes,
       threads: new RepositoryOwnedTaskThreads({ threads, tasks }),
