@@ -34,7 +34,6 @@ import type { RendererModule } from '#src/renderer/module.ts';
 import type { ReviewPicksModule } from '#src/review-picks/module.ts';
 import type { SummariesModule } from '#src/summaries/module.ts';
 import type { ArtifactsModule } from '#src/artifacts/module.ts';
-import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import { TaskMissionsModule } from '#src/tasks/missions/module.ts';
 import type { TasksModule } from '#src/tasks/module.ts';
 import type { WorkspacesModule } from '#src/workspaces/module.ts';
@@ -45,7 +44,6 @@ const missionControlModulesPropsSchema = z.object({
   workflows: z.custom<WorkflowRuntime>(),
   strandedWorkflows: z.custom<StrandedWorkflowRecovery>(),
   liveEvents: z.custom<LiveEvents>(),
-  servicePrincipals: z.custom<ServicePrincipalRepository>(),
   connectionRepository: z.custom<ConnectionRepository>(),
   auth: z.custom<AuthModule>(),
   workspaces: z.custom<WorkspacesModule>(),
@@ -125,12 +123,7 @@ export class MissionControlModules {
       props.mentions,
       NeedsYouDiagnosticsModule.on({ database, ...props.workspaces.guards() }),
       props.reviewPicks,
-      PresenceModule.on({
-        database,
-        liveEvents,
-        auth,
-        servicePrincipals: props.servicePrincipals,
-      }),
+      new PresenceModule({ authentication: auth.agentAuthentication }),
       props.questions,
       props.renderer,
       memory,

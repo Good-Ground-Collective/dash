@@ -3,8 +3,8 @@ import { boolean, pgTable, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 
 /**
- * One row per person who has switched I’m away at least once. A person with no row is not away.
- * Deleting a person deletes their row.
+ * Each person's earlier I’m away choice, which nothing reads or writes. It stays for one release,
+ * because migrations run while the previous version, which still uses it, is serving.
  */
 export const userPresenceTable = pgTable('user_presence', {
   userId: uuid('user_id')

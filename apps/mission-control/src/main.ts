@@ -274,7 +274,6 @@ const modules = new MissionControlModules({
   workflows,
   strandedWorkflows,
   liveEvents,
-  servicePrincipals,
   connectionRepository,
   auth,
   workspaces,

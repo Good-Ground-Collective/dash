@@ -31,8 +31,6 @@ export const liveEventKinds = {
   'needs-you.resolved': 'person-in-workspace',
   'question.closed': 'person-in-workspace',
   'review-picks.ready': 'person-in-workspace',
-  /** Whether the person is away. */
-  'presence.updated': 'person',
   /** The person's own Claude tokens, which belong to no workspace. */
   'claude-tokens.updated': 'person',
 } satisfies Readonly<
@@ -42,5 +40,4 @@ export const liveEventKinds = {
 /** The files that publish to a person without naming a workspace: only those of the `person` kinds. */
 export const unnamedWorkspacePublishers: readonly string[] = [
   'agent-profiles/services/claude-token-updates/claude-token-updates.ts',
-  'presence/services/presence-keeping/presence-keeping.ts',
 ];
