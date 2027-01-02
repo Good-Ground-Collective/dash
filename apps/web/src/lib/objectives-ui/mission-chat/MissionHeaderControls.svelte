@@ -16,15 +16,18 @@
     offer,
     chat,
     timeZone,
-    startMessage = null,
+    workspaceId,
+    sheetMessage = null,
     controlMessage = null,
   }: {
     /** `null` when a mission can't be started here. */
     offer: MissionStartOffer | null;
     chat: MissionChat | null;
     timeZone: string | undefined;
-    /** Why Mission Control didn't start the mission. */
-    startMessage?: string | null;
+    /** The workspace the person is acting in, which a repository choice is remembered for. */
+    workspaceId: string | null;
+    /** Why Mission Control didn't start the mission or the preparation chat. */
+    sheetMessage?: string | null;
     /** Why Mission Control didn't take the mission chat's pause, resume or stop. */
     controlMessage?: string | null;
   } = $props();
@@ -42,7 +45,12 @@
     <div class="row">
       {#if offer !== null}
         {#key offer.objectiveId}
-          <MissionStartSheet {offer} {timeZone} message={startMessage} />
+          <MissionStartSheet
+            {offer}
+            {timeZone}
+            {workspaceId}
+            message={sheetMessage}
+          />
         {/key}
       {/if}
       {#if controls !== null}

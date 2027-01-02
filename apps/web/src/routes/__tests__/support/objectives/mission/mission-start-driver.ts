@@ -8,6 +8,7 @@ import {
 const receivedSchema = z.object({
   asked: z.array(z.record(z.string(), z.string())),
   started: z.array(z.record(z.string(), z.unknown())),
+  prepared: z.array(z.record(z.string(), z.unknown())),
 });
 
 const missionStartDriverPropsSchema = z.object({
