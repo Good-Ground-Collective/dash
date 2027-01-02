@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
+import type { OpenPreparationChat } from '#src/tasks/contracts/preparation-chats/open-preparation-chat.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
 import { openTaskStates } from '#src/tasks/definitions/task-states/task-states.ts';
-import type { PreparationChat } from '#src/tasks/missions/contracts/preparation-start-routes.ts';
 import type { PreparationChatRepository } from '#src/tasks/repositories/preparation-chats/preparation-chat-repository.ts';
 
 const inMemoryPreparationChatsPropsSchema = z.object({
@@ -20,7 +20,7 @@ export class InMemoryPreparationChats implements PreparationChatRepository {
   async findOpen(props: {
     workspaceId: string;
     objectiveId: string;
-  }): Promise<PreparationChat | null> {
+  }): Promise<OpenPreparationChat | null> {
     return InMemoryPreparationChats.openIn(this.stored, props);
   }
 
@@ -28,7 +28,7 @@ export class InMemoryPreparationChats implements PreparationChatRepository {
   static openIn(
     stored: Map<string, Task>,
     props: { workspaceId: string; objectiveId: string },
-  ): PreparationChat | null {
+  ): OpenPreparationChat | null {
     const open = [...stored.values()].find(
       (task) =>
         task.workspaceId === props.workspaceId &&

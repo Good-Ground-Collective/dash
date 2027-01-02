@@ -5,8 +5,8 @@ import type {
   Database,
   Transaction,
 } from '#src/platform/services/database/database.ts';
+import type { OpenPreparationChat } from '#src/tasks/contracts/preparation-chats/open-preparation-chat.ts';
 import { openTaskStates } from '#src/tasks/definitions/task-states/task-states.ts';
-import type { PreparationChat } from '#src/tasks/missions/contracts/preparation-start-routes.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 
 export interface PreparationChatRepository {
@@ -14,7 +14,7 @@ export interface PreparationChatRepository {
   findOpen(props: {
     workspaceId: string;
     objectiveId: string;
-  }): Promise<PreparationChat | null>;
+  }): Promise<OpenPreparationChat | null>;
 }
 
 const drizzlePreparationChatRepositoryPropsSchema = z.object({
@@ -34,7 +34,7 @@ export class DrizzlePreparationChatRepository implements PreparationChatReposito
   findOpen(props: {
     workspaceId: string;
     objectiveId: string;
-  }): Promise<PreparationChat | null> {
+  }): Promise<OpenPreparationChat | null> {
     return this.database.inWorkspace(props.workspaceId, (transaction) =>
       DrizzlePreparationChatRepository.openIn(transaction, props),
     );
@@ -44,7 +44,7 @@ export class DrizzlePreparationChatRepository implements PreparationChatReposito
   static async openIn(
     transaction: Transaction,
     props: { workspaceId: string; objectiveId: string },
-  ): Promise<PreparationChat | null> {
+  ): Promise<OpenPreparationChat | null> {
     const [open] = await transaction
       .select({ threadId: taskTable.threadId, taskId: taskTable.id })
       .from(taskTable)

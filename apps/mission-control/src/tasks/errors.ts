@@ -1,3 +1,5 @@
+import type { OpenPreparationChat } from '#src/tasks/contracts/preparation-chats/open-preparation-chat.ts';
+
 /** The database accepted a task write and returned no row to read back. */
 export class TaskStoreWriteError extends Error {
   override name = 'TaskStoreWriteError';
@@ -35,7 +37,7 @@ export class PreparationChatAlreadyOpenError extends Error {
   readonly threadId: string;
   readonly taskId: string;
 
-  constructor(props: { threadId: string; taskId: string }) {
+  constructor(props: OpenPreparationChat) {
     super('A preparation chat is already open for this objective.');
     this.threadId = props.threadId;
     this.taskId = props.taskId;
