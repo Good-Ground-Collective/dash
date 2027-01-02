@@ -1,5 +1,7 @@
+import type { SiteLogin } from '@dash/integrations-core';
 import { z } from 'zod';
 
+import { jiraLogins } from '#src/__tests__/support/jira-logins.ts';
 import { HttpJiraFieldLookup } from '#src/services/jira-field-lookup/jira-field-lookup.ts';
 
 /**
@@ -138,7 +140,7 @@ export class RecordedJiraSite {
   fetch(): typeof fetch {
     return async (input) => {
       const url = new URL(input instanceof Request ? input.url : input);
-      const path = `${url.pathname.replace('/rest/api/3', '')}${url.search}`;
+      const path = `${url.pathname.replace(/^.*\/rest\/api\/3/u, '')}${url.search}`;
       this.requested.push(path);
 
       await this.delayed(path);
@@ -153,11 +155,10 @@ export class RecordedJiraSite {
     };
   }
 
-  lookup(): HttpJiraFieldLookup {
+  lookup(login: SiteLogin = jiraLogins[0].login): HttpJiraFieldLookup {
     return new HttpJiraFieldLookup({
       site: 'example.atlassian.net',
-      email: 'reader@example.com',
-      token: 'synthetic-token',
+      ...login,
       fetch: this.fetch(),
     });
   }

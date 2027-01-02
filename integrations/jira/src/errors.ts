@@ -1,4 +1,4 @@
-/** Jira refused the site, email and API token, or the account may not read what Dash asked for. The reconcile shows that the connection needs fixing. */
+/** Jira refused the login for the site, or the account may not read what Dash asked for. The reconcile shows that the connection needs fixing. */
 export class JiraAccessRefusedError extends Error {
   override name = 'JiraAccessRefusedError';
   readonly status: number;

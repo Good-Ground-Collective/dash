@@ -8,8 +8,9 @@ import {
 import { z } from 'zod';
 
 import {
+  type JiraConnection,
+  jiraConnectionSchema,
   jiraFetchSchema,
-  jiraSiteSchema,
 } from '#src/contracts/jira-connection.ts';
 import {
   type JiraMentionComment,
@@ -63,11 +64,8 @@ export class HttpJiraMentionReader implements SiteMentionReader {
   }
 
   async read(query: SiteMentionQuery): Promise<SiteMentions> {
-    const site = jiraSiteSchema.parse(query.site);
-    const connection = {
-      site,
-      authorization: `Basic ${Buffer.from(`${query.email}:${query.token}`).toString('base64')}`,
-    };
+    const connection = jiraConnectionSchema.parse(query);
+    const { site } = connection;
     const { issues, more } = await this.issues({
       connection,
       since: query.updatedFrom ?? query.since,
@@ -113,7 +111,7 @@ export class HttpJiraMentionReader implements SiteMentionReader {
 
   /** The issues updated since `since`, oldest update first, up to `maxIssuePages` pages. `more` is whether the site has more past them. */
   private async issues(props: {
-    connection: { site: string; authorization: string };
+    connection: JiraConnection;
     since: string;
     margin: number;
   }): Promise<{ issues: JiraMentionIssue[]; more: boolean }> {
@@ -145,7 +143,7 @@ export class HttpJiraMentionReader implements SiteMentionReader {
   }
 
   private async comments(props: {
-    connection: { site: string; authorization: string };
+    connection: JiraConnection;
     key: string;
   }): Promise<JiraMentionComment[]> {
     const page = await this.request({
@@ -158,13 +156,13 @@ export class HttpJiraMentionReader implements SiteMentionReader {
   }
 
   private async request<S extends z.ZodType>(props: {
-    connection: { site: string; authorization: string };
+    connection: JiraConnection;
     path: string;
     init: { method: 'GET' | 'POST'; body?: string };
     schema: S;
   }): Promise<z.output<S>> {
-    const { site, authorization } = props.connection;
-    const response = await this.send({ ...props, authorization });
+    const { site } = props.connection;
+    const response = await this.send(props);
 
     if (response.status === 401 || response.status === 403) {
       throw new JiraAccessRefusedError({ status: response.status, site });
@@ -191,25 +189,23 @@ export class HttpJiraMentionReader implements SiteMentionReader {
   }
 
   private async send(props: {
-    connection: { site: string };
+    connection: JiraConnection;
     path: string;
     init: { method: 'GET' | 'POST'; body?: string };
-    authorization: string;
   }): Promise<Response> {
+    const { site, baseUrl, authorization, redirectPolicy } = props.connection;
     try {
-      return await this.fetcher(
-        `https://${props.connection.site}${props.path}`,
-        {
-          ...props.init,
-          headers: {
-            authorization: props.authorization,
-            accept: 'application/json',
-            'content-type': 'application/json',
-          },
+      return await this.fetcher(`${baseUrl}${props.path}`, {
+        ...props.init,
+        headers: {
+          authorization,
+          accept: 'application/json',
+          'content-type': 'application/json',
         },
-      );
+        ...redirectPolicy,
+      });
     } catch (cause) {
-      throw new JiraUnreachableError({ site: props.connection.site, cause });
+      throw new JiraUnreachableError({ site, cause });
     }
   }
 
