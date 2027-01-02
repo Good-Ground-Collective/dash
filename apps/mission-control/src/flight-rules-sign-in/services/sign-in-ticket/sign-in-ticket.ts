@@ -15,7 +15,7 @@ import {
 import { SealedSignInProtection } from '#src/flight-rules-sign-in/services/sign-in-protection/sealed-sign-in-protection.ts';
 import { signInVerifierCheck } from '#src/flight-rules-sign-in/services/sign-in-verifier-check/sign-in-verifier-check.ts';
 
-const lifetimeSeconds = 2 * 60;
+export const signInTicketLifetimeSeconds = 2 * 60;
 const context = 'flight-rules-sign-in/ticket';
 
 /** What the browser carries back to the computer that started, to trade for a login. */
@@ -39,7 +39,7 @@ export class SealedSignInTicket implements SignInTicket {
     this.envelope = new VersionedSignInEnvelope({
       purpose: 'ticket',
       contents: signInTicketSchema,
-      lifetimeSeconds,
+      lifetimeSeconds: signInTicketLifetimeSeconds,
       protection: new SealedSignInProtection({
         secret: parsed.secret,
         context,

@@ -1,5 +1,9 @@
 import cors from '@fastify/cors';
-import Fastify, { type FastifyRequest } from 'fastify';
+import Fastify, {
+  type FastifyInstance,
+  type FastifyReply,
+  type FastifyRequest,
+} from 'fastify';
 import {
   serializerCompiler,
   validatorCompiler,
@@ -22,6 +26,10 @@ import {
   BrowserWriteGuard,
   writeMethods,
 } from '#src/platform/exposures/http/browser-write-guard.ts';
+import {
+  type ClientErrorResponder,
+  CodeLoggingClientErrorResponder,
+} from '#src/platform/exposures/http/client-error-responder.ts';
 
 export const httpServerConfigSchema = z.object({
   corsOrigins: z.array(webOriginSchema).readonly(),
@@ -67,7 +75,12 @@ export class HttpServer {
   async build(): Promise<ZodFastifyInstance> {
     const { environment, logLevel } = this.props.config;
     const serializers = { req: this.loggedRequest };
+    const clientErrors: ClientErrorResponder =
+      new CodeLoggingClientErrorResponder();
     const app = Fastify({
+      clientErrorHandler: function (this: FastifyInstance, error, socket) {
+        clientErrors.respond({ error, socket, log: this.log });
+      },
       logger:
         environment === 'development'
           ? {
@@ -88,6 +101,7 @@ export class HttpServer {
       methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
       exposedHeaders: ['retry-after'],
     });
+    this.answerUnservedRoutes(app);
 
     for (const module of this.props.modules) {
       await app.register(module.plugin);
@@ -128,12 +142,37 @@ export class HttpServer {
     });
   }
 
-  /** Logs the path without its query string, which can carry one-time credentials such as a passkey enrolment's `context`. */
+  /**
+   * Fastify's own 404 logs and repeats the whole address, query string included. The hook
+   * answers an unserved address before its body is read, and the not-found handler answers a
+   * served route that hands a request on with `callNotFound`.
+   */
+  private answerUnservedRoutes(app: ZodFastifyInstance): void {
+    const notFound = async (request: FastifyRequest, reply: FastifyReply) => {
+      const route = `${request.method}:${this.pathOf(request.url)}`;
+      request.log.info(`Route ${route} not found`);
+      return reply.code(404).send({
+        message: `Route ${route} not found`,
+        error: 'Not Found',
+        statusCode: 404,
+      });
+    };
+    app.addHook('onRequest', async (request, reply) =>
+      request.is404 ? notFound(request, reply) : undefined,
+    );
+    app.setNotFoundHandler(notFound);
+  }
+
+  /** A query string can carry one-time credentials, such as a passkey enrolment's `context`, so nothing logs it. */
+  private pathOf(url: string): string {
+    return url.split('?', 1)[0] ?? '';
+  }
+
   private readonly loggedRequest = (
     request: FastifyRequest,
   ): LoggedRequest => ({
     method: request.method,
-    url: request.url.split('?', 1)[0] ?? '',
+    url: this.pathOf(request.url),
     host: request.host,
     remoteAddress: request.ip,
     remotePort: request.socket.remotePort ?? 0,

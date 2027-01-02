@@ -7,6 +7,7 @@ import type { BenchesModule } from '#src/benches/module.ts';
 import type { BriefingModule } from '#src/briefing/module.ts';
 import type { ConnectionsModule } from '#src/connections/module.ts';
 import type { ConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
+import { FlightRulesSignInModule } from '#src/flight-rules-sign-in/module.ts';
 import type { GithubFeedModule } from '#src/github-feed/module.ts';
 import { HealthModule } from '#src/health/module.ts';
 import type { IntegrationsModule } from '#src/integrations/module.ts';
@@ -125,6 +126,11 @@ export class MissionControlModules {
       props.agents,
       props.benches,
       props.connections,
+      new FlightRulesSignInModule({
+        settings: config.flightRulesSignIn,
+        publicUrl: config.authBaseUrl,
+        integrations: props.integrations,
+      }),
       this.jiraAgentAccess,
       props.githubFeed,
       props.objectives,

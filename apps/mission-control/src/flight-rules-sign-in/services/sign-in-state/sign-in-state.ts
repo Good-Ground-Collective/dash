@@ -15,7 +15,7 @@ import {
 } from '#src/flight-rules-sign-in/services/sign-in-envelope/sign-in-envelope.ts';
 import { SignedSignInProtection } from '#src/flight-rules-sign-in/services/sign-in-protection/signed-sign-in-protection.ts';
 
-const lifetimeSeconds = 10 * 60;
+export const signInStateLifetimeSeconds = 10 * 60;
 
 /** The `state` sent to Atlassian, which comes back on the callback. */
 export interface SignInState {
@@ -34,7 +34,7 @@ export class SignedSignInState implements SignInState {
     this.envelope = new VersionedSignInEnvelope({
       purpose: 'state',
       contents: signInStateSchema,
-      lifetimeSeconds,
+      lifetimeSeconds: signInStateLifetimeSeconds,
       protection: new SignedSignInProtection({ secret: parsed.secret }),
       now: parsed.now,
     });

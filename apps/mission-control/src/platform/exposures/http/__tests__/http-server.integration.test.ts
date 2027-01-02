@@ -32,6 +32,7 @@ const listedWrites = {
   'POST /integrations/jira/app/events': 'machine',
   'POST /integrations/jira/app/token': 'machine',
   'POST /integrations/jira/app/uninstall': 'machine',
+  'POST /oauth/flight-rules/atlassian/token': 'machine',
 } as const;
 
 const agentAccessWrites = {
