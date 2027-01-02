@@ -16,7 +16,12 @@ export class GithubGrantStub {
     repository_selection: 'selected',
     html_url: 'https://github.com/organizations/acme/settings/installations/42',
     suspended_at: null,
-    permissions: { contents: 'admin', pull_requests: 'write' },
+    permissions: {
+      contents: 'admin',
+      pull_requests: 'write',
+      issues: 'write',
+      organization_projects: 'admin',
+    },
   };
 
   static readonly REPOSITORIES = ['app', 'site'].map((name, index) => ({

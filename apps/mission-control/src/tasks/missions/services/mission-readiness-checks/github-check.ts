@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import type { AgentGithubGrant } from '#src/agent-profiles/contracts/agent-github-grant.ts';
 import type { AgentGithubGrants } from '#src/agent-profiles/services/agent-github-grants/agent-github-grants.ts';
 import { ObjectiveMissionScope } from '#src/missions/services/objective-mission-scope/objective-mission-scope.ts';
 import type { MissionObjective } from '#src/tasks/missions/contracts/mission-objective.ts';
@@ -8,11 +9,17 @@ import type { MissionReadinessResult } from '#src/tasks/missions/contracts/missi
 import type { ProposedMission } from '#src/tasks/missions/contracts/proposed-mission.ts';
 import { GithubIssueReference } from '#src/tasks/missions/definitions/github-issue-reference/github-issue-reference.ts';
 
+const permissionList = new Intl.ListFormat('en-GB', { type: 'conjunction' });
+
 const agentGithubCheckPropsSchema = z.object({
   grants: z.custom<AgentGithubGrants>(),
 });
 
-/** The agent's GitHub identity can push branches and open pull requests where the tickets live. */
+/**
+ * The agent's GitHub identity can push branches and open pull requests in the repositories the
+ * objective names. For GitHub work it can also write issues, and organization projects for an
+ * initiative.
+ */
 export class AgentGithubCheck implements MissionReadinessCheck {
   readonly id = 'github';
   private readonly grants: AgentGithubGrants;
@@ -39,7 +46,8 @@ export class AgentGithubCheck implements MissionReadinessCheck {
     const covered = new Set(
       grant.repositories.map((repository) => repository.toLowerCase()),
     );
-    const outside = AgentGithubCheck.targets(mission.objective).filter(
+    const targets = AgentGithubCheck.targets(mission.objective);
+    const outside = targets.filter(
       (repository) => !covered.has(repository.toLowerCase()),
     );
     if (outside.length > 0) {
@@ -49,31 +57,69 @@ export class AgentGithubCheck implements MissionReadinessCheck {
       };
     }
 
-    const lacking = [
-      ...(grant.permissions.contents === 'write' ? [] : ['contents: write']),
-      ...(grant.permissions.pullRequests === 'write'
-        ? []
-        : ['pull_requests: write']),
+    const lacking = AgentGithubCheck.lacking(grant, mission.objective);
+    if (lacking.length > 0) {
+      return {
+        status: 'fail',
+        detail: `The agent’s GitHub App lacks ${permissionList.format(lacking)}.`,
+      };
+    }
+
+    const { provider, level } = mission.objective;
+    if (
+      provider === 'github' &&
+      level === 'initiative' &&
+      targets.length === 0
+    ) {
+      return covered.size === 0
+        ? {
+            status: 'fail',
+            detail: 'The agent’s GitHub App covers no repository.',
+          }
+        : { status: 'warn', detail: 'No repository is named yet.' };
+    }
+    return { status: 'pass', detail: null };
+  }
+
+  /** The permissions the objective's work needs and the installation has no write access to. */
+  private static lacking(
+    { permissions }: Extract<AgentGithubGrant, { state: 'connected' }>,
+    { provider, level }: MissionObjective,
+  ): string[] {
+    const tracksOnGithub = provider === 'github';
+    const needed = [
+      { name: 'contents: write', access: permissions.contents },
+      { name: 'pull_requests: write', access: permissions.pullRequests },
+      ...(tracksOnGithub
+        ? [{ name: 'issues: write', access: permissions.issues }]
+        : []),
+      ...(tracksOnGithub && level === 'initiative'
+        ? [
+            {
+              name: 'organization_projects: write',
+              access: permissions.organizationProjects,
+            },
+          ]
+        : []),
     ];
-    return lacking.length === 0
-      ? { status: 'pass', detail: null }
-      : {
-          status: 'fail',
-          detail: `The agent’s GitHub App lacks ${lacking.join(' and ')}.`,
-        };
+    return needed
+      .filter(({ access }) => access !== 'write')
+      .map(({ name }) => name);
   }
 
   /**
    * An epic is checked against its own repository only, the one its mission scope
    * (`ObjectiveMissionScope`) names, even when a ticket of it lives in another repository. An
-   * initiative is checked against its tickets' repositories. A Jira objective names none.
+   * initiative is checked against the repositories of its tickets and its open epics. A Jira
+   * objective names none.
    */
   private static targets(objective: MissionObjective): string[] {
     if (objective.level === 'epic') {
       const repository = ObjectiveMissionScope.of(objective)?.repository;
       return repository === undefined ? [] : [repository];
     }
-    const named = objective.tickets.flatMap(
+    const openEpics = objective.epics.filter(({ state }) => state === 'open');
+    const named = [...objective.tickets, ...openEpics].flatMap(
       ({ url }) => GithubIssueReference.of(url)?.repository ?? [],
     );
     return [...new Set(named)].toSorted();

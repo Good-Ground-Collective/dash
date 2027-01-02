@@ -29,7 +29,12 @@ describe('VaultedAgentGithubGrants', () => {
 
     await expect(grants.of(profile)).resolves.toEqual({
       state: 'connected',
-      permissions: { contents: 'write', pullRequests: 'write' },
+      permissions: {
+        contents: 'write',
+        pullRequests: 'write',
+        issues: 'write',
+        organizationProjects: 'write',
+      },
       repositories: ['example/widgets'],
     });
   });
@@ -57,7 +62,12 @@ describe('VaultedAgentGithubGrants', () => {
     await vault.hold(heldAgentApp);
     github.grant = {
       suspended: true,
-      permissions: { contents: 'write', pullRequests: 'write' },
+      permissions: {
+        contents: 'write',
+        pullRequests: 'write',
+        issues: 'write',
+        organizationProjects: 'write',
+      },
       repositories: [],
     };
 

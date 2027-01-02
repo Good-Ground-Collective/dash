@@ -1,3 +1,4 @@
+import type { HeldEpic } from '#src/objectives/contracts/held-objective.ts';
 import type { TicketRecord } from '#src/objectives/contracts/objective-records.ts';
 import type { MissionObjective } from '#src/tasks/missions/contracts/mission-objective.ts';
 import type { ProposedMission } from '#src/tasks/missions/contracts/proposed-mission.ts';
@@ -36,6 +37,17 @@ export class ProposedMissionFixtures {
       statusLabels: null,
       projectStatus: null,
       statusCategory: null,
+      ...changes,
+    };
+  }
+
+  static epic(changes: Partial<HeldEpic> = {}): HeldEpic {
+    return {
+      nodeId: 'E1',
+      title: 'Epic 100',
+      url: 'https://github.com/acme/app/issues/100',
+      state: 'open',
+      sandbox: null,
       ...changes,
     };
   }

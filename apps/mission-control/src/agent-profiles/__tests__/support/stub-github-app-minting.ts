@@ -19,7 +19,12 @@ export class StubGithubAppMinting implements GithubAppMinting {
   /** What every installation grants. Null says it is gone. */
   grant: GithubAppInstallationGrant | null = {
     suspended: false,
-    permissions: { contents: 'write', pullRequests: 'write' },
+    permissions: {
+      contents: 'write',
+      pullRequests: 'write',
+      issues: 'write',
+      organizationProjects: 'write',
+    },
     repositories: ['example/widgets'],
   };
   /** When the tokens minted from now on expire. */

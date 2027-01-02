@@ -68,6 +68,10 @@ class OctokitGithubAppMinting implements GithubAppMinting {
           pullRequests: OctokitGithubAppMinting.access(
             permissions.pullRequests,
           ),
+          issues: OctokitGithubAppMinting.access(permissions.issues),
+          organizationProjects: OctokitGithubAppMinting.access(
+            permissions.organizationProjects,
+          ),
         },
         repositories: repositories.map(({ fullName }) => fullName),
       };

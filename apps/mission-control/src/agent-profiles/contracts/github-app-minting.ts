@@ -36,11 +36,11 @@ export interface GithubAppMinter {
 /** What an App's installation may do and which repositories it covers. */
 export interface GithubAppInstallationGrant {
   suspended: boolean;
-  /** The permissions a run pushes with, each null when the installation has none. */
-  permissions: {
-    contents: 'read' | 'write' | null;
-    pullRequests: 'read' | 'write' | null;
-  };
+  /** The permissions a mission's work needs, each null when the installation has none. */
+  permissions: Record<
+    'contents' | 'pullRequests' | 'issues' | 'organizationProjects',
+    GithubAppPermissionNeed['access'] | null
+  >;
   /** Each as `owner/name`. Empty while the installation is suspended, when GitHub lists none. */
   repositories: readonly string[];
 }
