@@ -2,19 +2,22 @@
   import '#lib/auth-ui/auth-form.css';
   import AgentTonePill from '#lib/agents-ui/AgentTonePill.svelte';
   import SwitchButton from '#lib/switch-ui/SwitchButton.svelte';
-  import type { MissionReadinessCheck } from '#lib/api/objective-missions/objective-mission-contracts.ts';
+  import TaskBenchSelect from '#lib/tasks-ui/TaskBenchSelect.svelte';
+  import type { MissionReadinessRowState } from '#lib/objectives/mission-start/mission-start-draft.svelte.ts';
+  import type { TaskBenchChoices } from '#lib/tasks/task-bench-choices.ts';
   import {
     MissionStartWording,
     type ReadinessFix,
   } from '#lib/objectives/mission-start/mission-start-wording.ts';
 
   let {
-    check,
+    row,
     fix,
     timeZone,
     host,
+    bench,
   }: {
-    check: MissionReadinessCheck;
+    row: MissionReadinessRowState;
     fix: ReadinessFix;
     timeZone: string | undefined;
     /** The person's agreement to a host run, and whether readiness is being asked again. */
@@ -23,40 +26,73 @@
       checking: boolean;
       confirm: (confirmed: boolean) => void;
     };
+    /** The mission's bench, chosen in the bench row. */
+    bench: {
+      benches: TaskBenchChoices | null;
+      picked: string;
+      pick: (benchId: string) => void;
+    };
   } = $props();
 
-  const pill = $derived(MissionStartWording.pill(check.status));
-  const marked = $derived(check.id === 'host' && check.status !== 'pass');
-  const confirmable = $derived(marked && check.status === 'warn');
-  const textId = $derived(`readiness-${check.id}-detail`);
-  const switchId = $derived(`readiness-${check.id}-switch`);
+  const id = $derived(row.id);
+  const check = $derived(row.check);
+  const marked = $derived(
+    id === 'host' && check !== null && check.status !== 'pass',
+  );
+  const confirmable = $derived(marked && check?.status === 'warn');
+  const textId = $derived(`readiness-${id}-detail`);
+  const switchId = $derived(`readiness-${id}-switch`);
 </script>
 
-<li data-check={check.id} data-status={check.status}>
-  <span class="text" id={textId}>
-    {MissionStartWording.checkText(check, timeZone)}
-  </span>
+{#snippet fixLink()}
+  <a
+    class="auth-button quiet small"
+    href={fix.href}
+    target={fix.external ? '_blank' : undefined}
+    rel={fix.external ? 'noreferrer' : undefined}
+  >
+    {fix.label}
+  </a>
+{/snippet}
+
+<li data-check={id} data-status={check?.status}>
+  {#if check !== null}
+    <span class="text" id={textId}>
+      {MissionStartWording.checkText(check, timeZone)}
+    </span>
+  {/if}
   <div class="actions">
-    <div class="pills">
-      {#if marked}
-        <AgentTonePill
-          label={MissionStartWording.HOST_PILL}
-          tone={confirmable ? 'warn' : 'muted'}
-        />
-      {/if}
-      {#if !confirmable}
-        <AgentTonePill label={pill.label} tone={pill.tone} />
-      {/if}
-    </div>
-    {#if check.status === 'fail'}
-      <a
-        class="auth-button quiet small"
-        href={fix.href}
-        target={fix.external ? '_blank' : undefined}
-        rel={fix.external ? 'noreferrer' : undefined}
-      >
-        {fix.label}
-      </a>
+    {#if check !== null}
+      {@const pill = MissionStartWording.pill(check.status)}
+      <div class="pills">
+        {#if marked}
+          <AgentTonePill
+            label={MissionStartWording.HOST_PILL}
+            tone={confirmable ? 'warn' : 'muted'}
+          />
+        {/if}
+        {#if !confirmable}
+          <AgentTonePill label={pill.label} tone={pill.tone} />
+        {/if}
+      </div>
+    {/if}
+    {#if id === 'bench'}
+      <div class="choice">
+        <div class="picker">
+          <TaskBenchSelect
+            id="mission-bench"
+            benches={bench.benches}
+            hints={false}
+            labelHidden
+            bind:picked={() => bench.picked, (benchId) => bench.pick(benchId)}
+          />
+        </div>
+        {#if check?.status === 'fail'}
+          {@render fixLink()}
+        {/if}
+      </div>
+    {:else if check?.status === 'fail'}
+      {@render fixLink()}
     {:else if confirmable}
       <div class="confirm">
         <label for={switchId}>{MissionStartWording.HOST_SWITCH}</label>
@@ -101,6 +137,20 @@
     gap: var(--space-2);
   }
 
+  .choice {
+    display: flex;
+    flex: 1 1 12rem;
+    justify-content: flex-end;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .picker {
+    flex: 1;
+    min-width: 0;
+    max-width: 18rem;
+  }
+
   .confirm {
     display: flex;
     align-items: center;
@@ -115,6 +165,7 @@
   }
 
   a {
+    flex-shrink: 0;
     text-decoration: none;
   }
 </style>

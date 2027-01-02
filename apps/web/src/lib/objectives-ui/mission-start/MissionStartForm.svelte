@@ -49,6 +49,12 @@
     confirm: (confirmed: boolean) => draft.confirmHost(confirmed),
   });
 
+  const bench = $derived({
+    benches: draft.offer.benches,
+    picked: draft.benchId,
+    pick: (benchId: string) => draft.pickBench(benchId),
+  });
+
   /**
    * A refusal can mean readiness has changed since it was asked, so it is asked again. A host
    * confirmation the new answer asks for may be out of sight, so it is brought into view.
@@ -99,26 +105,26 @@
           >
             Retry
           </button>
-        {:else}
-          <ul class:stale={draft.checking}>
-            {#each draft.checks as check (check.id)}
-              <MissionReadinessRow
-                {check}
-                {timeZone}
-                {host}
-                fix={MissionStartWording.fix({
-                  check: check.id,
-                  agentId: draft.agentId,
-                  trackerUrl: offer.trackerUrl,
-                  provider: offer.provider,
-                  benchUnassigned: draft.benchUnassigned,
-                })}
-              />
-            {/each}
-          </ul>
-          {#if draft.checking && draft.checks.length === 0}
-            <p class="checking" role="status">Checking…</p>
-          {/if}
+        {/if}
+        <ul class:stale={draft.checking && draft.checks.length > 0}>
+          {#each draft.rows as row (row.id)}
+            <MissionReadinessRow
+              {row}
+              {timeZone}
+              {host}
+              {bench}
+              fix={MissionStartWording.fix({
+                check: row.id,
+                agentId: draft.agentId,
+                trackerUrl: offer.trackerUrl,
+                provider: offer.provider,
+                benchUnassigned: draft.benchUnassigned,
+              })}
+            />
+          {/each}
+        </ul>
+        {#if draft.checking && draft.checks.length === 0}
+          <p class="checking" role="status">Checking…</p>
         {/if}
       </section>
 

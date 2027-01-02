@@ -11,6 +11,8 @@ const readinessSchema = z.enum([
   'failing',
   'host',
   'host-blocked',
+  'bench-warning',
+  'bench-failing',
 ]);
 const startSchema = z.enum(['ok', 'running', 'refused', 'needs-mac']);
 
@@ -22,8 +24,8 @@ interface Reply {
 /**
  * Mission Control's `GET /objectives/:id/mission/readiness` and
  * `POST /objectives/:id/mission/start`. Hooks:
- * `POST /objectives/__stub/readiness?name=ready|warning|failing|host|host-blocked` picks the
- * checks, `&marked=` naming the work a `host` answer finds marked for a Mac host,
+ * `POST /objectives/__stub/readiness?name=ready|warning|failing|host|host-blocked|bench-warning|bench-failing`
+ * picks the checks, `&marked=` naming the work a `host` answer finds marked for a Mac host,
  * `__stub/mission-start?name=ok|running|refused|needs-mac` how a start is answered, and
  * `GET /objectives/__stub/mission-starts` what was asked and started. A start of work marked for a
  * host that doesn't confirm it is refused whatever `name` says.
@@ -122,9 +124,24 @@ export class ObjectivesMissionStartStub {
     return { id: 'host', status: 'pass', detail: null };
   }
 
+  private benchCheck() {
+    if (this.readiness === 'bench-warning') {
+      const detail = 'The bench has room for fewer tickets than asked.';
+      return { id: 'bench', status: 'warn', detail };
+    }
+    if (this.readiness === 'bench-failing') {
+      const detail = 'The bench is full.';
+      return { id: 'bench', status: 'fail', detail };
+    }
+    return { id: 'bench', status: 'pass', detail: null };
+  }
+
   private report() {
     const failing = this.readiness === 'failing';
-    const blocked = failing || this.readiness === 'host-blocked';
+    const blocked =
+      failing ||
+      this.readiness === 'host-blocked' ||
+      this.readiness === 'bench-failing';
     const resetsAt = new Date(Date.now() + 2 * 60 * 60_000).toISOString();
     return {
       ready: !blocked,
@@ -137,7 +154,7 @@ export class ObjectivesMissionStartStub {
               detail: 'The agent has no GitHub identity.',
             }
           : { id: 'github', status: 'pass', detail: null },
-        { id: 'bench', status: 'pass', detail: null },
+        this.benchCheck(),
         this.hostCheck(),
         {
           id: 'claude',

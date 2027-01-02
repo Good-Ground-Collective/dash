@@ -7,6 +7,7 @@
     benches,
     picked = $bindable(''),
     hints = true,
+    labelHidden = false,
   }: {
     id: string;
     benches: TaskBenchChoices | null;
@@ -14,13 +15,15 @@
     picked?: string;
     /** Whether to say why the list is empty. */
     hints?: boolean;
+    /** Whether the label is left to screen readers, where the surroundings already name the list. */
+    labelHidden?: boolean;
   } = $props();
 
   const options = $derived(TaskBenchOptions.of(benches));
 </script>
 
 <div class="auth-field">
-  <label for={id}>Bench</label>
+  <label for={id} class:visually-hidden={labelHidden}>Bench</label>
   <select {id} name="benchId" bind:value={picked}>
     <option value="">Choose a bench</option>
     {#each options as option (option.benchId)}

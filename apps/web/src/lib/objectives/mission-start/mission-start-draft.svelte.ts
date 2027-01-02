@@ -21,6 +21,12 @@ export type MissionStartDraftProps = z.input<
   typeof missionStartDraftPropsSchema
 >;
 
+/** One row of the sheet's readiness list, with no check while there is no answer to show in it. */
+export interface MissionReadinessRowState {
+  id: MissionReadinessCheck['id'];
+  check: MissionReadinessCheck | null;
+}
+
 /** The latest readiness answer, and the choices and question it answers. */
 interface ReadinessAnswer {
   key: string;
@@ -82,6 +88,13 @@ export class MissionStartDraftSvelte {
 
   get checkFailed(): boolean {
     return !this.checking && this.answer?.checks === null;
+  }
+
+  /** A row for each check on screen, else the bench's alone, so a bench can be chosen without an answer. */
+  get rows(): MissionReadinessRowState[] {
+    return this.checks.length === 0
+      ? [{ id: 'bench', check: null }]
+      : this.checks.map((check) => ({ id: check.id, check }));
   }
 
   /** Whether the answered checks leave the mission to run on a Mac, once the person agrees. */

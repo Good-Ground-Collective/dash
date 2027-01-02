@@ -130,10 +130,10 @@ test('picking an agent prefills the run settings, and archived agents are not of
   await expect(sheet).not.toContainText('Retired');
   await expect(sheet.locator('details')).not.toHaveAttribute('open');
 
+  await expect(start.benchSelect()).toHaveValue(MissionStartDriver.BENCH_ID);
   await sheet.getByText('Run settings').click();
-  await expect(sheet.getByLabel('Bench')).toHaveValue(
-    MissionStartDriver.BENCH_ID,
-  );
+  await expect(sheet.locator('details').getByLabel('Bench')).toHaveCount(0);
+  await expect(sheet.getByLabel('Bench')).toHaveCount(1);
   await expect(
     sheet.getByLabel('Claude token').locator('option:checked'),
   ).toHaveText('Eighty (pinned)');

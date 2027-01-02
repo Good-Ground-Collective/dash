@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { z } from 'zod';
 import { missionThreadId } from './objectives-mission-start-stub.ts';
 
@@ -52,13 +52,66 @@ export class MissionStartDriver {
   }
 
   async readiness(
-    name: 'ready' | 'warning' | 'failing' | 'host' | 'host-blocked',
+    name:
+      | 'ready'
+      | 'warning'
+      | 'failing'
+      | 'host'
+      | 'host-blocked'
+      | 'bench-warning'
+      | 'bench-failing',
     marked?: string,
   ): Promise<void> {
     const query = new URLSearchParams(
       marked === undefined ? { name } : { name, marked },
     );
     await this.post(`/objectives/__stub/readiness?${query.toString()}`);
+  }
+
+  /**
+   * Holds the browser's readiness questions back until the first of `answer`, which lets them and
+   * later ones through, or `fail`, which drops them and later ones unanswered until `answer`.
+   */
+  async holdReadiness(): Promise<{
+    answer: () => Promise<void>;
+    fail: () => Promise<void>;
+  }> {
+    const pattern = '**/mission/readiness?*';
+    const held: Route[] = [];
+    let failing = false;
+    await this.page.route(pattern, async (route) => {
+      if (failing) await route.abort();
+      else held.push(route);
+    });
+    return {
+      answer: async () => {
+        await this.page.unroute(pattern);
+        await Promise.all(held.splice(0).map((route) => route.continue()));
+      },
+      fail: async () => {
+        failing = true;
+        await Promise.all(held.splice(0).map((route) => route.abort()));
+      },
+    };
+  }
+
+  /** The bench list in the sheet's bench row. */
+  benchSelect(): Locator {
+    return this.benchRow().getByRole('combobox', { name: 'Bench' });
+  }
+
+  benchRow(): Locator {
+    return this.sheet().locator('[data-check="bench"]');
+  }
+
+  /** The person's default bench and every agent's benches, as Mission Control sends them. */
+  async benchDefaults(): Promise<{ settings: string; agents: string }> {
+    const read = async (path: string): Promise<string> =>
+      (await this.page.request.get(`${this.missionControl}${path}`)).text();
+    return {
+      settings: await read('/api/tasks/settings'),
+      agents: await read('/api/agent-profiles'),
+    };
   }
 
   async answerStart(
