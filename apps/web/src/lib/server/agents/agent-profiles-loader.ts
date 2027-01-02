@@ -196,6 +196,7 @@ export class MissionControlAgentProfilesLoader implements AgentProfilesLoader {
       access: new HttpJiraAgentAccess({
         baseUrl: this.apiBaseUrl,
         fetch: event.fetch,
+        timeoutMs: 5000,
       }),
     }).read();
     if (reading.kind !== 'failed') return reading;

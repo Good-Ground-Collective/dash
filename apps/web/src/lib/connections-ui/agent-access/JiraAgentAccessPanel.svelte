@@ -27,7 +27,7 @@
 
   let title = $state<HTMLHeadingElement>();
 
-  const connected = $derived(
+  const connectedSitesKey = $derived(
     sites === null && !unlisted
       ? null
       : (sites ?? [])
@@ -48,13 +48,13 @@
   };
 
   const readWhenTabVisible = (): void => {
-    if (document.visibilityState === 'visible' && connected !== null) {
+    if (document.visibilityState === 'visible' && connectedSitesKey !== null) {
       void listing.read();
     }
   };
 
   $effect(() => {
-    if (connected !== null) untrack(() => void listing.read());
+    if (connectedSitesKey !== null) untrack(() => void listing.read());
   });
 </script>
 

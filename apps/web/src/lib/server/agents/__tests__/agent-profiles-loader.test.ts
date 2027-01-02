@@ -34,23 +34,37 @@ const reviewer: AgentProfile = {
 class Visit {
   static of(props: {
     id?: string;
-    answer: (path: string) => Response | Promise<Response>;
+    answer: (
+      path: string,
+      signal: AbortSignal | null | undefined,
+    ) => Response | Promise<Response>;
   }): AgentProfilePageEvent & { requested: string[] } {
     const requested: string[] = [];
     return {
       requested,
       params: { id: props.id ?? agentId },
       parent: async () => ({ viewer: ada, recoveryCodes: null }),
-      fetch: async (input) => {
+      fetch: async (input, init) => {
         const { pathname } = new URL(String(input));
         requested.push(pathname);
-        return props.answer(pathname);
+        return props.answer(pathname, init?.signal);
       },
     };
   }
 
   static noBenches(): Response {
     return Response.json({ serviceAccounts: [] });
+  }
+
+  /** No answer at all: it settles only when the request is aborted. */
+  static async silence(
+    signal: AbortSignal | null | undefined,
+  ): Promise<Response> {
+    return new Promise((_, reject) => {
+      signal?.addEventListener('abort', () => {
+        reject(signal.reason);
+      });
+    });
   }
 
   static failure(status: number): Response {
@@ -63,6 +77,7 @@ const loader = new MissionControlAgentProfilesLoader({
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -146,6 +161,37 @@ describe('MissionControlAgentProfilesLoader Jira', () => {
 
     await expect(loader.profile(event)).resolves.toMatchObject({
       agent: { status: 'loaded', jira: { kind: 'absent' } },
+    });
+  });
+
+  it('gives up on a list that never answers within 5 seconds, and still loads the profile', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation((milliseconds) => {
+      const controller = new AbortController();
+      setTimeout(() => {
+        controller.abort(new DOMException('Timed out', 'TimeoutError'));
+      }, milliseconds);
+      return controller.signal;
+    });
+    const event = Visit.of({
+      answer: (path, signal) => {
+        if (path === profilePath) return Response.json(reviewer);
+        if (path === accountsPath) return Visit.noBenches();
+        if (path === '/api/jira/agent-access') return Visit.silence(signal);
+        return Response.json({ tokens: [] });
+      },
+    });
+
+    const page = loader.profile(event);
+    await vi.advanceTimersByTimeAsync(5000);
+
+    await expect(page).resolves.toMatchObject({
+      agent: {
+        status: 'loaded',
+        profile: reviewer,
+        jira: { kind: 'failed' },
+      },
     });
   });
 });
