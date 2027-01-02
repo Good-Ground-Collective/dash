@@ -72,6 +72,67 @@ describe('SlashCommands.matching', () => {
   });
 });
 
+describe('SlashCommands.matching a name typed in full', () => {
+  const reviews = new SlashCommands({
+    commands: [
+      ChatCommands.of('review-pr'),
+      ChatCommands.of('preview', { aliases: ['review'] }),
+      ChatCommands.of('review-all'),
+      ChatCommands.of('review', { argumentHint: '[pr]' }),
+    ],
+  });
+
+  it.each([
+    {
+      title:
+        'lists the command of that name first, and no exact alias above it',
+      typed: 'review',
+    },
+    { title: 'does so whatever the case of the text', typed: 'Review' },
+  ])('$title', ({ typed }) => {
+    const names = reviews.matching(typed).map(({ command }) => command.name);
+
+    expect(names).toEqual(['review', 'review-pr', 'review-all', 'preview']);
+  });
+});
+
+describe('SlashCommands.matching a name whose lower case is longer', () => {
+  it('gives positions in the name as reported', () => {
+    const dotted = new SlashCommands({
+      commands: [ChatCommands.of('\u0130ab-review')],
+    });
+
+    const [match] = dotted.matching('review');
+
+    expect(match?.command.name.slice(match.start, match.end)).toBe('review');
+  });
+});
+
+describe('SlashCommands with a name reported twice', () => {
+  const twice = new SlashCommands({
+    commands: [
+      ChatCommands.of('deploy', { argumentHint: '[where]' }),
+      ChatCommands.of('deploy', { aliases: ['ship'] }),
+    ],
+  });
+
+  it('lists the first of that name alone', () => {
+    const hints = twice
+      .matching('deploy')
+      .map(({ command }) => command.argumentHint);
+
+    expect(hints).toEqual(['[where]']);
+  });
+
+  it("does not find it by the later one's alias", () => {
+    expect(twice.matching('ship')).toEqual([]);
+  });
+
+  it("does not take the later one's lack of an argument", () => {
+    expect(twice.isWholeCommand('deploy')).toBe(false);
+  });
+});
+
 describe('SlashCommands.isWholeCommand', () => {
   it.each([
     { title: 'accepts a whole name', typed: 'clear', wanted: true },

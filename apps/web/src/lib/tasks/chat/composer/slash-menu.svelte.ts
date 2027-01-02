@@ -1,5 +1,9 @@
+import { untrack } from 'svelte';
 import { z } from 'zod';
-import type { ChatKeyPress } from '#lib/tasks/chat/chat-enter-key.ts';
+import {
+  ChatEnterKey,
+  type ChatKeyPress,
+} from '#lib/tasks/chat/chat-enter-key.ts';
 import {
   type SlashCommand,
   SlashCommands,
@@ -48,7 +52,7 @@ export class SlashMenuSvelte {
   get matches(): readonly SlashMatch[] {
     const typed = this.typed;
     if (typed === null || this.dismissed) return [];
-    return this.known.matching(typed);
+    return this.slashCommands.matching(typed);
   }
 
   get open(): boolean {
@@ -61,7 +65,7 @@ export class SlashMenuSvelte {
     return matches.length === 0 ? null : this.rowIn(matches);
   }
 
-  private get known(): SlashCommands {
+  private get slashCommands(): SlashCommands {
     return new SlashCommands({ commands: [...this.commands()] });
   }
 
@@ -73,9 +77,12 @@ export class SlashMenuSvelte {
     return word.slice(1);
   }
 
-  /** Takes in the box's text and cursor. New text highlights the first row again. */
+  /**
+   * Takes in the box's text and cursor. New text highlights the first row again and reopens a
+   * dismissed list. An effect that calls this does not come to depend on the menu's state.
+   */
   follow(draft: SlashDraft): void {
-    if (draft.text !== this.draft.text) {
+    if (draft.text !== untrack(() => this.draft.text)) {
       this.chosen = undefined;
       this.dismissed = false;
     }
@@ -83,10 +90,12 @@ export class SlashMenuSvelte {
   }
 
   /**
-   * Up and Down move the highlight, round from either end. Tab inserts the highlighted command,
-   * and so does Enter unless the first word is already a whole command that takes no argument.
-   * Escape closes the list. `null` means the box keeps the press: any press while the list is
-   * closed, one with a modifier held, and one made while a word is still being composed.
+   * Up and Down move the highlight, round from either end. Tab inserts the highlighted command.
+   * So does Enter, except when the first word is exactly the name or an alias of a command that
+   * takes no argument, and either Up and Down have not moved the highlight or the highlighted
+   * command is that whole command. Escape closes the list. `null` means the box keeps the press:
+   * any press while the list is closed, one with a modifier held, and one made while a word is
+   * still being composed.
    */
   press(press: ChatKeyPress): SlashMenuPress | null {
     const typed = this.typed;
@@ -107,7 +116,7 @@ export class SlashMenuSvelte {
       case 'Tab':
         return this.insertMatch(match);
       case 'Enter':
-        return this.known.isWholeCommand(typed)
+        return this.isSentAsTyped(typed, match.command)
           ? null
           : this.insertMatch(match);
       default:
@@ -122,6 +131,15 @@ export class SlashMenuSvelte {
     const draft = { text: `${start}${rest}`, cursor: start.length };
     this.follow(draft);
     return draft;
+  }
+
+  /** Whether Enter is left to the box to send `typed`, with `highlighted` on the list. */
+  private isSentAsTyped(typed: string, highlighted: SlashCommand): boolean {
+    if (!this.slashCommands.isWholeCommand(typed)) return false;
+    return (
+      highlighted.name !== this.chosen ||
+      SlashCommands.isWhole(highlighted, typed)
+    );
   }
 
   /** The highlighted command's position in `matches`, or the first row when it is not there. */
@@ -142,14 +160,9 @@ export class SlashMenuSvelte {
     return { kind: 'inserted', draft: this.insert(command) };
   }
 
-  /**
-   * Some browsers report the key that commits an IME word with `isComposing` already false, and
-   * mark it only with the key code 229.
-   */
   private static isLeftToBox(press: ChatKeyPress): boolean {
     return (
-      press.isComposing ||
-      press.keyCode === 229 ||
+      ChatEnterKey.isComposing(press) ||
       press.shiftKey ||
       press.altKey ||
       press.ctrlKey ||
