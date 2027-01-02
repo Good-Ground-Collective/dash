@@ -21,6 +21,8 @@ import {
   type FlightRulesSignInSettings,
   flightRulesSignInVariableSchemas,
 } from '#src/platform/definitions/config/flight-rules-sign-in-environment.ts';
+import { JiraAppEnvironment } from '#src/platform/definitions/config/jira-app-environment.ts';
+import type { JiraAppSettings } from '#src/platform/definitions/config/jira-app-environment.ts';
 import { AgentAppKeyEnvironment } from '#src/platform/definitions/sealed-secrets/agent-app-key-environment.ts';
 import { ClaudeTokenEnvironment } from '#src/platform/definitions/sealed-secrets/claude-token-environment.ts';
 import { GithubGuestTokenEnvironment } from '#src/platform/definitions/sealed-secrets/github-guest-token-environment.ts';
@@ -130,6 +132,7 @@ export const appConfigSchema = z
     ...webPushVariableSchemas,
     ...apnsVariableSchemas,
     ...flightRulesSignInVariableSchemas,
+    ...JiraAppEnvironment.variableSchemas(),
     ...artifactStorageVariableSchemas,
     ...summaryVariableSchemas,
     ...mentionVariableSchemas,
@@ -142,6 +145,7 @@ export const appConfigSchema = z
     WebPushEnvironment.report({ env, context });
     ApnsEnvironment.report({ env, context });
     FlightRulesSignInEnvironment.report({ env, context });
+    JiraAppEnvironment.report({ env, context });
     ArtifactStorageEnvironment.report({ env, context });
     ProjectsTokenEnvironment.report({ env, context });
     JiraTokenEnvironment.report({ env, context });
@@ -204,6 +208,7 @@ export const appConfigSchema = z
     webPush: WebPushEnvironment.settings(env),
     apns: ApnsEnvironment.settings(env),
     flightRulesSignIn: FlightRulesSignInEnvironment.settings(env),
+    jiraApp: JiraAppEnvironment.settings(env),
     artifactStorage: ArtifactStorageEnvironment.settings(env),
     budgetDefaults: BudgetDefaultsEnvironment.settings(env),
     briefingModels: BriefingEnvironment.models(env),
@@ -211,14 +216,8 @@ export const appConfigSchema = z
       env,
       apiKey: env.OPENAI_API_KEY,
     }),
-    summaries: SummaryEnvironment.settings({
-      env,
-      apiKey: env.OPENAI_API_KEY,
-    }),
-    mentions: MentionEnvironment.settings({
-      env,
-      apiKey: env.OPENAI_API_KEY,
-    }),
+    summaries: SummaryEnvironment.settings({ env, apiKey: env.OPENAI_API_KEY }),
+    mentions: MentionEnvironment.settings({ env, apiKey: env.OPENAI_API_KEY }),
     reviewPicks: ReviewPickEnvironment.settings({
       env,
       apiKey: env.OPENAI_API_KEY,
@@ -278,6 +277,8 @@ export class AppConfig {
   readonly apns: ApnsSettings | null;
   /** The Atlassian app and login secret of the flight-rules sign-in, or null when none of the three `FLIGHT_RULES_` variables is set. */
   readonly flightRulesSignIn: FlightRulesSignInSettings | null;
+  /** The Dash app for Jira that may call, or null when `JIRA_APP_ID` is unset or empty. */
+  readonly jiraApp: JiraAppSettings | null;
   /** The web app's origin, where passkey ceremonies run: production's, or `DEV_WEB_ORIGIN` in development. */
   readonly webOrigin: string;
 
@@ -310,6 +311,7 @@ export class AppConfig {
     this.webPush = config.webPush;
     this.apns = config.apns;
     this.flightRulesSignIn = config.flightRulesSignIn;
+    this.jiraApp = config.jiraApp;
     this.artifactStorage = config.artifactStorage;
     this.summaries = config.summaries;
     this.mentions = config.mentions;
