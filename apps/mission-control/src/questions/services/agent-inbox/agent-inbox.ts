@@ -6,7 +6,7 @@ import { ArtifactCommentEnvelopes } from '#src/artifacts/services/artifact-comme
 import { ArtifactStatusEnvelopes } from '#src/artifacts/services/artifact-status-envelopes/artifact-status-envelopes.ts';
 import { AgentReporterGuard } from '#src/agents/services/agent-reporter-guard/agent-reporter-guard.ts';
 import type { AgentCaller } from '#src/auth/contracts/service-account.ts';
-import { webOriginSchema } from '#src/platform/definitions/config/app-config.ts';
+import { webOriginSchema } from '#src/platform/definitions/config/web-address-schemas.ts';
 import {
   type AgentInboxAckResult,
   type AgentInboxItem,

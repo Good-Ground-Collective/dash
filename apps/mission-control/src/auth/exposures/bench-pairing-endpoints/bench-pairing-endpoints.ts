@@ -17,7 +17,7 @@ import { DeviceEndpointClosedError } from '#src/auth/services/bench-pairing/benc
 import type { BenchPairing } from '#src/auth/services/bench-pairing/bench-pairing.ts';
 import { DaemonBenchPairingGrant } from '#src/auth/services/bench-pairing/bench-pairing-grant.ts';
 import type { SessionOwner } from '#src/auth/services/session-owner/session-owner.ts';
-import { webOriginSchema } from '#src/platform/definitions/config/app-config.ts';
+import { webOriginSchema } from '#src/platform/definitions/config/web-address-schemas.ts';
 
 export const benchPairingEndpointsPropsSchema = z.object({
   webOrigin: webOriginSchema.describe(

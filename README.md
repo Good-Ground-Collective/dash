@@ -406,6 +406,29 @@ Pull requests run `image-check` for each app, so a broken image fails before mer
    gh variable set DASH_APNS_BUNDLE_ID --env production --body studio.doublel.dash
    ```
 
+   The Jira sign-in service for flight-rules needs an Atlassian app of its own, apart from any Dash uses, and a secret of its own. Register the app in [Atlassian's developer console](https://developer.atlassian.com/console/myapps/):
+
+   - Create an OAuth 2.0 integration.
+   - Under Authorization, set the callback URL to `https://dash.doublel.studio/mc/oauth/flight-rules/atlassian/callback`. An app has one callback, so a test host needs an app of its own.
+   - Under Permissions, add the Jira scopes `read:jira-work`, `write:jira-work` and `read:jira-user`, and these Confluence scopes. `offline_access` is needed too, but it is asked for at sign-in rather than added there. Changing the scopes later makes everyone approve the app again.
+     - `read:page:confluence` and `write:page:confluence`
+     - `read:space:confluence`
+     - `read:comment:confluence` and `write:comment:confluence`
+     - `read:attachment:confluence` and `write:attachment:confluence`
+     - `read:content-details:confluence`
+
+     The Confluence list is the one [flight-rules documents for its Confluence commands](https://github.com/Good-Ground-Collective/flight-rules#confluence-scopes). It hasn't been tried on a real site yet.
+
+   - Under Distribution, turn on sharing, so people other than you can approve the app. Until Atlassian reviews it, they see a warning.
+
+   Then set the three values. The client ID, from the app's Settings, is public, so it is a variable; the client secret and the login secret are secrets. The login secret seals the logins handed to flight-rules users. It needs at least 32 characters and must differ from every other Dash secret, and replacing it signs out everyone who uses the service without touching Dash's own sign-in. Mission Control starts without the three, with the service off, and refuses to start with only some of them set, so all three go in before the next deploy. It reads them without the `DASH_` prefix, as `FLIGHT_RULES_ATLASSIAN_CLIENT_ID`, `FLIGHT_RULES_ATLASSIAN_CLIENT_SECRET` and `FLIGHT_RULES_LOGIN_SECRET`:
+
+   ```sh
+   gh variable set DASH_FLIGHT_RULES_ATLASSIAN_CLIENT_ID --env production
+   gh secret set DASH_FLIGHT_RULES_ATLASSIAN_CLIENT_SECRET --env production
+   openssl rand -base64 32 | gh secret set DASH_FLIGHT_RULES_LOGIN_SECRET --env production
+   ```
+
    Mission Control keeps artifacts in the private `dash-artifacts` bucket (see `infra/tofu/README.md`), and refuses to start in production without it. `deploy/mission-control.yml` sets `ARTIFACT_S3_ENDPOINT`, `ARTIFACT_S3_REGION`, `ARTIFACT_S3_BUCKET` and `ARTIFACT_ORIGIN`, and the read-write key arrives as the `ARTIFACT_S3_ACCESS_KEY_ID` and `ARTIFACT_S3_SECRET_ACCESS_KEY` secrets. All six are set or none are, and outside production none means artifacts have nowhere to be stored.
 
    The artifact origin (`deploy/artifact-origin.yml`) reads the bucket with a read-only key, the `ARTIFACT_ORIGIN_S3_ACCESS_KEY_ID` and `ARTIFACT_ORIGIN_S3_SECRET_ACCESS_KEY` secrets, and asks Mission Control which versions it may serve with `ARTIFACT_ORIGIN_API_KEY`: a service account key with the `artifact:serve` scope, which the New service account dialog offers and bench pairing never grants. Create the account on the service accounts page, then `gh secret set DASH_ARTIFACT_ORIGIN_API_KEY --env production`. Until that secret is set, `deploy` leaves the artifact origin undeployed. Once it is, `artifacts.doublel.studio` carries its own certificate, and its DNS record already points at `dash-app` (see `infra/tofu`).

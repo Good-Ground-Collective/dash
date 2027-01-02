@@ -39,6 +39,7 @@ env:
     APNS_KEY_ID: '<%= ENV.fetch(%q(DASH_APNS_KEY_ID), %q()) %>'
     APNS_TEAM_ID: '<%= ENV.fetch(%q(DASH_APNS_TEAM_ID), %q()) %>'
     APNS_BUNDLE_ID: '<%= ENV.fetch(%q(DASH_APNS_BUNDLE_ID), %q()) %>'
+    FLIGHT_RULES_ATLASSIAN_CLIENT_ID: '<%= ENV.fetch(%q(DASH_FLIGHT_RULES_ATLASSIAN_CLIENT_ID), %q()) %>'
     PGSSLMODE: verify-full
     DATABASE_TLS_DIR: /etc/dash/db-tls
     ARTIFACT_S3_ENDPOINT: https://us-southeast-1.linodeobjects.com
@@ -63,6 +64,8 @@ env:
     - WEB_PUSH_VAPID_PUBLIC_KEY
     - WEB_PUSH_VAPID_PRIVATE_KEY
     - APNS_PRIVATE_KEY
+    - FLIGHT_RULES_ATLASSIAN_CLIENT_SECRET
+    - FLIGHT_RULES_LOGIN_SECRET
     - ARTIFACT_S3_ACCESS_KEY_ID
     - ARTIFACT_S3_SECRET_ACCESS_KEY
 

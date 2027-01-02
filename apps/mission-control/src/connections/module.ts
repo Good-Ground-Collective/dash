@@ -61,7 +61,7 @@ import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts'
 import {
   publicBaseUrlSchema,
   webOriginSchema,
-} from '#src/platform/definitions/config/app-config.ts';
+} from '#src/platform/definitions/config/web-address-schemas.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 import type { WorkspaceAuthorization } from '#src/workspaces/services/workspace-authorization/workspace-authorization.ts';
 
