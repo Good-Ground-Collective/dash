@@ -138,10 +138,12 @@ export class DrizzleTaskInsertionRepository implements TaskInsertionRepository {
       if (!openPreparationViolationSchema.safeParse(error).success) {
         throw error;
       }
+
       const open = await this.openPreparation(transaction, task);
       if (open !== undefined) {
         throw new PreparationChatAlreadyOpenError(open);
       }
+
       if (attempt === preparationInsertAttempts) {
         throw error;
       }
