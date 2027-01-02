@@ -39,7 +39,8 @@ interface StubJson {
  * the `overview` scenario is one initiative `OverviewObjectivesItems` lays out for the Overview
  * tab, and `overview-truncated` is that initiative after a read that hit a cap,
  * `GET /objectives/:id/detail` answers `ObjectivesDetailItems`,
- * `POST /objectives/__stub/synced` publishes the `objectives.synced` live event,
+ * `POST /objectives/__stub/synced` publishes the `objectives.synced` live event for the GitHub
+ * connection, or for the one `connectionId=` names,
  * `TrackerMappingsStub` serves the mappings of each organization and space, and
  * `POST /objectives/__stub/claim?id=…` makes the tracker set that item's priority, as if someone
  * set it in GitHub after the page loaded. `POST /objectives/__stub/orphan?id=…&title=…`
@@ -122,7 +123,7 @@ export class ObjectivesStub {
       this.scenario = scenarioSchema.parse(url.searchParams.get('name'));
       return { status: 200, body: { scenario: this.scenario } };
     }
-    if (url.pathname === '/objectives/__stub/synced') return this.synced();
+    if (url.pathname === '/objectives/__stub/synced') return this.synced(url);
     if (url.pathname === '/objectives/__stub/claim') {
       this.claimed.add(url.searchParams.get('id') ?? '');
       return { status: 200, body: { claimed: [...this.claimed] } };
@@ -217,8 +218,10 @@ export class ObjectivesStub {
     };
   }
 
-  private synced(): StubJson {
-    const data = { connectionId: acmeConnectionId };
+  private synced(url: URL): StubJson {
+    const data = {
+      connectionId: url.searchParams.get('connectionId') ?? acmeConnectionId,
+    };
     this.publish({ type: 'objectives.synced', data });
     return { status: 200, body: { published: true } };
   }

@@ -9,9 +9,13 @@
   import MissionRunSettings from '#lib/objectives-ui/mission-start/MissionRunSettings.svelte';
   import LocalNetworkRow from '#lib/tasks-ui/LocalNetworkRow.svelte';
   import { HttpObjectiveMissionStarts } from '#lib/api/objective-missions/http-objective-mission-starts.ts';
+  import { HttpObjectiveSync } from '#lib/api/objective-sync/http-objective-sync.ts';
+  import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
+  import { LiveFeedRefresh } from '#lib/live/live-feed-refresh.ts';
   import { MissionStartDraftSvelte } from '#lib/objectives/mission-start/mission-start-draft.svelte.ts';
   import type { MissionStartOffer } from '#lib/objectives/mission-start/mission-start-offers.ts';
   import { MissionStartWording } from '#lib/objectives/mission-start/mission-start-wording.ts';
+  import { ObjectivesLiveEvents } from '#lib/objectives/objectives-live-events.ts';
   import { tick, untrack } from 'svelte';
 
   let {
@@ -31,8 +35,10 @@
       new MissionStartDraftSvelte({
         offer,
         starts: HttpObjectiveMissionStarts.inBrowser({ baseUrl: API_BASE_URL }),
+        sync: HttpObjectiveSync.inBrowser({ baseUrl: API_BASE_URL }),
       }),
   );
+  const liveEvents = getLiveEventStream();
   const readinessKey = $derived(draft.readinessKey);
   let starting = $state(false);
   /** A refusal left over from an earlier opening of the sheet is not this form's to show. */
@@ -43,10 +49,24 @@
     if (readinessKey !== null) untrack(() => void draft.check());
   });
 
+  $effect(() =>
+    new LiveFeedRefresh({
+      stream: liveEvents,
+      definitions: [ObjectivesLiveEvents.syncedFor(draft.offer.connectionId)],
+      refresh: () => draft.checkUnlessTicketsReady(),
+    }).start(),
+  );
+
   const host = $derived({
     confirmed: draft.hostConfirmed,
     checking: draft.checking,
     confirm: (confirmed: boolean) => draft.confirmHost(confirmed),
+  });
+
+  const bench = $derived({
+    benches: draft.offer.benches,
+    picked: draft.benchId,
+    pick: (benchId: string) => draft.pickBench(benchId),
   });
 
   /**
@@ -99,26 +119,26 @@
           >
             Retry
           </button>
-        {:else}
-          <ul class:stale={draft.checking}>
-            {#each draft.checks as check (check.id)}
-              <MissionReadinessRow
-                {check}
-                {timeZone}
-                {host}
-                fix={MissionStartWording.fix({
-                  check: check.id,
-                  agentId: draft.agentId,
-                  trackerUrl: offer.trackerUrl,
-                  provider: offer.provider,
-                  benchUnassigned: draft.benchUnassigned,
-                })}
-              />
-            {/each}
-          </ul>
-          {#if draft.checking && draft.checks.length === 0}
-            <p class="checking" role="status">Checking…</p>
-          {/if}
+        {/if}
+        <ul class:stale={draft.checking && draft.checks.length > 0}>
+          {#each draft.rows as row (row.id)}
+            <MissionReadinessRow
+              {row}
+              {timeZone}
+              {host}
+              {bench}
+              fix={MissionStartWording.fix({
+                check: row.id,
+                agentId: draft.agentId,
+                trackerUrl: offer.trackerUrl,
+                provider: offer.provider,
+                benchUnassigned: draft.benchUnassigned,
+              })}
+            />
+          {/each}
+        </ul>
+        {#if draft.checking && draft.checks.length === 0}
+          <p class="checking" role="status">Checking…</p>
         {/if}
       </section>
 

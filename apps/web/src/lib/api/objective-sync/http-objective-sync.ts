@@ -72,4 +72,12 @@ export class HttpObjectiveSync implements ObjectiveSync {
       .safeParse(await response.clone().text());
     return cooldown.success ? cooldown.data.retryAfterSeconds : null;
   }
+
+  /** For the page: global `fetch`, which sends the Mission Control session cookie. */
+  static inBrowser(props: { baseUrl: string }): HttpObjectiveSync {
+    return new HttpObjectiveSync({
+      baseUrl: props.baseUrl,
+      fetch: (input, init) => fetch(input, init),
+    });
+  }
 }

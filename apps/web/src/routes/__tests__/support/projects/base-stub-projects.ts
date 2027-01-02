@@ -31,7 +31,8 @@ export const baseStubProjects: {
   {
     name: 'objective-mission-start',
     port: 4374,
-    testMatch: '**/objective-mission-{start,host,local-network}.e2e.test.ts',
+    testMatch:
+      '**/objective-mission-{start,bench,host,local-network,tickets}.e2e.test.ts',
     workers: 1,
   },
   {
