@@ -7,6 +7,7 @@ import {
   missionScopeKindSchema,
 } from '#src/messages/mission/mission-status-writer.js';
 import {
+  knownTaskEffortLevels,
   knownTaskFailureCodes,
   knownTaskKinds,
   knownTaskNetworkModes,
@@ -20,6 +21,7 @@ import {
   taskEarlierMax,
   taskFailureMessageMax,
   taskMissionTicketsInFlightMax,
+  taskModelMax,
   taskOpenStringMax,
   taskPermissionWaitMaxSeconds,
   taskQuestionMax,
@@ -118,6 +120,16 @@ export const taskMissionSchema = z.object({
 /** How many of a bench's slots one task takes. */
 export const taskSlotsSchema = z.int().min(1).max(taskSlotsMax);
 
+/** The model a chat asks for, by a name Claude Code takes. It starts with a letter or a digit, so never with a dash. */
+export const taskModelSchema = z
+  .string()
+  .min(1)
+  .max(taskModelMax)
+  .regex(/^[A-Za-z0-9][A-Za-z0-9._:/@\[\]-]*$/);
+
+/** The effort level a chat asks for, known or newer. */
+export const taskEffortSchema = openStringSchema(knownTaskEffortLevels);
+
 /** The fields the task messages are built from, each described once. */
 export const taskFields = {
   taskId: identifier.describe('The task.'),
@@ -208,6 +220,16 @@ export const taskFields = {
     .optional()
     .describe(
       'What the task may reach. Open: `internet` (the internet, but neither the bench nor its local network), `local` (those as well), or a newer value. Absent: `internet`. A reader treats a value it does not know as `internet`, never as `local`.',
+    ),
+  model: taskModelSchema
+    .optional()
+    .describe(
+      "The model the chat uses, such as `opus` or `claude-opus-5-6`: letters, digits and `. _ : / @ [ ] -`, starting with a letter or a digit. Absent: Claude Code's default.",
+    ),
+  effort: taskEffortSchema
+    .optional()
+    .describe(
+      "How much effort the chat asks of the model. Open: `low`, `medium`, `high`, `xhigh`, `max`, or a newer level. Absent: Claude Code's default. A reader treats a level it does not know as absent.",
     ),
   mission: taskMissionSchema
     .optional()
