@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { MissionFixtures } from '#src/tasks/__tests__/support/missions/mission-fixtures.ts';
 import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
+import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
+import { ThreadTaskAgentSuccession } from '#src/tasks/services/task-agent-succession/task-agent-succession.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const { ada, deskBench, spareBench } = taskIds;
@@ -56,6 +59,20 @@ class AdaThread {
       benchId: spareBench,
       ...props,
     });
+  }
+
+  /** An agent’s preparation chat, and the succession that reads it. */
+  static async preparing() {
+    const { objectiveId } = MissionFixtures.ASKED;
+    const failed = await TaskQueueing.queue(services.world, {
+      kind: 'chat',
+      preparationObjectiveId: objectiveId,
+      agentId: AdaThread.agent(),
+    });
+    const succession = new ThreadTaskAgentSuccession({
+      tasks: services.world.tasks,
+    });
+    return { succession, failed, objectiveId };
   }
 
   /** Runs the task on the spare bench and ends it `outcome`. */
@@ -128,6 +145,28 @@ describe('ThreadTaskAgentSuccession for a follow-up', () => {
 });
 
 describe('ThreadTaskAgentSuccession for a retry', () => {
+  it.each([
+    { retry: 'keeping its agent', asked: undefined },
+    { retry: 'naming another agent', asked: 'another-agent' },
+  ])(
+    'keeps the failed task’s objective on a retry $retry',
+    async ({ asked }) => {
+      const { succession, failed, objectiveId } = await AdaThread.preparing();
+
+      expect(succession.forRetry({ failed, agentId: asked })).toMatchObject({
+        preparationObjectiveId: objectiveId,
+      });
+    },
+  );
+
+  it('carries no objective on a retry with agentId null', async () => {
+    const { succession, failed } = await AdaThread.preparing();
+
+    expect(succession.forRetry({ failed, agentId: null })).not.toHaveProperty(
+      'preparationObjectiveId',
+    );
+  });
+
   it('keeps the failed task’s agent when none is named, and takes the one that is', async () => {
     const agentId = AdaThread.agent();
     const failed = await AdaThread.cancelled(await AdaThread.started(agentId));

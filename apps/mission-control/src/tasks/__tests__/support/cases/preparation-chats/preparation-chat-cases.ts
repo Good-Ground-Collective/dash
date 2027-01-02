@@ -18,6 +18,8 @@ const preparation = {
   preparationObjectiveId: objectiveId,
 } as const satisfies Partial<NewTask>;
 
+const mission = { kind: 'chat', mission: MissionFixtures.ASKED } as const;
+
 const objectiveThread = TaskFixtures.thread({ scopeKind, scopeId });
 
 /** Preparation chats: storing them, keeping one open per objective, and what else they leave alone. */
@@ -28,7 +30,8 @@ export class PreparationChatCases {
     PreparationChatCases.leavesNoThreadWhenRefused(world);
     PreparationChatCases.takesAnotherOnceEnded(world);
     PreparationChatCases.leavesOtherObjectivesAlone(world);
-    PreparationChatCases.standsBesideAMission(world);
+    PreparationChatCases.takesOneBesideAMission(world);
+    PreparationChatCases.leavesRoomForAMission(world);
   }
 
   private static newThreadTask() {
@@ -123,11 +126,21 @@ export class PreparationChatCases {
     });
   }
 
-  private static standsBesideAMission(world: () => TaskWorld): void {
-    it('neither blocks a mission on the objective nor is blocked by one', async () => {
-      const mission = { kind: 'chat', mission: MissionFixtures.ASKED };
+  private static takesOneBesideAMission(world: () => TaskWorld): void {
+    it('accepts a preparation chat on an objective whose mission is open', async () => {
       await TaskQueueing.queue(world(), mission);
+
+      await expect(
+        TaskQueueing.queue(world(), preparation),
+      ).resolves.toMatchObject({ preparationObjectiveId: objectiveId });
+    });
+  }
+
+  private static leavesRoomForAMission(world: () => TaskWorld): void {
+    it('accepts a mission on an objective whose preparation chat is open', async () => {
       await TaskQueueing.queue(world(), preparation);
+
+      await TaskQueueing.queue(world(), mission);
 
       expect(
         await world().missionRunControls.openForObjective({

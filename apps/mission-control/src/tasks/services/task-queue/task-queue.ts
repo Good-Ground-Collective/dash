@@ -23,7 +23,6 @@ import {
   StoredTaskCancellation,
   type TaskCancellation,
 } from '#src/tasks/services/task-cancellation/task-cancellation.ts';
-import { PreparationSuccession } from '#src/tasks/services/task-agent-succession/preparation-succession.ts';
 import {
   type TaskAgentSuccession,
   ThreadTaskAgentSuccession,
@@ -280,12 +279,13 @@ export class OwnedTaskQueue implements TaskQueue {
       askingUserId: props.userId,
       workspaceId: failed.workspaceId,
     });
+    const next = this.succession.forRetry({ ...props, failed });
     const { bench, agentId } = await this.routing.route({
       userId: props.userId,
       workspaceId: props.workspaceId,
       workOwnerId: failed.ownerUserId,
       benchId: props.benchId,
-      ...this.succession.forRetry({ failed, agentId: props.agentId }),
+      ...next,
     });
     const now = new Date();
 
@@ -303,7 +303,7 @@ export class OwnedTaskQueue implements TaskQueue {
       question: failed.question,
       repository: failed.repository,
       links: failed.links,
-      ...PreparationSuccession.forRetry({ failed, agentId }),
+      preparationObjectiveId: next.preparationObjectiveId,
       queuedAt: now,
     });
     await this.announcements.announce({ task, now });

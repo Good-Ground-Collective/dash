@@ -30,6 +30,9 @@ const openPreparationViolationSchema = z.object({
   }),
 });
 
+/** How many times a preparation chat is inserted while the index refuses it and no open chat is found. */
+const preparationInsertAttempts = 3;
+
 /** A preparation chat about to be queued. */
 type NewPreparationTask = NewTask & { preparationObjectiveId: string };
 
@@ -80,7 +83,7 @@ export class DrizzleTaskInsertionRepository implements TaskInsertionRepository {
             eq(researchThreadTable.status, 'answered'),
           ),
         );
-      return this.row(transaction, task);
+      return this.storeTask(transaction, task);
     });
   }
 
@@ -96,7 +99,7 @@ export class DrizzleTaskInsertionRepository implements TaskInsertionRepository {
       });
       return {
         thread,
-        task: await this.row(transaction, {
+        task: await this.storeTask(transaction, {
           ...task,
           threadId: thread.id,
         }),
@@ -104,31 +107,45 @@ export class DrizzleTaskInsertionRepository implements TaskInsertionRepository {
     });
   }
 
-  private async row(transaction: Transaction, task: NewTask): Promise<Task> {
+  private async storeTask(
+    transaction: Transaction,
+    task: NewTask,
+  ): Promise<Task> {
     const { preparationObjectiveId } = task;
     return preparationObjectiveId === undefined
-      ? this.stored(transaction, task)
-      : this.preparationRow(transaction, { ...task, preparationObjectiveId });
+      ? this.insertTaskRow(transaction, task)
+      : this.storePreparationTask(transaction, {
+          ...task,
+          preparationObjectiveId,
+        });
   }
 
-  /** The insert runs under a savepoint, so the transaction can still read after it is refused. */
-  private async preparationRow(
+  /**
+   * The insert runs under a savepoint, so the transaction can still read after it is refused. A
+   * refusal with no open chat to name, as when that chat has just ended, is tried again, and the
+   * last attempt's error is thrown.
+   */
+  private async storePreparationTask(
     transaction: Transaction,
     task: NewPreparationTask,
+    attempt = 1,
   ): Promise<Task> {
     try {
       return await transaction.transaction((savepoint) =>
-        this.stored(savepoint, task),
+        this.insertTaskRow(savepoint, task),
       );
     } catch (error) {
       if (!openPreparationViolationSchema.safeParse(error).success) {
         throw error;
       }
       const open = await this.openPreparation(transaction, task);
-      if (open === undefined) {
-        return this.preparationRow(transaction, task);
+      if (open !== undefined) {
+        throw new PreparationChatAlreadyOpenError(open);
       }
-      throw new PreparationChatAlreadyOpenError(open);
+      if (attempt === preparationInsertAttempts) {
+        throw error;
+      }
+      return this.storePreparationTask(transaction, task, attempt + 1);
     }
   }
 
@@ -150,7 +167,10 @@ export class DrizzleTaskInsertionRepository implements TaskInsertionRepository {
     return open;
   }
 
-  private async stored(transaction: Transaction, task: NewTask): Promise<Task> {
+  private async insertTaskRow(
+    transaction: Transaction,
+    task: NewTask,
+  ): Promise<Task> {
     const [row] = await transaction
       .insert(taskTable)
       .values(TaskRows.values(task))
