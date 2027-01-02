@@ -16,6 +16,8 @@ import { MissionReadinessRoutes } from '#src/tasks/missions/exposures/mission-re
 import { MissionRunControlRoutes } from '#src/tasks/missions/exposures/mission-run-control-routes/mission-run-control-routes.ts';
 import { MissionStartRoutes } from '#src/tasks/missions/exposures/mission-start-routes/mission-start-routes.ts';
 import { PreparationStartRoutes } from '#src/tasks/missions/exposures/preparation-start-routes/preparation-start-routes.ts';
+import { InMemoryJiraPeople } from '#src/tasks/__tests__/support/jira-runs/in-memory-jira-people.ts';
+import { StoredJiraStarterNotes } from '#src/tasks/missions/services/jira-starter-notes/jira-starter-notes.ts';
 import { StoredMissionChats } from '#src/tasks/missions/services/mission-chats/mission-chats.ts';
 import { StoredMissionCheckouts } from '#src/tasks/missions/starts/services/mission-checkouts/mission-checkouts.ts';
 import { MacHostCheck } from '#src/tasks/missions/services/mission-readiness-checks/host-check.ts';
@@ -134,8 +136,14 @@ export class MissionModuleWiring {
         slots: new StoredBenchSlots({ repository: world.benchSlots }),
         missions: new InMemoryMissionTasks({ world }),
         announcements: props.announcements,
+        starterNotes: MissionModuleWiring.starterNotes(),
       }),
     });
+  }
+
+  private static starterNotes(): StoredJiraStarterNotes {
+    const people = new InMemoryJiraPeople();
+    return new StoredJiraStarterNotes({ accounts: people, people });
   }
 
   private static preparationsOver(props: {
@@ -160,6 +168,7 @@ export class MissionModuleWiring {
         repositories: props.repositories,
         routing: new AgentTaskRouting({ benches, agents }),
         queue: props.queue,
+        starterNotes: MissionModuleWiring.starterNotes(),
       }),
     });
   }

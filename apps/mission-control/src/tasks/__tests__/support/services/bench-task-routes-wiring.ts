@@ -4,6 +4,7 @@ import { AgentRunCredentialIssuerWorld } from '#src/agent-profiles/__tests__/sup
 import { ServiceAccountHarness } from '#src/auth/__tests__/support/service-account-harness.ts';
 import { InMemoryBenchRecords } from '#src/benches/__tests__/support/in-memory-bench-records.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
+import { InMemoryJiraRuns } from '#src/tasks/__tests__/support/jira-runs/in-memory-jira-runs.ts';
 import { StarterGithub } from '#src/tasks/__tests__/support/run-credential-release/starter-github.ts';
 import { InMemoryTaskImageServices } from '#src/tasks/__tests__/support/images/in-memory-task-image-services.ts';
 import { InMemoryChatServices } from '#src/tasks/__tests__/support/chat/in-memory-chat-services.ts';
@@ -35,6 +36,8 @@ export class BenchTaskRoutesWiring {
   readonly agentRuns: AgentRunCredentialIssuerWorld;
   /** The GitHub accounts linked by the people whose runs with no agent are served. */
   readonly github = new StarterGithub();
+  /** The Jira side of the runs the credential route serves. */
+  readonly jira: InMemoryJiraRuns;
   /** The image services the routes read from, and the store that keeps the bytes. */
   readonly images: InMemoryTaskImageServices;
 
@@ -77,6 +80,7 @@ export class BenchTaskRoutesWiring {
       claudeTokens: world.claudeTokens,
       workspaces: accounts.workspaces,
     });
+    this.jira = new InMemoryJiraRuns({ world });
     this.credentialRoutes = new BenchTaskCredentialRoutes({
       authentication,
       release: FencedRunCredentialRelease.on({
@@ -85,6 +89,7 @@ export class BenchTaskRoutesWiring {
         runClaudeTokens: this.agentRuns.runClaudeTokens(),
         ownedGithub: this.github.connections,
         principals: accounts.repository,
+        jiraIssuer: this.jira.issuer,
       }),
     });
   }

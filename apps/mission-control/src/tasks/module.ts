@@ -15,7 +15,9 @@ import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
+import type { JiraAgentAccess } from '#src/jira-agent-access/services/jira-agent-access/jira-agent-access.ts';
 import { DrizzleObjectiveLinkReader } from '#src/objectives/repositories/objective-records/objective-link-reader.ts';
+import { FencedJiraRunCredentialIssuer } from '#src/tasks/services/jira-run-credential-issuer/jira-run-credential-issuer.ts';
 import { DrizzleBenchSlotsModule } from '#src/tasks/slots/module.ts';
 import type { BenchSlots } from '#src/tasks/slots/services/bench-slots/bench-slots.ts';
 import { DrizzleTaskImagesModule } from '#src/tasks/images/module.ts';
@@ -161,7 +163,8 @@ export class TasksModule implements HttpModule, WorkflowModule {
    * by `auth`'s identity, `workspaces` says which workspace they are in and whether a starter is
    * still a member, `liveEvents` carries changes to the web client, `agents` reads the agent a task
    * runs as, `tokenSelection` picks its Claude token, `runCredentialIssuer` arms the bench holding
-   * an agent's run, and `runClaudeTokens` and `ownedGithub` the bench holding a run with no agent.
+   * an agent's run, `runClaudeTokens` and `ownedGithub` the bench holding a run with no agent, and
+   * `jiraAccess` adds the Jira login of a run on a Jira objective.
    * `tokenRunReports` takes what the run reports, `sessionQuestions` closes the prompts of an
    * ended task, and images are kept in `store`, null while artifact storage is not configured.
    */
@@ -262,6 +265,7 @@ export class TasksModule implements HttpModule, WorkflowModule {
       tokenSelection: ClaudeTokenSelection;
       tokenRunReports: ClaudeTokenRunReports;
       database: Database;
+      jiraAccess: () => JiraAgentAccess | null;
     },
   ) {
     const { tasks, announcements, chat } = props;
@@ -274,7 +278,10 @@ export class TasksModule implements HttpModule, WorkflowModule {
       benchPicker: TasksModule.benchPickerOn({ ...props, slots }),
       capabilities: chat.capabilities,
       benchChat: chat.benchChat,
-      runCredentialRelease: FencedRunCredentialRelease.on(props),
+      runCredentialRelease: FencedRunCredentialRelease.on({
+        ...props,
+        jiraIssuer: FencedJiraRunCredentialIssuer.on(props),
+      }),
       benchQueue: new LeasedBenchTaskQueue({
         tasks,
         slots,

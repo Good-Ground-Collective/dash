@@ -303,6 +303,7 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
         leaseExpiresAt: DrizzleTaskClaimRepository.leaseEnd(props.now),
         stopServedAt: null,
         credentialsRevokedAt: null,
+        jiraAccess: null,
         failureReason: null,
         failureMessage: null,
         pauseRequestedAt: MissionPauses.toTell(),

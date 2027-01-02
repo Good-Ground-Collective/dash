@@ -32,6 +32,7 @@ export class RevocationRelease {
       workspaces: new DrizzleWorkspaceRepository({ database }),
     });
     const release = FencedRunCredentialRelease.on({
+      jiraIssuer: { issue: async () => undefined },
       tasks,
       principals: new DrizzleServicePrincipalRepository({ database }),
       runClaudeTokens,

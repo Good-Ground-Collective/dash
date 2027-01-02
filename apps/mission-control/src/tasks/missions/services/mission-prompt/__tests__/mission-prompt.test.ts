@@ -27,6 +27,14 @@ describe('MissionPrompt', () => {
     );
   });
 
+  it('ends with the notes it is given', () => {
+    expect(
+      MissionPrompt.of(mission, ['Name them in each ticket.'])
+        .split('\n')
+        .at(-1),
+    ).toBe('Name them in each ticket.');
+  });
+
   it('titles the thread after what the mission runs', () => {
     expect(MissionPrompt.title(mission)).toBe('Run the epic 1197 mission');
   });

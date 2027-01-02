@@ -23,6 +23,7 @@ class UnknownBenchRun {
         }),
       },
       principals: { find: async () => null },
+      jiraIssuer: { issue: async () => undefined },
     });
     const issue = () =>
       release.issue({

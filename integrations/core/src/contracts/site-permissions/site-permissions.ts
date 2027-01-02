@@ -13,6 +13,6 @@ export interface SitePermissionReader {
    * account has in some project is not reported, even if others lack it.
    */
   missing(props: { site: string } & SiteLogin): Promise<SitePermission[]>;
-  /** Whether the login administers the site. */
+  /** Whether the login has Jira's global ADMINISTER permission, which a project's administrator need not have. */
   administers(props: { site: string } & SiteLogin): Promise<boolean>;
 }

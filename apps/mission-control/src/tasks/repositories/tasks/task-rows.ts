@@ -55,6 +55,7 @@ export class TaskRows {
       stopRequestedAt: row.stopRequestedAt,
       stopServedAt: row.stopServedAt,
       credentialsRevokedAt: row.credentialsRevokedAt,
+      jiraAccess: row.jiraAccess,
       sessionId: row.sessionId,
       questionId: row.questionId,
       resultArtifactId: row.resultArtifactId,

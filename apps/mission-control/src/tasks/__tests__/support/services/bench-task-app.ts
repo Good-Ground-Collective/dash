@@ -12,6 +12,7 @@ import { BrowserOrigin } from '#src/platform/exposures/http/__tests__/support/br
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 import { BenchTaskRoutesWiring } from '#src/tasks/__tests__/support/services/bench-task-routes-wiring.ts';
 import type { InMemoryTaskImageServices } from '#src/tasks/__tests__/support/images/in-memory-task-image-services.ts';
+import type { InMemoryJiraRuns } from '#src/tasks/__tests__/support/jira-runs/in-memory-jira-runs.ts';
 import type { StarterGithub } from '#src/tasks/__tests__/support/run-credential-release/starter-github.ts';
 import { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
 import { ThreadedTaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
@@ -29,6 +30,7 @@ export interface BenchTaskAppParts {
   images: InMemoryTaskImageServices;
   agentRuns: AgentRunCredentialIssuerWorld;
   github: StarterGithub;
+  jira: InMemoryJiraRuns;
   records: InMemoryBenchRecords;
   published: LiveEvent[];
   questions: RecordedSessionQuestions;
@@ -87,19 +89,29 @@ export class BenchTaskApp {
       images: wiring.images,
       agentRuns: wiring.agentRuns,
       github: wiring.github,
+      jira: wiring.jira,
       records,
       published,
       questions,
-      sweep: new EndingTaskSweep({
-        messages: world.chatMessages,
-        tasks: world.tasks,
-        chatTasks: world.chatTasks,
-        principals: accounts.repository,
-        announcements,
-      }),
+      sweep: BenchTaskApp.sweepOver({ world, accounts, announcements }),
       app,
       cookie: await accounts.signIn(),
       ownerUserId: accounts.personIdOf({ email: 'ada@example.com' }),
     };
+  }
+
+  private static sweepOver(props: {
+    world: InMemoryTaskWorld;
+    accounts: ServiceAccountHarness;
+    announcements: ThreadedTaskAnnouncements;
+  }): TaskSweep {
+    const { world, accounts, announcements } = props;
+    return new EndingTaskSweep({
+      messages: world.chatMessages,
+      tasks: world.tasks,
+      chatTasks: world.chatTasks,
+      principals: accounts.repository,
+      announcements,
+    });
   }
 }

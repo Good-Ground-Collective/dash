@@ -11,6 +11,7 @@ import { BenchFixtures } from '#src/benches/__tests__/support/bench-fixtures.ts'
 import { InMemoryBenchRecords } from '#src/benches/__tests__/support/in-memory-bench-records.ts';
 import { apiKeyScopes } from '#src/auth/definitions/api-key-scopes/api-key-scopes.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import type { InMemoryJiraRuns } from '#src/tasks/__tests__/support/jira-runs/in-memory-jira-runs.ts';
 import type { StarterGithub } from '#src/tasks/__tests__/support/run-credential-release/starter-github.ts';
 import { BenchTaskApp } from '#src/tasks/__tests__/support/services/bench-task-app.ts';
 import { BenchChatHarness } from '#src/tasks/__tests__/support/chat/bench-chat-harness.ts';
@@ -33,6 +34,7 @@ const benchTasksHarnessPropsSchema = z.object({
   records: z.instanceof(InMemoryBenchRecords),
   agentRuns: z.custom<AgentRunCredentialIssuerWorld>(),
   github: z.custom<StarterGithub>(),
+  jira: z.custom<InMemoryJiraRuns>(),
   published: z.custom<LiveEvent[]>((value) => Array.isArray(value)),
   questions: z.custom<RecordedSessionQuestions>(),
   sweep: z.custom<TaskSweep>(),
@@ -61,6 +63,7 @@ export class BenchTasksHarness {
   readonly records: InMemoryBenchRecords;
   readonly agentRuns: AgentRunCredentialIssuerWorld;
   readonly github: StarterGithub;
+  readonly jira: InMemoryJiraRuns;
   /** The live events the routes published, in order. */
   readonly published: LiveEvent[];
   readonly questions: RecordedSessionQuestions;
@@ -83,6 +86,7 @@ export class BenchTasksHarness {
     this.records = parsed.records;
     this.agentRuns = parsed.agentRuns;
     this.github = parsed.github;
+    this.jira = parsed.jira;
     this.published = parsed.published;
     this.questions = parsed.questions;
     this.sweep = parsed.sweep;

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { agentIdentifierSchema } from '#src/auth/contracts/service-account.ts';
+import { jiraRunCredentialSchema } from '#src/tasks/contracts/jira-run-credentials/jira-run-credential.ts';
 import { taskStateSchema } from '#src/tasks/definitions/task-states/task-states.ts';
 
 export const benchTasksParamsSchema = z.object({
@@ -75,6 +76,7 @@ const agentRunCredentialsSchema = z.object({
     .nullable()
     .describe("The agent's persona, or `null` while it is turned off."),
   plugins: z.array(z.string()),
+  jira: jiraRunCredentialSchema.optional(),
 });
 
 const personalRunCredentialsSchema = z.object({
@@ -93,6 +95,7 @@ const personalRunCredentialsSchema = z.object({
     .describe(
       'The GitHub user token of the person who started the task, or `null` when they have linked no account, must authorize again, or GitHub is not configured.',
     ),
+  jira: jiraRunCredentialSchema.optional(),
 });
 
 export const benchTaskRunCredentialsSchema = z.discriminatedUnion('work', [

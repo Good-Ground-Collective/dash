@@ -58,6 +58,7 @@ export class ProposedMissionFixtures {
       id: 'E1',
       connectionId: 'connection',
       provider: 'github',
+      site: null,
       level: 'epic',
       title: 'Epic 100',
       url: 'https://github.com/acme/app/issues/100',

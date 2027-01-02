@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
-import { ObjectiveMissionScope } from '#src/missions/services/objective-mission-scope/objective-mission-scope.ts';
+import {
+  type ObjectiveMissionMatch,
+  ObjectiveMissionScope,
+} from '#src/missions/services/objective-mission-scope/objective-mission-scope.ts';
 import type { TaskRequester } from '#src/tasks/contracts/task-requester.ts';
 import { PreparationChatAlreadyOpenError } from '#src/tasks/errors.ts';
 import type { MissionObjective } from '#src/tasks/missions/contracts/mission-objective.ts';
@@ -13,6 +16,7 @@ import {
   PreparationNeedsGithubError,
   RepositoryRequiredError,
 } from '#src/tasks/missions/errors.ts';
+import type { JiraStarterNotes } from '#src/tasks/missions/services/jira-starter-notes/jira-starter-notes.ts';
 import type { MissionObjectives } from '#src/tasks/missions/services/mission-objectives/mission-objectives.ts';
 import { objectiveRepositories } from '#src/tasks/missions/services/objective-repositories/objective-repositories.ts';
 import { PreparationPrompt } from '#src/tasks/missions/services/preparation-prompt/preparation-prompt.ts';
@@ -28,6 +32,7 @@ const storedPreparationStartPropsSchema = z.object({
     z.custom<Pick<WorkRepositories, 'usableOrNull' | 'requireCovered'>>(),
   routing: z.custom<TaskRouting>(),
   queue: z.custom<Pick<TaskQueue, 'create'>>(),
+  starterNotes: z.custom<JiraStarterNotes>(),
 });
 
 /** What the person asked to have prepared, and by whom. */
@@ -127,18 +132,17 @@ export class StoredPreparationStart implements PreparationStart {
       repository,
     });
 
-    const otherRepositories = objectiveRepositories
-      .namedBy(objective.epics)
-      .filter((other) => other.toLowerCase() !== repository.toLowerCase());
+    const question = await this.questionOf({
+      request,
+      objective,
+      scope,
+      repository,
+    });
     const { thread, task } = await this.props.queue.create({
       userId,
       workspaceId,
       kind: 'chat',
-      question: PreparationPrompt.of({
-        scope,
-        url: objective.url,
-        otherRepositories,
-      }),
+      question,
       title: PreparationPrompt.title(scope),
       repository,
       objectiveId,
@@ -148,5 +152,29 @@ export class StoredPreparationStart implements PreparationStart {
       network,
     });
     return { threadId: thread.id, taskId: task.id };
+  }
+
+  /** The chat's first message, about the objective's other repositories and who asked for it. */
+  private async questionOf(props: {
+    request: PreparationStartRequest;
+    objective: MissionObjective;
+    scope: ObjectiveMissionMatch;
+    repository: string;
+  }): Promise<string> {
+    const { request, objective, scope, repository } = props;
+    const otherRepositories = objectiveRepositories
+      .namedBy(objective.epics)
+      .filter((other) => other.toLowerCase() !== repository.toLowerCase());
+    const notes = await this.props.starterNotes.linesFor({
+      workspaceId: request.workspaceId,
+      userId: request.userId,
+      objective,
+    });
+    return PreparationPrompt.of({
+      scope,
+      url: objective.url,
+      otherRepositories,
+      notes,
+    });
   }
 }

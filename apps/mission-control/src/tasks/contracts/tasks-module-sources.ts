@@ -4,6 +4,7 @@ import type { ClaudeTokenSelection } from '#src/agent-profiles/services/claude-t
 import type { SessionQuestions } from '#src/agents/services/session-questions/session-questions.ts';
 import type { ObjectStore } from '#src/artifacts/services/object-store/object-store.ts';
 import type { AuthModule } from '#src/auth/module.ts';
+import type { JiraAgentAccess } from '#src/jira-agent-access/services/jira-agent-access/jira-agent-access.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 import type { RunCredentialSources } from '#src/tasks/services/run-credential-release/run-credential-release.ts';
@@ -22,4 +23,6 @@ export interface TasksModuleSources extends RunCredentialSources {
   agents: AgentProfileLookup;
   tokenSelection: ClaudeTokenSelection;
   tokenRunReports: ClaudeTokenRunReports;
+  /** The agents' Jira access, or null while it is off. Asked for on use, because it is wired after this module. */
+  jiraAccess: () => JiraAgentAccess | null;
 }
