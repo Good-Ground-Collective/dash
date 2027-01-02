@@ -30,6 +30,12 @@ const mappingWrites = {
   'PUT /objectives/mappings/:mappingId/due-date': 'browser',
 } as const;
 
+const serviceAccountWrites = {
+  'PUT /api/jira/agent-access/:site/service-account': 'browser',
+  'DELETE /api/jira/agent-access/:site/service-account': 'browser',
+  'POST /api/jira/agent-access/:site/service-account/check': 'browser',
+} as const;
+
 /** Serves every module `main.ts` does and records each write route as Fastify registers it. */
 class ServedInventory {
   readonly routes: WriteRoute[] = [];
@@ -160,6 +166,7 @@ describe('the write routes main.ts serves', () => {
       'POST /api/tasks/:taskId/retry': 'browser',
       'PUT /api/tasks/settings': 'browser',
       ...mappingWrites,
+      ...serviceAccountWrites,
     });
   });
 });

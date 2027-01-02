@@ -8,12 +8,16 @@ import {
   type Integration,
   SiteCredentialsRejectedError,
   type SiteCredentialInspector,
+  serviceAccountSignInCapability,
   siteCredentialCapability,
+  type SiteLogin,
+  sitePermissionsCapability,
   siteWebhookAdministrationCapability,
   siteWebhooksCapability,
 } from '@dash/integrations-core';
 import { z } from 'zod';
 
+import type { JiraServiceAccountFakes } from '#src/connections/__tests__/support/jira-service-accounts/jira-service-account-fakes.ts';
 import { FakeSiteWebhookAdministration } from '#src/connections/__tests__/support/jira-webhooks/fake-site-webhook-administration.ts';
 import { FakeSiteWebhooks } from '#src/connections/__tests__/support/jira-webhooks/jira-webhook-support.ts';
 import type {
@@ -112,19 +116,18 @@ export class FakeSiteCredentialInspector implements SiteCredentialInspector {
     [fakeJiraToken, fakeJiraAccount],
   ]);
   readonly failures = new Map<string, Error>();
-  readonly inspected: { site: string; email: string; token: string }[] = [];
+  readonly inspected: ({ site: string } & SiteLogin)[] = [];
 
-  async inspect(props: {
-    site: string;
-    email: string;
-    token: string;
-  }): Promise<InspectedSiteAccount> {
+  async inspect(
+    props: { site: string } & SiteLogin,
+  ): Promise<InspectedSiteAccount> {
     this.inspected.push(props);
-    const failure = this.failures.get(props.token);
+    const token = 'token' in props ? props.token : props.accessToken;
+    const failure = this.failures.get(token);
     if (failure !== undefined) {
       throw failure;
     }
-    const account = this.accounts.get(props.token);
+    const account = this.accounts.get(token);
     if (account === undefined) {
       throw new SiteCredentialsRejectedError({
         provider: 'jira',
@@ -138,6 +141,7 @@ export class FakeSiteCredentialInspector implements SiteCredentialInspector {
 const fakeJiraIntegrationPropsSchema = z.object({
   inspector: z.custom<FakeSiteCredentialInspector>(),
   finder: z.custom<FollowableWorkSearch>().optional(),
+  serviceAccounts: z.custom<JiraServiceAccountFakes>().optional(),
   administration: z
     .custom<FakeSiteWebhookAdministration>()
     .default(() => new FakeSiteWebhookAdministration()),
@@ -150,12 +154,18 @@ export class FakeJiraIntegration implements Integration {
   private readonly capabilities: Capabilities;
 
   constructor(props: z.input<typeof fakeJiraIntegrationPropsSchema>) {
-    const { inspector, finder, administration } =
+    const { inspector, finder, administration, serviceAccounts } =
       fakeJiraIntegrationPropsSchema.parse(props);
-    const capabilities = CapabilitySet.empty()
+    const offered = CapabilitySet.empty()
       .with(siteCredentialCapability, inspector)
       .with(siteWebhooksCapability, new FakeSiteWebhooks())
       .with(siteWebhookAdministrationCapability, administration);
+    const capabilities =
+      serviceAccounts === undefined
+        ? offered
+        : offered
+            .with(serviceAccountSignInCapability, serviceAccounts.signIn)
+            .with(sitePermissionsCapability, serviceAccounts.permissions);
     this.capabilities =
       finder === undefined
         ? capabilities

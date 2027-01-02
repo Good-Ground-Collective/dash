@@ -15,6 +15,7 @@ export const requestScopedTables = [
   'connection_projects_token',
   'connection_rate_limit_pause',
   'connection_repository',
+  'jira_service_account',
   'jira_site_webhook',
   'objective_activity',
   'objective_detail',

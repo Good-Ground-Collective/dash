@@ -27,7 +27,9 @@ import type {
   GuestPullRequestReviewWriter,
   PullRequestReviewWriter,
 } from '#src/contracts/pull-request-review/pull-request-review.ts';
+import type { ServiceAccountSignIn } from '#src/contracts/service-account/service-account-sign-in.ts';
 import type { SiteCredentialInspector } from '#src/contracts/site-credential/site-credential.ts';
+import type { SitePermissionReader } from '#src/contracts/site-permissions/site-permissions.ts';
 import type { SiteWebhookAdministration } from '#src/contracts/site-webhooks/site-webhook-admin.ts';
 import type { SiteWebhooks } from '#src/contracts/site-webhooks/site-webhooks.ts';
 import type { SourceControl } from '#src/contracts/source-control.ts';
@@ -103,6 +105,15 @@ export const projectsTokenCapability = new Capability<ProjectsTokenInspector>({
 export const siteCredentialCapability = new Capability<SiteCredentialInspector>(
   { name: 'site-credential' },
 );
+
+/** Signing in to one of the provider's sites as a service account, with no person involved. */
+export const serviceAccountSignInCapability =
+  new Capability<ServiceAccountSignIn>({ name: 'service-account-sign-in' });
+
+/** Reading which of the permissions Dash needs a login lacks on one of the provider's sites. */
+export const sitePermissionsCapability = new Capability<SitePermissionReader>({
+  name: 'site-permissions',
+});
 
 /** Verifying the deliveries of a webhook registered on one of the provider's sites. */
 export const siteWebhooksCapability = new Capability<SiteWebhooks>({
