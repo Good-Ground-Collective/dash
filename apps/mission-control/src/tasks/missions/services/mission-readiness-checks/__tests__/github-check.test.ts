@@ -27,7 +27,9 @@ class Scenario {
     );
   }
 
-  static without(changes: Partial<GithubAppInstallationGrant['permissions']>) {
+  static withPermissions(
+    changes: Partial<GithubAppInstallationGrant['permissions']>,
+  ) {
     return {
       ...connected,
       permissions: { ...connected.permissions, ...changes },
@@ -122,7 +124,9 @@ describe('AgentGithubCheck permissions', () => {
   ] as const)(
     'fails a GitHub epic with $name',
     async ({ changes, lacking }) => {
-      await expect(Scenario.run(Scenario.without(changes))).resolves.toEqual({
+      await expect(
+        Scenario.run(Scenario.withPermissions(changes)),
+      ).resolves.toEqual({
         status: 'fail',
         detail: `The agent’s GitHub App lacks ${lacking}.`,
       });
@@ -139,7 +143,7 @@ describe('AgentGithubCheck tracker permissions', () => {
     async (permission, lacking) => {
       await expect(
         Scenario.run(
-          Scenario.without({ [permission]: null }),
+          Scenario.withPermissions({ [permission]: null }),
           Scenario.initiative({ tickets: [ticket()] }),
         ),
       ).resolves.toEqual({
@@ -152,7 +156,7 @@ describe('AgentGithubCheck tracker permissions', () => {
   it('names the missing permission before the missing repository', async () => {
     await expect(
       Scenario.run(
-        { ...Scenario.without({ issues: null }), repositories: [] },
+        { ...Scenario.withPermissions({ issues: null }), repositories: [] },
         Scenario.initiative(),
       ),
     ).resolves.toEqual({
@@ -163,7 +167,7 @@ describe('AgentGithubCheck tracker permissions', () => {
 
   it('asks no organization projects access of a GitHub epic', async () => {
     await expect(
-      Scenario.run(Scenario.without({ organizationProjects: null })),
+      Scenario.run(Scenario.withPermissions({ organizationProjects: null })),
     ).resolves.toEqual({ status: 'pass', detail: null });
   });
 
@@ -179,7 +183,10 @@ describe('AgentGithubCheck tracker permissions', () => {
 
       await expect(
         Scenario.run(
-          Scenario.without({ issues: null, organizationProjects: null }),
+          Scenario.withPermissions({
+            issues: null,
+            organizationProjects: null,
+          }),
           mission({ objective: jira }),
         ),
       ).resolves.toEqual({ status: 'pass', detail: null });
