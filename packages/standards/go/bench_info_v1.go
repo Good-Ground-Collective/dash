@@ -202,6 +202,11 @@ type BenchInfoV1PayloadTasks struct {
 	// chat: Mission Control offers it no chat.
 	Chat *bool `json:"chat,omitempty,omitzero"`
 
+	// Whether the daemon runs a chat with the `model` and `effort` its
+	// `task.assigned` names. Absent from a daemon that predates chat settings, which
+	// ignores both.
+	ChatSettings *bool `json:"chatSettings,omitempty,omitzero"`
+
 	// The Claude Code the runner uses.
 	Claude *BenchInfoV1PayloadTasksClaude `json:"claude,omitempty,omitzero"`
 
