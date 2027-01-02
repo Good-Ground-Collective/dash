@@ -43,11 +43,19 @@ describe('RepositoryChoices', () => {
   });
 
   it.each([
-    { title: 'a listed name in any case', name: 'Orchard/APP', found: true },
-    { title: 'a name that is not listed', name: 'orchard/gone', found: false },
-    { title: 'no name', name: '', found: false },
-  ])('spells $title as the list does', ({ name, found }) => {
-    expect(RepositoryChoices.spelling({ repositories, name })).toBe(
+    {
+      title: "the list's spelling for a listed name in any case",
+      name: 'Orchard/APP',
+      found: true,
+    },
+    {
+      title: "'' for a name that is not listed",
+      name: 'orchard/gone',
+      found: false,
+    },
+    { title: "'' for no name", name: '', found: false },
+  ])('gives $title', ({ name, found }) => {
+    expect(RepositoryChoices.listedName({ repositories, name })).toBe(
       found ? 'orchard/app' : '',
     );
   });

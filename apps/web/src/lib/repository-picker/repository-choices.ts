@@ -26,13 +26,13 @@ export class RepositoryChoices {
     suggested: readonly string[];
   }): string[] {
     const first = props.suggested
-      .map((name) => RepositoryChoices.spelling({ ...props, name }))
+      .map((name) => RepositoryChoices.listedName({ ...props, name }))
       .filter((name) => name !== '');
     return [...new Set([...first, ...props.repositories])];
   }
 
   /** `name` as the repositories spell it, `''` when it isn't among them. */
-  static spelling(props: {
+  static listedName(props: {
     repositories: readonly string[];
     name: string;
   }): string {

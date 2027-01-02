@@ -22,17 +22,51 @@ afterEach(() => {
 });
 
 describe('BrowserRepositoryMemory', () => {
-  it('recalls the last choice of its own workspace', () => {
+  it('restores the last choice of its own workspace', () => {
     Memory.of('one').remember('orchard/app');
     Memory.of('one').remember('orchard/sync');
 
-    expect(Memory.of('one').recall(listed)).toBe('orchard/sync');
-    expect(Memory.of('two').recall(listed)).toBe('');
+    expect(Memory.of('one').restore({ repositories: listed, picked: '' })).toBe(
+      'orchard/sync',
+    );
+    expect(Memory.of('two').restore({ repositories: listed, picked: '' })).toBe(
+      '',
+    );
   });
 
-  it('recalls a choice only while it is listed', () => {
+  it.each([
+    { title: 'a listed choice', picked: 'orchard/app' },
+    { title: 'a listed choice in another case', picked: 'Orchard/APP' },
+  ])('keeps $title over the remembered one', ({ picked }) => {
+    Memory.of('one').remember('orchard/sync');
+
+    expect(Memory.of('one').restore({ repositories: listed, picked })).toBe(
+      'orchard/app',
+    );
+  });
+
+  it.each([
+    { title: 'empty', picked: '' },
+    { title: 'not listed', picked: 'orchard/gone' },
+  ])(
+    'falls back to the remembered one when the choice is $title',
+    ({ picked }) => {
+      Memory.of('one').remember('Orchard/Sync');
+
+      expect(Memory.of('one').restore({ repositories: listed, picked })).toBe(
+        'orchard/sync',
+      );
+    },
+  );
+
+  it('restores nothing when neither choice is listed', () => {
     Memory.of('one').remember('orchard/gone');
 
-    expect(Memory.of('one').recall(listed)).toBe('');
+    expect(
+      Memory.of('one').restore({
+        repositories: listed,
+        picked: 'orchard/old',
+      }),
+    ).toBe('');
   });
 });

@@ -22,10 +22,17 @@ export class BrowserRepositoryMemory {
     });
   }
 
-  /** The remembered repository if it is still one of `repositories`, else `''`. */
-  recall(repositories: readonly string[]): string {
-    const [name = ''] = this.list.read();
-    return RepositoryChoices.spelling({ repositories, name });
+  /**
+   * The repository to have chosen: `picked` while it is listed, else the remembered one while
+   * that is listed, else `''`. Either comes back as `repositories` spells it.
+   */
+  restore(props: { repositories: readonly string[]; picked: string }): string {
+    const { repositories, picked } = props;
+    const [remembered = ''] = this.list.read();
+    return (
+      RepositoryChoices.listedName({ repositories, name: picked }) ||
+      RepositoryChoices.listedName({ repositories, name: remembered })
+    );
   }
 
   remember(fullName: string): void {

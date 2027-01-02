@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import '#lib/auth-ui/auth-form.css';
   import { BrowserRepositoryMemory } from '#lib/repository-picker/browser-repository-memory.ts';
   import { RepositoryChoices } from '#lib/repository-picker/repository-choices.ts';
 
@@ -29,16 +30,14 @@
       suggested,
     }),
   );
-  /** Recalled only in an effect, so the server's markup and the first render agree. */
+  /** Read only in an effect, so the server's markup and the first render agree. */
   const memory = $derived(new BrowserRepositoryMemory({ workspaceId }));
 
   $effect(() => {
     const names = options;
     const remembered = memory;
     untrack(() => {
-      picked =
-        RepositoryChoices.spelling({ repositories: names, name: picked }) ||
-        remembered.recall(names);
+      picked = remembered.restore({ repositories: names, picked });
     });
   });
 </script>
