@@ -100,7 +100,8 @@ const taskMissionsModulePropsSchema = z.object({
 /**
  * Missions a person runs as one of their agents. `GET /objectives/:id/mission/readiness` answers
  * whether one can start: the objective is broken down, the agent can push to its repositories, a
- * bench has room, work marked for the host has a Mac and a Claude token has headroom.
+ * bench has room, work marked for the host has a Mac and a Claude token has headroom. It also says
+ * whether a chat could prepare the objective.
  * `POST /objectives/:id/mission/start` starts one, and `POST /api/tasks/:taskId/pause`, `/resume`
  * and `/stop` control it. A mission whose objective is closed or done in its tracker is stopped.
  *
@@ -128,7 +129,7 @@ export class TaskMissionsModule implements HttpModule, WorkflowModule {
         checks: [
           new TicketBreakdownCheck(props),
           new AgentGithubCheck(props),
-          new AgentBenchCheck(props),
+          new AgentBenchCheck({ ...props, capabilities }),
           new MacHostCheck({ ...props, capabilities }),
           new LentClaudeCheck(props),
         ],

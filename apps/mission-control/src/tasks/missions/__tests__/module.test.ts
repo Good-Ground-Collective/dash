@@ -48,6 +48,13 @@ describe('GET /objectives/:id/mission/readiness', () => {
             '“Work” has 100% of its five-hour window left; no reset is due.',
         },
       ],
+      preparation: {
+        helps: true,
+        available: false,
+        reason: 'The agent has no GitHub identity.',
+        repository: null,
+        suggestedRepositories: [],
+      },
     });
   });
 

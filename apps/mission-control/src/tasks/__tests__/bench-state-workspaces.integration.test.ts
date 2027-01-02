@@ -60,19 +60,21 @@ class TwinBenchServices {
       states: records,
       configs: { findAll: async () => [] },
     });
+    const capabilities = new ReportedBenchCapabilities({
+      principals,
+      states: records,
+    });
 
     return {
       picker,
-      capabilities: new ReportedBenchCapabilities({
-        principals,
-        states: records,
-      }),
+      capabilities,
       check: new AgentBenchCheck({
         benches: picker,
         principals,
         slots,
         states: records,
         settings: { get: async () => null },
+        capabilities,
       }),
     };
   }
@@ -137,6 +139,7 @@ describe('task services with one bench id in two workspaces', () => {
     await expect(services.check.run(proposed)).resolves.toEqual({
       status: 'pass',
       detail: null,
+      chatBlocker: null,
     });
   });
 });

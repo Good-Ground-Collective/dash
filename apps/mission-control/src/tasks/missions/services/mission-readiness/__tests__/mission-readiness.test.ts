@@ -9,11 +9,22 @@ import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-worksp
 
 const passing: MissionReadinessCheck = {
   id: 'claude',
+  chatNeedsAnswer: true,
   run: async () => ({ status: 'pass', detail: null }),
 };
 const warning: MissionReadinessCheck = {
   id: 'bench',
+  chatNeedsAnswer: true,
   run: async () => ({ status: 'warn', detail: 'Careful.' }),
+};
+
+/** What a report over the fixture epic says about preparing it when no check has a say. */
+const idle = {
+  helps: false,
+  available: true,
+  reason: null,
+  repository: 'acme/app',
+  suggestedRepositories: [],
 };
 
 const request = {
@@ -55,6 +66,7 @@ describe('CheckedMissionReadiness', () => {
           { id: 'bench', status: 'warn', detail: 'Careful.' },
           { id: 'claude', status: 'pass', detail: null },
         ],
+        preparation: idle,
       },
     );
   });
@@ -84,6 +96,7 @@ describe('CheckedMissionReadiness failing checks', () => {
     const failure = new TypeError('boom');
     const broken: MissionReadinessCheck = {
       id: 'github',
+      chatNeedsAnswer: true,
       run: () => Promise.reject(failure),
     };
 
@@ -99,16 +112,31 @@ describe('CheckedMissionReadiness failing checks', () => {
         },
         { id: 'claude', status: 'pass', detail: null },
       ],
+      preparation: {
+        ...idle,
+        available: false,
+        reason: 'This check could not be run.',
+      },
     });
     expect(request.log.error).toHaveBeenCalledWith(
       { err: failure, check: 'github' },
       'A mission readiness check failed to run',
     );
   });
+});
+
+describe('CheckedMissionReadiness unanswered checks', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it('fails a check that has not answered after five seconds', async () => {
     const stuck: MissionReadinessCheck = {
       id: 'breakdown',
+      chatNeedsAnswer: true,
       run: () => new Promise(() => {}),
     };
     const answered = vi.fn();
@@ -129,6 +157,80 @@ describe('CheckedMissionReadiness failing checks', () => {
         },
         { id: 'claude', status: 'pass', detail: null },
       ],
+      preparation: {
+        ...idle,
+        available: false,
+        reason: 'This check did not answer within 5 seconds.',
+      },
     });
+  });
+
+  it.each<[string, MissionReadinessCheck['run']]>([
+    ['errors', () => Promise.reject(new TypeError('boom'))],
+    ['never answers', () => new Promise(() => {})],
+  ])('keeps a chat available when a check it ignores %s', async (_, run) => {
+    const ignored: MissionReadinessCheck = {
+      id: 'host',
+      chatNeedsAnswer: false,
+      run,
+    };
+
+    const report = Readiness.of([ignored, passing]).of(request);
+    await vi.advanceTimersByTimeAsync(5000);
+
+    await expect(report).resolves.toMatchObject({
+      ready: false,
+      preparation: idle,
+    });
+  });
+});
+
+describe('CheckedMissionReadiness preparation', () => {
+  const blocked: MissionReadinessCheck = {
+    id: 'github',
+    chatNeedsAnswer: true,
+    run: async () => ({
+      status: 'fail',
+      detail: 'No identity.',
+      chatBlocker: 'No identity.',
+    }),
+  };
+  const crowded: MissionReadinessCheck = {
+    id: 'bench',
+    chatNeedsAnswer: true,
+    run: async () => ({
+      status: 'pass',
+      detail: null,
+      chatBlocker: 'No agents.',
+    }),
+  };
+  const planning: MissionReadinessCheck = {
+    id: 'breakdown',
+    chatNeedsAnswer: true,
+    run: async () => ({
+      status: 'warn',
+      detail: 'Empty.',
+      preparationHelps: true,
+    }),
+  };
+
+  it('gives the first blocker in check order as the reason', async () => {
+    const report = await Readiness.of([planning, blocked, crowded]).of(request);
+
+    expect(report.preparation).toEqual({
+      ...idle,
+      helps: true,
+      available: false,
+      reason: 'No identity.',
+    });
+  });
+
+  it('reports only the row of each check', async () => {
+    const report = await Readiness.of([planning, crowded]).of(request);
+
+    expect(report.checks).toStrictEqual([
+      { id: 'breakdown', status: 'warn', detail: 'Empty.' },
+      { id: 'bench', status: 'pass', detail: null },
+    ]);
   });
 });

@@ -25,6 +25,7 @@ const macHostCheckPropsSchema = z.object({
 /** A mission marked for the host has a Mac to run on. A warning names what is marked. */
 export class MacHostCheck implements MissionReadinessCheck {
   readonly id = 'host';
+  readonly chatNeedsAnswer = false;
   private readonly routing: MissionBenchRouting;
   private readonly capabilities: BenchCapabilities;
 

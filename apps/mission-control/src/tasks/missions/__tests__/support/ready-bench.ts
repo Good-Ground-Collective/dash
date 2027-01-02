@@ -2,6 +2,7 @@ import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-worksp
 import type { ServicePrincipal } from '#src/auth/contracts/principal.ts';
 import type { BenchState } from '#src/benches/contracts/bench-state.ts';
 import type { TaskBenchView } from '#src/tasks/contracts/task-routes.ts';
+import { ReportedBenchCapabilities } from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
 import { missionFixtureIds } from '#src/tasks/missions/__tests__/support/proposed-mission-fixtures.ts';
 
 /**
@@ -24,6 +25,7 @@ export class ReadyBench {
         memoryTotalBytes: 1,
         daemonVersion: '1.0.0',
         plugins,
+        tasks: { ready: true, chat: true, agents: true },
       },
       processes: null,
       harnesses: null,
@@ -73,7 +75,7 @@ export class ReadyBench {
     } = {},
   ) {
     const free = changes.free ?? 4;
-    return {
+    const ports = {
       benches: { list: async () => [ReadyBench.view(changes.bench)] },
       slots: { of: async () => ({ capacity: 4, used: 4 - free, free }) },
       principals: {
@@ -97,5 +99,6 @@ export class ReadyBench {
               },
       },
     };
+    return { ...ports, capabilities: new ReportedBenchCapabilities(ports) };
   }
 }

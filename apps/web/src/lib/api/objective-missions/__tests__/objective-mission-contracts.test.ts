@@ -109,4 +109,22 @@ describe('missionReadinessSchema', () => {
 
     expect(missionReadinessSchema.parse(report)).toEqual(report);
   });
+
+  it('reads a report with a preparation object, which it drops', () => {
+    const report = {
+      ready: true,
+      checks: [{ id: 'breakdown', status: 'warn', detail: 'No tickets yet.' }],
+    };
+    const preparation = {
+      helps: true,
+      available: false,
+      reason: '“Desk” can’t run agents.',
+      repository: null,
+      suggestedRepositories: ['acme/app'],
+    };
+
+    expect(missionReadinessSchema.parse({ ...report, preparation })).toEqual(
+      report,
+    );
+  });
 });

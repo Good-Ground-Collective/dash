@@ -2,17 +2,18 @@ import { z } from 'zod';
 
 import { AgentProfileNotFoundError } from '#src/agent-profiles/errors.ts';
 import type { AgentProfileLookup } from '#src/agent-profiles/services/agent-profile-lookup/agent-profile-lookup.ts';
-import type { MissionReadinessCheck } from '#src/tasks/missions/contracts/mission-readiness-check.ts';
+import type {
+  MissionReadinessCheck,
+  MissionReadinessFinding,
+} from '#src/tasks/missions/contracts/mission-readiness-check.ts';
 import type {
   CheckFailureLog,
   MissionReadinessRequest,
 } from '#src/tasks/missions/contracts/mission-readiness-request.ts';
-import type {
-  MissionReadinessReport,
-  MissionReadinessResult,
-} from '#src/tasks/missions/contracts/mission-readiness.ts';
+import type { MissionReadinessReport } from '#src/tasks/missions/contracts/mission-readiness.ts';
 import type { ProposedMission } from '#src/tasks/missions/contracts/proposed-mission.ts';
 import type { MissionObjectives } from '#src/tasks/missions/services/mission-objectives/mission-objectives.ts';
+import { objectiveRepositories } from '#src/tasks/missions/services/objective-repositories/objective-repositories.ts';
 
 const checkedMissionReadinessPropsSchema = z.object({
   objectives: z.custom<MissionObjectives>(),
@@ -25,7 +26,8 @@ const checkTimeoutMilliseconds = 5000;
 
 export interface MissionReadiness {
   /**
-   * Whether the mission can run, check by check in the order given. Rejects with
+   * Whether the mission can run, check by check in the order given, and whether a chat could
+   * prepare its objective. Rejects with
    * `ObjectiveNotFoundError` for an objective the person can't read and with
    * `AgentProfileNotFoundError` for an agent that is unknown, archived or another workspace's.
    */
@@ -47,13 +49,23 @@ export class CheckedMissionReadiness implements MissionReadiness {
 
   async of(request: MissionReadinessRequest): Promise<MissionReadinessReport> {
     const mission = await this.proposed(request);
-    const checks = await Promise.all(
+    const findings = await Promise.all(
       this.checks.map(async (check) => ({
         id: check.id,
         ...(await this.answer({ check, mission, log: request.log })),
       })),
     );
-    return { ready: checks.every(({ status }) => status !== 'fail'), checks };
+
+    const checks = findings.map(({ id, status, detail }) => ({
+      id,
+      status,
+      detail,
+    }));
+    return {
+      ready: checks.every(({ status }) => status !== 'fail'),
+      checks,
+      preparation: CheckedMissionReadiness.preparation(mission, findings),
+    };
   }
 
   private async proposed(
@@ -86,14 +98,16 @@ export class CheckedMissionReadiness implements MissionReadiness {
     check: MissionReadinessCheck;
     mission: ProposedMission;
     log: CheckFailureLog;
-  }): Promise<MissionReadinessResult> {
+  }): Promise<MissionReadinessFinding> {
     let timer: NodeJS.Timeout | undefined;
-    const timedOut = new Promise<MissionReadinessResult>((resolve) => {
+    const timedOut = new Promise<MissionReadinessFinding>((resolve) => {
       timer = setTimeout(() => {
-        resolve({
-          status: 'fail',
-          detail: `This check did not answer within ${checkTimeoutMilliseconds / 1000} seconds.`,
-        });
+        resolve(
+          CheckedMissionReadiness.unanswered(
+            props.check,
+            `This check did not answer within ${checkTimeoutMilliseconds / 1000} seconds.`,
+          ),
+        );
       }, checkTimeoutMilliseconds);
     });
     try {
@@ -103,9 +117,38 @@ export class CheckedMissionReadiness implements MissionReadiness {
         { err: error, check: props.check.id },
         'A mission readiness check failed to run',
       );
-      return { status: 'fail', detail: 'This check could not be run.' };
+      return CheckedMissionReadiness.unanswered(
+        props.check,
+        'This check could not be run.',
+      );
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  /** The first blocker in the order of the checks is the reason a chat can't run. */
+  private static preparation(
+    mission: ProposedMission,
+    findings: readonly MissionReadinessFinding[],
+  ): MissionReadinessReport['preparation'] {
+    const reason =
+      findings.find(({ chatBlocker }) => chatBlocker)?.chatBlocker ?? null;
+    return {
+      helps: findings.some(({ preparationHelps }) => preparationHelps),
+      available: reason === null,
+      reason,
+      ...objectiveRepositories.forPreparation(mission.objective),
+    };
+  }
+
+  private static unanswered(
+    check: MissionReadinessCheck,
+    detail: string,
+  ): MissionReadinessFinding {
+    return {
+      status: 'fail',
+      detail,
+      chatBlocker: check.chatNeedsAnswer ? detail : null,
+    };
   }
 }

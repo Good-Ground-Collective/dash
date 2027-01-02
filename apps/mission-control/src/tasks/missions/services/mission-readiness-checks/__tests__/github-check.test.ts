@@ -21,7 +21,16 @@ const connected = {
 
 /** The check run against a given answer about the agent’s GitHub identity. */
 class Scenario {
-  static run(grant: AgentGithubGrant, proposed = mission()) {
+  /** The mission's row alone. */
+  static async run(grant: AgentGithubGrant, proposed = mission()) {
+    const { chatBlocker: _chat, ...row } = await Scenario.finding(
+      grant,
+      proposed,
+    );
+    return row;
+  }
+
+  static finding(grant: AgentGithubGrant, proposed = mission()) {
     return new AgentGithubCheck({ grants: { of: async () => grant } }).run(
       proposed,
     );
@@ -259,5 +268,33 @@ describe('AgentGithubCheck initiative repositories', () => {
       status: 'fail',
       detail: 'The agent’s GitHub App covers no repository.',
     });
+  });
+});
+
+describe('AgentGithubCheck and a preparation chat', () => {
+  it.each<[string, AgentGithubGrant, string]>([
+    [
+      'no identity',
+      { state: 'not_connected' },
+      'The agent has no GitHub identity.',
+    ],
+    [
+      'no issues access',
+      Scenario.withPermissions({ issues: 'read' }),
+      'The agent’s GitHub App lacks issues: write.',
+    ],
+  ])('stops a chat for %s, saying what the row says', async (_, grant, why) => {
+    await expect(Scenario.finding(grant)).resolves.toEqual({
+      status: 'fail',
+      detail: why,
+      chatBlocker: why,
+    });
+  });
+
+  it('lets a warning through to a chat', async () => {
+    const finding = await Scenario.finding(connected, Scenario.initiative());
+
+    expect(finding.status).toBe('warn');
+    expect(finding.chatBlocker).toBeUndefined();
   });
 });
