@@ -44,10 +44,10 @@ describe('HttpObjectiveMissionStarts.prepare', () => {
         Response.json({ code: 'BENCH_NOT_FOUND' }, { status: 404 }),
     });
 
-    await expect(starts.prepare({ id: 'E_1', request })).rejects.toBeInstanceOf(
-      MissionControlError,
-    );
-    await expect(starts.prepare({ id: 'E_1', request })).rejects.toMatchObject({
+    const refused = starts.prepare({ id: 'E_1', request });
+
+    await expect(refused).rejects.toBeInstanceOf(MissionControlError);
+    await expect(refused).rejects.toMatchObject({
       status: 404,
       code: 'BENCH_NOT_FOUND',
     });

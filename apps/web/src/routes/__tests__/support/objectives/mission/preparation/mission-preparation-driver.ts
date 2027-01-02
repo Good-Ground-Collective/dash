@@ -1,4 +1,9 @@
-import type { Locator, Page, Request } from '@playwright/test';
+import {
+  expect,
+  type Locator,
+  type Page,
+  type Request,
+} from '@playwright/test';
 import { z } from 'zod';
 import { MissionStartDriver } from '#support/objectives/mission/mission-start-driver.ts';
 import type {
@@ -48,8 +53,44 @@ export class MissionPreparationDriver {
     return this.start.ticketRow().getByRole('combobox', { name: 'Repository' });
   }
 
+  /** Picks the first repository offered, once the list is there, and answers its name. */
+  async pickRepository(): Promise<string> {
+    const options = this.repositorySelect().locator('option');
+    await expect(options).not.toHaveCount(0);
+    const [, first = ''] = await options.allTextContents();
+    const repository = first.trim();
+    await this.repositorySelect().selectOption(repository);
+    return repository;
+  }
+
+  /** Puts the signed-in person in no workspace of theirs, or back in their own one. */
+  async workspaces(
+    name: 'no-active-workspace' | 'one-workspace',
+  ): Promise<void> {
+    await this.post(`/api/workspaces/__stub/scenario?name=${name}`);
+  }
+
   trackerLink(): Locator {
     return this.start.ticketRow().getByRole('link', { name: 'Open on GitHub' });
+  }
+
+  /** The repository list ends before the blocked row's status pill begins. */
+  async expectListAbovePill(): Promise<void> {
+    const list = await this.repositorySelect().boundingBox();
+    const pill = await this.blockedPill().boundingBox();
+    expect((list?.y ?? 0) + (list?.height ?? 0)).toBeLessThanOrEqual(
+      pill?.y ?? 0,
+    );
+  }
+
+  /** The blocked row's status pill and the button are centred on one line. */
+  async expectButtonOnPillLine(): Promise<void> {
+    const pill = await this.blockedPill().boundingBox();
+    const button = await this.button().boundingBox();
+    expect((pill?.y ?? 0) + (pill?.height ?? 0) / 2).toBeCloseTo(
+      (button?.y ?? 0) + (button?.height ?? 0) / 2,
+      0,
+    );
   }
 
   /** The form actions the browser posts from here, by name. */
@@ -104,6 +145,10 @@ export class MissionPreparationDriver {
       await Promise.all(continued);
       await this.page.unroute(matches);
     };
+  }
+
+  private blockedPill(): Locator {
+    return this.start.ticketRow().getByText('Blocked', { exact: true });
   }
 
   private async post(path: string): Promise<void> {

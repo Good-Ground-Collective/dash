@@ -39,7 +39,7 @@
       disabled: boolean;
       /** The repository list, `null` when none is to be picked. */
       picker: {
-        workspaceId: string;
+        workspaceId: string | null;
         repositories: string[] | null;
         suggested: string[];
         picked: string;
@@ -75,6 +75,18 @@
       {MissionStartWording.checkText(check, timeZone)}
     </span>
   {/if}
+  {#if id === 'breakdown' && preparation?.picker}
+    {@const picker = preparation.picker}
+    <RepositorySelect
+      id="mission-repository"
+      form={preparation.formId}
+      workspaceId={picker.workspaceId}
+      repositories={picker.repositories}
+      suggested={picker.suggested}
+      labelHidden
+      bind:picked={() => picker.picked, (repository) => picker.pick(repository)}
+    />
+  {/if}
   <div class="actions">
     {#if check !== null}
       {@const pill = MissionStartWording.pill(check.status)}
@@ -107,34 +119,16 @@
         {/if}
       </div>
     {:else if id === 'breakdown' && preparation !== null}
-      {@const picker = preparation.picker}
-      <div class="choice preparation">
-        {#if picker !== null}
-          <div class="picker">
-            <RepositorySelect
-              id="mission-repository"
-              form={preparation.formId}
-              workspaceId={picker.workspaceId}
-              repositories={picker.repositories}
-              suggested={picker.suggested}
-              labelHidden
-              bind:picked={
-                () => picker.picked, (repository) => picker.pick(repository)
-              }
-            />
-          </div>
-        {/if}
-        <div class="presses">
-          {@render fixLink()}
-          <button
-            type="submit"
-            class="auth-button small"
-            form={preparation.formId}
-            disabled={preparation.disabled}
-          >
-            {MissionStartWording.PREPARE}
-          </button>
-        </div>
+      <div class="choice presses">
+        {@render fixLink()}
+        <button
+          type="submit"
+          class="auth-button small"
+          form={preparation.formId}
+          disabled={preparation.disabled}
+        >
+          {MissionStartWording.PREPARE}
+        </button>
       </div>
     {:else if check?.status === 'fail'}
       {@render fixLink()}
@@ -196,21 +190,9 @@
     max-width: 18rem;
   }
 
-  .preparation {
+  .presses {
     flex: 1 1 auto;
     flex-wrap: wrap;
-  }
-
-  .preparation .picker {
-    flex-basis: 100%;
-    max-width: none;
-  }
-
-  .presses {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: var(--space-2);
   }
 
   button:disabled {

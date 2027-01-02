@@ -96,14 +96,17 @@ export class MissionControlMissionPrepareAction implements MissionPrepareAction 
 
   private refusal(props: { error: unknown }): Reply {
     const { error } = props;
-    const worded =
-      error instanceof MissionControlError
-        ? sheetRefusals.get(error.code)
-        : undefined;
-    const { status, message } =
-      error instanceof MissionControlError && worded !== undefined
-        ? { status: error.status, message: worded }
-        : TaskRefusals.of({ error, didNot: 'start that chat' });
+    if (error instanceof MissionControlError) {
+      const message = sheetRefusals.get(error.code);
+      if (message !== undefined) {
+        return fail(error.status, { missionPreparation: { message } });
+      }
+    }
+
+    const { status, message } = TaskRefusals.of({
+      error,
+      didNot: 'start that chat',
+    });
     return fail(status, { missionPreparation: { message } });
   }
 }

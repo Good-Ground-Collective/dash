@@ -80,7 +80,7 @@
       formId: prepareFormId,
       disabled: !draft.canPrepare || sending,
       picker:
-        offered.repository !== null || workspaceId === null
+        offered.repository !== null
           ? null
           : {
               workspaceId,

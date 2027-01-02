@@ -7,6 +7,7 @@ class Drawn {
     repositories: string[] | null;
     suggested?: string[];
     form?: string;
+    workspaceId?: string | null;
   }): string {
     return render(RepositorySelect, {
       props: { id: 'repository', workspaceId: 'workspace-1', ...props },
@@ -30,6 +31,19 @@ describe('RepositorySelect', () => {
     expect(Drawn.optionsOf(html)).toEqual([
       'Choose a repository',
       'orchard/sync',
+      'orchard/app',
+    ]);
+    expect(html).not.toContain('disabled');
+  });
+
+  it('offers the repositories with no workspace to remember a choice in', () => {
+    const html = Drawn.of({
+      workspaceId: null,
+      repositories: ['orchard/app'],
+    });
+
+    expect(Drawn.optionsOf(html)).toEqual([
+      'Choose a repository',
       'orchard/app',
     ]);
     expect(html).not.toContain('disabled');

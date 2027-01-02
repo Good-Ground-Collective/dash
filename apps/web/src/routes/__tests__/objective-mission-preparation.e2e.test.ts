@@ -49,6 +49,7 @@ test.beforeEach(async () => {
   await start.chat('none');
   await prepare.preparation('offered');
   await prepare.answerPrepare('ok');
+  await prepare.workspaces('one-workspace');
 });
 
 for (const { readiness, pill, row } of [
@@ -133,16 +134,32 @@ test('a picked repository enables Prepare in chat, is posted and is restored aft
   await prepare.preparation('no-repository');
   await start.open(epicPath);
   await expect(prepare.button()).toBeDisabled();
-  const options = prepare.repositorySelect().locator('option');
-  const [, chosen = ''] = await options.allTextContents();
-  const repository = chosen.trim();
-
-  await prepare.repositorySelect().selectOption(repository);
+  const repository = await prepare.pickRepository();
   await expect(prepare.button()).toBeEnabled();
   await page.reload();
   await start.trigger().click();
 
   await expect(prepare.repositorySelect()).toHaveValue(repository);
+  await prepare.button().click();
+  await expect(page).toHaveURL(new RegExp(`${chatPath}$`, 'u'));
+  expect((await start.received()).prepared.at(-1)).toMatchObject({
+    repository,
+  });
+});
+
+test('with no active workspace a repository can be picked and posted, and none is restored', async () => {
+  await prepare.workspaces('no-active-workspace');
+  await prepare.preparation('no-repository');
+  await start.open(epicPath);
+  await prepare.pickRepository();
+  await expect(prepare.button()).toBeEnabled();
+
+  await page.reload();
+  await start.trigger().click();
+
+  await expect(prepare.repositorySelect()).toHaveValue('');
+  await expect(prepare.button()).toBeDisabled();
+  const repository = await prepare.pickRepository();
   await prepare.button().click();
   await expect(page).toHaveURL(new RegExp(`${chatPath}$`, 'u'));
   expect((await start.received()).prepared.at(-1)).toMatchObject({
@@ -184,10 +201,7 @@ test('Enter on the repository list submits neither form', async () => {
   await start.readiness('empty-epic');
   await prepare.preparation('no-repository');
   await start.open(epicPath);
-  const options = prepare.repositorySelect().locator('option');
-  await expect(options).not.toHaveCount(0);
-  const [, chosen = ''] = await options.allTextContents();
-  await prepare.repositorySelect().selectOption(chosen.trim());
+  await prepare.pickRepository();
   await expect(prepare.button()).toBeEnabled();
   await expect(start.submit()).toBeEnabled();
   const submits = await prepare.countSubmits();
@@ -313,6 +327,10 @@ for (const viewport of [
         if (viewport.size.width < desktop.width) {
           await TapTargets.expectTallEnough(control);
         }
+      }
+      await prepare.expectListAbovePill();
+      if (viewport.size.width >= desktop.width) {
+        await prepare.expectButtonOnPillLine();
       }
       await ScreenShot.attachWindow({
         page,

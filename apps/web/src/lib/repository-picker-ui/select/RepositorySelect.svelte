@@ -16,7 +16,8 @@
     id: string;
     /** The id of the form the choice is posted with, where the list sits outside it. */
     form?: string | undefined;
-    workspaceId: string;
+    /** The workspace the choice is remembered for, `null` to remember none. */
+    workspaceId: string | null;
     /** The full names to offer, `null` when they couldn't be read. */
     repositories: readonly string[] | null;
     /** The full names to offer first. */
@@ -34,7 +35,9 @@
     }),
   );
   /** The stored choice is read only in the effect, so the server's markup and the first render agree. */
-  const memory = $derived(new BrowserRepositoryMemory({ workspaceId }));
+  const memory = $derived(
+    workspaceId === null ? null : new BrowserRepositoryMemory({ workspaceId }),
+  );
 
   /** Browsers submit a list's form on Enter, and choosing a repository must send nothing. */
   function keepEnterFromSubmitting(event: KeyboardEvent): void {
@@ -45,7 +48,10 @@
     const names = options;
     const remembered = memory;
     untrack(() => {
-      picked = remembered.restore({ repositories: names, picked });
+      picked =
+        remembered === null
+          ? RepositoryChoices.listedName({ repositories: names, name: picked })
+          : remembered.restore({ repositories: names, picked });
     });
   });
 </script>
@@ -58,7 +64,7 @@
     name="repository"
     disabled={options.length === 0}
     bind:value={picked}
-    onchange={(event) => memory.remember(event.currentTarget.value)}
+    onchange={(event) => memory?.remember(event.currentTarget.value)}
     onkeydown={keepEnterFromSubmitting}
   >
     {#if repositories === null}
