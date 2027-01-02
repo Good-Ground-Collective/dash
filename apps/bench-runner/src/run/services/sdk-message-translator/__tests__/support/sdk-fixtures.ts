@@ -1,4 +1,7 @@
-import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk/core';
+import type {
+  SDKMessage,
+  SlashCommand,
+} from '@anthropic-ai/claude-agent-sdk/core';
 
 /** Builds SDK messages with only the fields the runner reads. */
 export class SdkFixtures {
@@ -7,6 +10,7 @@ export class SdkFixtures {
     model?: string;
     permissionMode?: string;
     pluginErrors?: { plugin: string; type: string; message: string }[];
+    terminalSlashCommands?: string[];
   }): SDKMessage {
     const message = {
       type: 'system',
@@ -15,6 +19,18 @@ export class SdkFixtures {
       model: props.model ?? 'claude-test',
       plugin_errors: props.pluginErrors,
       permissionMode: props.permissionMode ?? 'default',
+      terminal_slash_commands: props.terminalSlashCommands,
+    };
+    // SAFETY: a fixture carrying only the fields the runner reads
+    return message as SDKMessage;
+  }
+
+  commandsChanged(commands: SlashCommand[]): SDKMessage {
+    const message = {
+      type: 'system',
+      subtype: 'commands_changed',
+      commands,
+      session_id: 'session-1',
     };
     // SAFETY: a fixture carrying only the fields the runner reads
     return message as SDKMessage;

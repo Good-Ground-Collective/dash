@@ -1,7 +1,13 @@
 import { query } from '@anthropic-ai/claude-agent-sdk/core';
-import type { Options, Query } from '@anthropic-ai/claude-agent-sdk/core';
+import type {
+  Options,
+  Query,
+  SDKMessage,
+  SDKResultMessage,
+} from '@anthropic-ai/claude-agent-sdk/core';
 import { z } from 'zod';
 
+import type { MessageLine } from '#src/protocol/contracts/chat/message-line.schema.ts';
 import { AsyncChatInputQueue } from '#src/run/services/chat-input-queue/async-chat-input-queue.ts';
 import { SessionEndedError } from '#src/run/services/chat-settings/__tests__/support/claude-errors.ts';
 
@@ -12,6 +18,8 @@ const claudeChatPropsSchema = z.object({
 /** A chat on the real Claude Code, one turn at a time. */
 export class ClaudeChat {
   readonly session: Query;
+  /** Every message the turns read, oldest first. */
+  readonly messages: SDKMessage[] = [];
   private readonly queue = new AsyncChatInputQueue();
 
   constructor(props: z.input<typeof claudeChatPropsSchema>) {
@@ -19,16 +27,20 @@ export class ClaudeChat {
     this.session = query({ prompt: this.queue.messages(), options });
   }
 
-  /** Sends one message and reads to the end of its turn; returns the session's id. */
-  async turn(text: string): Promise<string> {
-    this.queue.push({ text, images: [] });
+  /** Sends one message and reads to the end of its turn; returns the turn's result. */
+  async turn(
+    text: string,
+    images: MessageLine['images'] = [],
+  ): Promise<SDKResultMessage> {
+    this.queue.push({ text, images });
     for (;;) {
       const { value, done } = await this.session.next();
       if (done === true) {
         throw new SessionEndedError();
       }
+      this.messages.push(value);
       if (value.type === 'result') {
-        return value.session_id;
+        return value;
       }
     }
   }
