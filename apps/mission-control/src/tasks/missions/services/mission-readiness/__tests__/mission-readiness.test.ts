@@ -4,6 +4,7 @@ import { AgentProfileNotFoundError } from '#src/agent-profiles/errors.ts';
 import type { AssignedAgentProfile } from '#src/agent-profiles/services/agent-profile-lookup/assigned-agent-profile.ts';
 import { ProposedMissionFixtures } from '#src/tasks/missions/__tests__/support/proposed-mission-fixtures.ts';
 import type { MissionReadinessCheck } from '#src/tasks/missions/contracts/mission-readiness-check.ts';
+import { LentClaudeCheck } from '#src/tasks/missions/services/mission-readiness-checks/claude-check.ts';
 import { CheckedMissionReadiness } from '#src/tasks/missions/services/mission-readiness/mission-readiness.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
@@ -137,6 +138,37 @@ describe('CheckedMissionReadiness failing checks', () => {
     const report = await Readiness.of([broken]).of(request);
 
     expect(report.preparation.reason).toBe(reason);
+  });
+});
+
+describe('CheckedMissionReadiness picked Claude token', () => {
+  it('makes a chat unavailable when the picked Claude token can’t be looked up', async () => {
+    const claude = new LentClaudeCheck({
+      tokens: {
+        standingFor: async ({ claudeTokenId }) => {
+          if (claudeTokenId !== undefined) {
+            throw new TypeError('boom');
+          }
+          return {
+            label: 'Usual',
+            rejected: false,
+            headroom: 0.75,
+            resetsAt: null,
+          };
+        },
+      },
+    });
+
+    const report = await Readiness.of([claude]).of({
+      ...request,
+      claudeTokenId: 'picked',
+    });
+
+    expect(report.preparation).toEqual({
+      ...idle,
+      available: false,
+      reason: 'The Claude token check could not be run.',
+    });
   });
 });
 

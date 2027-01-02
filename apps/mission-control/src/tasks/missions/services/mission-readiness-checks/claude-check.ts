@@ -22,7 +22,7 @@ const lowHeadroom = 0.2;
 /** Shares are compared in millionths: `1 - 0.8` falls a hair short of 0.2 in floating point. */
 const millionths = 1_000_000;
 
-/** The person starting the mission has lent the agent a Claude token with room left to work on. A preparation chat draws on the agent's usual token, not one picked for the mission. */
+/** The person starting the mission has lent the agent a Claude token with room left to work on. A preparation chat draws on the agent's usual token, not one picked for the mission. A failed lookup of the picked token still makes the chat unavailable, because the check then has no answer. */
 export class LentClaudeCheck implements ChatBlockingReadinessCheck {
   readonly id = 'claude';
   readonly blocksChatWhenUnanswered = true;

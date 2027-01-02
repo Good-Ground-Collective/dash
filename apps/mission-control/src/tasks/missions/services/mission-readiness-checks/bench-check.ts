@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
 import type { ServicePrincipal } from '#src/auth/contracts/principal.ts';
-import type { BenchState } from '#src/benches/contracts/bench-state.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
+import type { BenchState } from '#src/benches/contracts/bench-state.ts';
 import { flightRulesPluginId } from '#src/benches/definitions/flight-rules-plugin/flight-rules-plugin.ts';
 import type { BenchStateRepository } from '#src/benches/repositories/bench-states/bench-state-repository.ts';
 import type { TaskBenchView } from '#src/tasks/contracts/task-routes.ts';
