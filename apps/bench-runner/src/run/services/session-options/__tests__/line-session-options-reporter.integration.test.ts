@@ -48,7 +48,7 @@ class ListingRun {
     this.harness = new TaskHarness({ query: this.query });
   }
 
-  get commandLists(): string[] {
+  get sessionOptionsLines(): string[] {
     return this.harness.stdoutLines.filter((line) =>
       line.includes('"session.options"'),
     );
@@ -81,7 +81,7 @@ describe('AgentTaskRun session options', () => {
       'session.options',
       'turn.end',
     ]);
-    expect(run.commandLists).toEqual([
+    expect(run.sessionOptionsLines).toEqual([
       JSON.stringify({
         type: 'session.options',
         models: [{ id: 'sonnet', name: 'Sonnet', effortLevels: [] }],
@@ -107,8 +107,8 @@ describe('AgentTaskRun session options', () => {
 
     await run.run();
 
-    expect(run.commandLists).toHaveLength(2);
-    expect(run.commandLists[1]).toContain(
+    expect(run.sessionOptionsLines).toHaveLength(2);
+    expect(run.sessionOptionsLines[1]).toContain(
       '"commands":[{"name":"fresh","description":"fresh","argumentHint":"","aliases":[]}]',
     );
   });
@@ -144,7 +144,7 @@ describe('AgentTaskRun session options of other runs', () => {
     await run.run({ kind: 'research' });
 
     expect(initialization).not.toHaveBeenCalled();
-    expect(run.commandLists).toEqual([]);
+    expect(run.sessionOptionsLines).toEqual([]);
   });
 });
 
@@ -159,7 +159,7 @@ describe('AgentTaskRun session options that are slow or fail', () => {
     expect(code).toBe(0);
     expect(run.query.userMessages).toHaveLength(1);
     expect(run.harness.lineTypes.at(-1)).toBe('idle');
-    expect(run.commandLists).toEqual([]);
+    expect(run.sessionOptionsLines).toEqual([]);
   });
 
   it('prints nothing for an answer that comes after the run ended', async () => {
@@ -185,6 +185,6 @@ describe('AgentTaskRun session options that are slow or fail', () => {
     expect(run.harness.stderrText).toContain(
       'Could not list the models and commands: Error: refused',
     );
-    expect(run.commandLists).toEqual([]);
+    expect(run.sessionOptionsLines).toEqual([]);
   });
 });

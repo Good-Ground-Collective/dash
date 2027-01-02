@@ -29,13 +29,7 @@ describe.skipIf(claudePath === undefined)(
     it('lists the custom command and leaves out the terminal-only ones', async () => {
       const translator = new AgentSdkMessageTranslator();
       const builder = new LimitedSessionOptionsLineBuilder({
-        modelLimit: runnerConfig.sessionOptionsModelLimit,
-        commandLimit: runnerConfig.sessionOptionsCommandLimit,
-        aliasLimit: runnerConfig.sessionOptionsAliasLimit,
-        nameLimitBytes: runnerConfig.sessionOptionsNameLimitBytes,
-        descriptionLimitBytes: runnerConfig.sessionOptionsDescriptionLimitBytes,
-        argumentHintLimitBytes:
-          runnerConfig.sessionOptionsArgumentHintLimitBytes,
+        ...runnerConfig.sessionOptionsLimits,
         lineLimitBytes: runnerConfig.stdoutLineLimitBytes,
       });
       const chat = new ClaudeChat({ options: bench.options() });

@@ -1,17 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
+import { effortLevels } from '#src/protocol/contracts/settings/effort-level.schema.ts';
 import { runnerConfig } from '#src/run/definitions/config/runner-config.ts';
 import { LimitedSessionOptionsLineBuilder } from '#src/run/services/session-options/limited-session-options-line-builder.ts';
 import { ListedOptions } from '#src/run/services/session-options/__tests__/support/listed-options.ts';
 
 const listed = new ListedOptions();
 const limits = {
-  modelLimit: runnerConfig.sessionOptionsModelLimit,
-  commandLimit: runnerConfig.sessionOptionsCommandLimit,
-  aliasLimit: runnerConfig.sessionOptionsAliasLimit,
-  nameLimitBytes: runnerConfig.sessionOptionsNameLimitBytes,
-  descriptionLimitBytes: runnerConfig.sessionOptionsDescriptionLimitBytes,
-  argumentHintLimitBytes: runnerConfig.sessionOptionsArgumentHintLimitBytes,
+  ...runnerConfig.sessionOptionsLimits,
   lineLimitBytes: runnerConfig.stdoutLineLimitBytes,
 };
 const builder = new LimitedSessionOptionsLineBuilder(limits);
@@ -20,14 +16,13 @@ const overLong = 'n'.repeat(limits.nameLimitBytes + 1);
 /** Lists filling every limit with one character, and more commands than a line can hold. */
 class WorstCase {
   lists(character: string) {
-    const levels = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
     return {
       models: this.indexes(limits.modelLimit).map((index) =>
         listed.model({
           value: this.name(character, index),
           displayName: this.filled(character, limits.nameLimitBytes),
           resolvedModel: this.name(character, index),
-          supportedEffortLevels: [...levels],
+          supportedEffortLevels: [...effortLevels],
         }),
       ),
       commands: this.indexes(limits.commandLimit).map((index) =>

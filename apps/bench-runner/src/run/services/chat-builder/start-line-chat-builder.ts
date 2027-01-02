@@ -102,13 +102,7 @@ export class StartLineChatBuilder implements ChatBuilder {
       writer: this.props.writer,
       translator: this.props.sdkTranslator,
       builder: new LimitedSessionOptionsLineBuilder({
-        modelLimit: runnerConfig.sessionOptionsModelLimit,
-        commandLimit: runnerConfig.sessionOptionsCommandLimit,
-        aliasLimit: runnerConfig.sessionOptionsAliasLimit,
-        nameLimitBytes: runnerConfig.sessionOptionsNameLimitBytes,
-        descriptionLimitBytes: runnerConfig.sessionOptionsDescriptionLimitBytes,
-        argumentHintLimitBytes:
-          runnerConfig.sessionOptionsArgumentHintLimitBytes,
+        ...runnerConfig.sessionOptionsLimits,
         lineLimitBytes: runnerConfig.stdoutLineLimitBytes,
       }),
     });
