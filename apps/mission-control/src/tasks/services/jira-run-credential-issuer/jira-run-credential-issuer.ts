@@ -29,10 +29,10 @@ import {
 } from '#src/tasks/repositories/run-jira-access/run-jira-access-repository.ts';
 
 /**
- * How long the Jira part of an answer may take. A bench waits 20 seconds for the whole answer,
- * which the other credentials are gathered within too.
+ * How long after a request for a run's credentials arrived the Jira login has to be gathered by. A
+ * bench waits 20 seconds for the whole answer, so this leaves time to keep the access and send it.
  */
-const deadlineMs = 8_000;
+const gatheredWithinMs = 15_000;
 
 const fencedJiraRunCredentialIssuerPropsSchema = z.object({
   access: z
@@ -43,8 +43,12 @@ const fencedJiraRunCredentialIssuerPropsSchema = z.object({
   runAccess: z.custom<RunJiraAccessRepository>(),
 });
 
-/** A bench's claim on a task, whose run asks for its credentials. */
-export type JiraRunClaim = BenchPlace & { task: Task; claimId: string };
+/** A bench's claim on a task, whose run asked for its credentials at `requestedAt`. */
+export type JiraRunClaim = BenchPlace & {
+  task: Task;
+  claimId: string;
+  requestedAt: Date;
+};
 
 /** The Jira objective a run works on, by its id and its scope. */
 interface JiraObjectiveRun {
@@ -52,13 +56,22 @@ interface JiraObjectiveRun {
   scope: ObjectiveMissionMatch;
 }
 
+/** A login gathered and the access it came from, not yet kept, or why there is none. */
+type GatheredJiraLogin =
+  | Extract<JiraRunCredential, { reason: string }>
+  | {
+      login: Extract<JiraRunCredential, { token: string }>;
+      access: Parameters<RunJiraAccessRepository['record']>[0]['access'];
+    };
+
 export interface JiraRunCredentialIssuer {
   /**
    * The Jira part of a run's credentials, or `undefined` for a run that is no mission or
    * preparation chat on a Jira objective. A login is answered only once the access it came from is
-   * kept on the task. Whatever fails or takes too long is answered as a reason. Rejects only with
-   * `TaskLeaseLostError` or `CredentialsRevokedError`, when the claim stopped being live while a
-   * login was gathered.
+   * kept on the task. Whatever fails, or is not gathered soon enough after `requestedAt`, is
+   * answered as a reason. Keeping the access has no time limit, so that a login is never withheld
+   * once its access is kept. Rejects only with `TaskLeaseLostError` or `CredentialsRevokedError`,
+   * when the claim stopped being live while a login was gathered.
    */
   issue(claim: JiraRunClaim): Promise<JiraRunCredential | undefined>;
 }
@@ -78,31 +91,9 @@ export class FencedJiraRunCredentialIssuer implements JiraRunCredentialIssuer {
       return undefined;
     }
 
-    const deadline = new AbortController();
-    let timer: NodeJS.Timeout | undefined;
-    const expiry = new Promise<JiraRunCredential>((resolve) => {
-      timer = setTimeout(() => {
-        deadline.abort();
-        resolve({ reason: 'unavailable' });
-      }, deadlineMs);
-    });
     try {
-      return await Promise.race([
-        this.answer({ claim, run, signal: deadline.signal }),
-        expiry,
-      ]);
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  private async answer(props: {
-    claim: JiraRunClaim;
-    run: JiraObjectiveRun;
-    signal: AbortSignal;
-  }): Promise<JiraRunCredential> {
-    try {
-      return await this.gather(props);
+      const gathered = await this.gatherInTime(claim, run);
+      return 'reason' in gathered ? gathered : await this.keep(claim, gathered);
     } catch (error) {
       if (
         error instanceof TaskLeaseLostError ||
@@ -114,19 +105,41 @@ export class FencedJiraRunCredentialIssuer implements JiraRunCredentialIssuer {
         return { reason: 'objective-not-found' };
       }
       DBOS.logger.warn(
-        `No Jira login for task ${props.claim.task.id}: ${error instanceof Error ? error.name : 'unknown failure'}`,
+        `No Jira login for task ${claim.task.id}: ${error instanceof Error ? error.name : 'unknown failure'}`,
       );
       return { reason: 'unavailable' };
     }
   }
 
-  private async gather(props: {
-    claim: JiraRunClaim;
-    run: JiraObjectiveRun;
-    signal: AbortSignal;
-  }): Promise<JiraRunCredential> {
-    const { claim, run, signal } = props;
-    const { workspaceId, ownerUserId, repository, id: taskId } = claim.task;
+  /** What `gather` answers, or `unavailable` once the time for it is up. */
+  private async gatherInTime(
+    claim: JiraRunClaim,
+    run: JiraObjectiveRun,
+  ): Promise<GatheredJiraLogin> {
+    const timeLeftMs =
+      claim.requestedAt.getTime() + gatheredWithinMs - Date.now();
+    if (timeLeftMs <= 0) {
+      return { reason: 'unavailable' };
+    }
+
+    let timer: NodeJS.Timeout | undefined;
+    const expiry = new Promise<GatheredJiraLogin>((resolve) => {
+      timer = setTimeout(() => {
+        resolve({ reason: 'unavailable' });
+      }, timeLeftMs);
+    });
+    try {
+      return await Promise.race([this.gather(claim.task, run), expiry]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private async gather(
+    task: Task,
+    run: JiraObjectiveRun,
+  ): Promise<GatheredJiraLogin> {
+    const { workspaceId, ownerUserId, repository } = task;
     const access = this.props.access();
     if (access === null) {
       return { reason: 'access-off' };
@@ -150,29 +163,39 @@ export class FencedJiraRunCredentialIssuer implements JiraRunCredentialIssuer {
       site,
     });
 
-    signal.throwIfAborted();
     const { login } = answer;
-    await this.props.runAccess.record({
-      workspaceId,
-      benchId: claim.benchId,
-      taskId,
-      claimId: claim.claimId,
+    return {
+      login: {
+        token: login.accessToken,
+        expiresAt: login.expiresAt.toISOString(),
+        cloudId: login.cloudId,
+        site,
+        ...JiraRunProjects.of({
+          level: objective.level,
+          key: run.scope.scopeId,
+          epics: objective.epics,
+        }),
+        repository,
+        requesterAccountId,
+      },
       access: { site, kind: login.source },
+    };
+  }
+
+  /** The gathered login, once the access it came from is kept on the task. */
+  private async keep(
+    claim: JiraRunClaim,
+    gathered: Extract<GatheredJiraLogin, { login: unknown }>,
+  ): Promise<JiraRunCredential> {
+    await this.props.runAccess.record({
+      workspaceId: claim.task.workspaceId,
+      benchId: claim.benchId,
+      taskId: claim.task.id,
+      claimId: claim.claimId,
+      access: gathered.access,
       now: new Date(),
     });
-    return {
-      token: login.accessToken,
-      expiresAt: login.expiresAt.toISOString(),
-      cloudId: login.cloudId,
-      site,
-      ...JiraRunProjects.of({
-        level: objective.level,
-        key: run.scope.scopeId,
-        epics: objective.epics,
-      }),
-      repository,
-      requesterAccountId,
-    };
+    return gathered.login;
   }
 
   /** The issuer over the objectives, Jira connections and tasks stored in `database`. */

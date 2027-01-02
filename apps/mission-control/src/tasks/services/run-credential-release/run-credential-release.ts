@@ -43,7 +43,8 @@ export interface RunCredentialRelease {
    * those of `AgentRunCredentialIssuer.issue`. The run is restricted unless its starter paired the
    * bench. An agent's preparation chat lists flight-rules among its plugins, whether or not the
    * agent's profile does. A mission or preparation chat on a Jira objective also gets `jira`, as
-   * `JiraRunCredentialIssuer.issue` answers it, which never withholds the other credentials.
+   * `JiraRunCredentialIssuer.issue` answers it: a Jira that fails or is slow does not withhold the
+   * other credentials, and the time for it counts from the start of this call.
    */
   issue(
     props: BenchPlace & { taskId: string; claimId: string },
@@ -70,6 +71,7 @@ export class FencedRunCredentialRelease implements RunCredentialRelease {
   async issue(
     props: BenchPlace & { taskId: string; claimId: string },
   ): Promise<BenchTaskRunCredentials> {
+    const requestedAt = new Date();
     const held = await this.tasks.held(props);
     const task = RunClaims.live({
       task: held.find(({ id }) => id === props.taskId),
@@ -84,6 +86,7 @@ export class FencedRunCredentialRelease implements RunCredentialRelease {
       workspaceId: task.workspaceId,
       benchId: props.benchId,
       claimId: props.claimId,
+      requestedAt,
     });
     return jira === undefined ? credentials : { ...credentials, jira };
   }

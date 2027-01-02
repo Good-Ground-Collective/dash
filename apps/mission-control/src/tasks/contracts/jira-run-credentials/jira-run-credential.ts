@@ -42,7 +42,7 @@ export const jiraRunCredentialSchema = z
     z.strictObject({ reason: jiraRunNoLoginReasonSchema }),
   ])
   .describe(
-    "An agents' login on the objective's Jira site with the tracker settings it goes with, or the reason there is none. Only a mission or a preparation chat on a Jira objective has it.",
+    "The agents' login on the objective's Jira site with the tracker settings it goes with, or the reason there is none. Only a mission or a preparation chat on a Jira objective has it.",
   );
 
 export type JiraRunCredential = z.infer<typeof jiraRunCredentialSchema>;

@@ -22,10 +22,10 @@ import { JiraClaimLoss } from '#src/tasks/__tests__/support/jira-runs/jira-claim
 import {
   jiraIdeaUrl,
   JiraRunTasks,
-} from '#src/tasks/__tests__/support/jira-runs/jira-credential-runs.ts';
-import { ProposedMissionFixtures } from '#src/tasks/missions/__tests__/support/proposed-mission-fixtures.ts';
+} from '#src/tasks/__tests__/support/jira-runs/jira-run-tasks.ts';
 import { CredentialRuns } from '#src/tasks/__tests__/support/run-credential-release/credential-runs.ts';
 import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
+import { ProposedMissionFixtures } from '#src/tasks/missions/__tests__/support/proposed-mission-fixtures.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const site = 'acme.atlassian.net';
@@ -130,15 +130,6 @@ describe('the requester of a run with a Jira login', () => {
     expect(answer.body).toMatchObject({
       jira: { requesterAccountId: 'account-of-the-starter' },
     });
-  });
-
-  it('leaves no timer running once it has answered', async () => {
-    const run = await Missions.claimed();
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-
-    await run.fetch();
-
-    expect(vi.getTimerCount()).toBe(0);
   });
 });
 
@@ -317,7 +308,7 @@ describe('the time and the claim a Jira login is gathered in', () => {
 
     const fetching = run.fetch();
     await asked.promise;
-    await vi.advanceTimersByTimeAsync(8_000);
+    await vi.advanceTimersByTimeAsync(15_000);
     const answer = await fetching;
     late.resolve(InMemoryJiraRuns.login('app'));
     await vi.runAllTimersAsync();
@@ -327,6 +318,15 @@ describe('the time and the claim a Jira login is gathered in', () => {
       jira: { reason: 'unavailable' },
     });
     await expect(run.stored()).resolves.toMatchObject({ jiraAccess: null });
+  });
+
+  it('leaves no timer running once it has answered', async () => {
+    const run = await Missions.claimed();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    await run.fetch();
+
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it.each([

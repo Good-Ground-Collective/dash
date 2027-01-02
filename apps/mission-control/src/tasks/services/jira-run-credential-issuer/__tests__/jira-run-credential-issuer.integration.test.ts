@@ -11,19 +11,22 @@ import {
   vi,
 } from 'vitest';
 
+import { InMemoryJiraPeople } from '#src/tasks/__tests__/support/jira-runs/in-memory-jira-people.ts';
 import {
   InMemoryJiraRuns,
   jiraRunToken,
 } from '#src/tasks/__tests__/support/jira-runs/in-memory-jira-runs.ts';
-import { InMemoryJiraPeople } from '#src/tasks/__tests__/support/jira-runs/in-memory-jira-people.ts';
-import { JiraRunTasks } from '#src/tasks/__tests__/support/jira-runs/jira-credential-runs.ts';
+import { JiraRunTasks } from '#src/tasks/__tests__/support/jira-runs/jira-run-tasks.ts';
 import { HeldTaskObjectives } from '#src/tasks/__tests__/support/missions/held-task-objectives.ts';
 import { InMemoryMissionObjectives } from '#src/tasks/__tests__/support/missions/in-memory-mission-objectives.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import { TasksDatabase } from '#src/tasks/__tests__/support/tasks-database.ts';
-import { DrizzleRunJiraAccessRepository } from '#src/tasks/repositories/run-jira-access/run-jira-access-repository.ts';
 import { researchThreadTable } from '#src/tasks/repositories/research-threads/research-threads-table.ts';
+import {
+  DrizzleRunJiraAccessRepository,
+  type RunJiraAccessRepository,
+} from '#src/tasks/repositories/run-jira-access/run-jira-access-repository.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 import { FencedJiraRunCredentialIssuer } from '#src/tasks/services/jira-run-credential-issuer/jira-run-credential-issuer.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
@@ -34,7 +37,10 @@ let store: TasksDatabase;
 
 /** A claimed mission on a Jira epic in Postgres, and the issuer that keeps its access there. */
 class StoredRun {
-  static async issue() {
+  /** `asking` runs once the mission is claimed, right before its login is asked for. */
+  static async issue(
+    props: { runAccess?: RunJiraAccessRepository; asking?: () => void } = {},
+  ) {
     const place = {
       workspaceId: foundingWorkspaceId,
       benchId: taskIds.deskBench,
@@ -53,14 +59,16 @@ class StoredRun {
       access: () => ({ login: async () => InMemoryJiraRuns.login('app') }),
       objectives,
       requesters: new InMemoryJiraPeople(),
-      runAccess: new DrizzleRunJiraAccessRepository({
-        database: store.database,
-      }),
+      runAccess:
+        props.runAccess ??
+        new DrizzleRunJiraAccessRepository({ database: store.database }),
     });
+    props.asking?.();
     return issuer.issue({
       ...place,
       task,
       claimId: TaskQueueing.claimIdOf(task),
+      requestedAt: new Date(),
     });
   }
 
@@ -70,6 +78,20 @@ class StoredRun {
       await system.select().from(taskTable),
       await system.select().from(researchThreadTable),
     ]);
+  }
+}
+
+/** Writes the access to Postgres only once `released` settles. */
+class HeldBackWrite implements RunJiraAccessRepository {
+  readonly started = Promise.withResolvers<void>();
+  readonly released = Promise.withResolvers<void>();
+
+  async record(props: Parameters<RunJiraAccessRepository['record']>[0]) {
+    this.started.resolve();
+    await this.released.promise;
+    await new DrizzleRunJiraAccessRepository({
+      database: store.database,
+    }).record(props);
   }
 }
 
@@ -87,6 +109,7 @@ describe.skipIf(databaseUrl === null)('a Jira login in Postgres', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
@@ -102,6 +125,23 @@ describe.skipIf(databaseUrl === null)('a Jira login in Postgres', () => {
     const rows = await StoredRun.rows();
     expect(rows).toContain('"jiraAccess":{');
     expect(rows).not.toContain(jiraRunToken);
+  });
+
+  it('is answered when keeping its access outlasts the time to gather it', async () => {
+    const write = new HeldBackWrite();
+    const issuing = StoredRun.issue({
+      runAccess: write,
+      asking: () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      },
+    });
+    await write.started.promise;
+    await vi.advanceTimersByTimeAsync(15_000);
+    vi.useRealTimers();
+    write.released.resolve();
+
+    await expect(issuing).resolves.toMatchObject({ token: jiraRunToken });
+    expect(await StoredRun.rows()).toContain('"jiraAccess":{');
   });
 
   it('is withheld, and logged without it, when the database refuses the write', async () => {
