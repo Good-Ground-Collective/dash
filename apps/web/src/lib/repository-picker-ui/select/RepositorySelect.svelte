@@ -6,7 +6,6 @@
 
   let {
     id,
-    form,
     workspaceId,
     repositories,
     suggested = [],
@@ -14,8 +13,6 @@
     labelHidden = false,
   }: {
     id: string;
-    /** The id of the form the choice is posted with, where the list sits outside it. */
-    form?: string | undefined;
     /** The workspace the choice is remembered for, `null` to remember none. */
     workspaceId: string | null;
     /** The full names to offer, `null` when they couldn't be read. */
@@ -60,7 +57,6 @@
   <label for={id} class:visually-hidden={labelHidden}>Repository</label>
   <select
     {id}
-    {form}
     name="repository"
     disabled={options.length === 0}
     bind:value={picked}

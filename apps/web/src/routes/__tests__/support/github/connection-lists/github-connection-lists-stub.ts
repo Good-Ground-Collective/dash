@@ -26,6 +26,7 @@ export class GithubConnectionListsStub {
   reset(): void {
     this.reviewBots.reset();
     this.ticketLinks.reset();
+    this.connectStatus.reset();
   }
 
   /**

@@ -18,9 +18,10 @@
     host,
     bench,
     preparation,
+    repository,
   }: {
     row: MissionReadinessRowState;
-    fix: ReadinessFix;
+    fix: ReadinessFix | null;
     timeZone: string | undefined;
     /** The person's agreement to a host run, and whether readiness is being asked again. */
     host: {
@@ -37,14 +38,14 @@
     preparation: {
       formId: string;
       disabled: boolean;
-      /** The repository list, `null` when none is to be picked. */
-      picker: {
-        workspaceId: string | null;
-        repositories: string[] | null;
-        suggested: string[];
-        picked: string;
-        pick: (repository: string) => void;
-      } | null;
+    } | null;
+    /** The repository list in the GitHub row, `null` when none is to be picked. */
+    repository: {
+      workspaceId: string | null;
+      repositories: string[] | null;
+      suggested: string[];
+      picked: string;
+      pick: (repository: string) => void;
     } | null;
   } = $props();
 
@@ -54,19 +55,26 @@
     id === 'host' && check !== null && check.status !== 'pass',
   );
   const confirmable = $derived(marked && check?.status === 'warn');
+  const picker = $derived(id === 'github' ? repository : null);
+  const fixable = $derived(
+    check?.status === 'fail' ||
+      (check?.status === 'warn' && fix?.onWarning === true),
+  );
   const textId = $derived(`readiness-${id}-detail`);
   const switchId = $derived(`readiness-${id}-switch`);
 </script>
 
 {#snippet fixLink()}
-  <a
-    class="auth-button quiet small"
-    href={fix.href}
-    target={fix.external ? '_blank' : undefined}
-    rel={fix.external ? 'noreferrer' : undefined}
-  >
-    {fix.label}
-  </a>
+  {#if fix !== null}
+    <a
+      class="auth-button quiet small"
+      href={fix.href}
+      target={fix.external ? '_blank' : undefined}
+      rel={fix.external ? 'noreferrer' : undefined}
+    >
+      {fix.label}
+    </a>
+  {/if}
 {/snippet}
 
 <li data-check={id} data-status={check?.status}>
@@ -74,18 +82,6 @@
     <span class="text" id={textId}>
       {MissionStartWording.checkText(check, timeZone)}
     </span>
-  {/if}
-  {#if id === 'breakdown' && preparation?.picker}
-    {@const picker = preparation.picker}
-    <RepositorySelect
-      id="mission-repository"
-      form={preparation.formId}
-      workspaceId={picker.workspaceId}
-      repositories={picker.repositories}
-      suggested={picker.suggested}
-      labelHidden
-      bind:picked={() => picker.picked, (repository) => picker.pick(repository)}
-    />
   {/if}
   <div class="actions">
     {#if check !== null}
@@ -102,19 +98,32 @@
         {/if}
       </div>
     {/if}
-    {#if id === 'bench'}
+    {#if id === 'bench' || picker !== null}
       <div class="choice">
         <div class="picker">
-          <TaskBenchSelect
-            id="mission-bench"
-            benches={bench.benches}
-            hints={false}
-            labelHidden
-            describedBy={check === null ? undefined : textId}
-            bind:picked={() => bench.picked, (benchId) => bench.pick(benchId)}
-          />
+          {#if picker === null}
+            <TaskBenchSelect
+              id="mission-bench"
+              benches={bench.benches}
+              hints={false}
+              labelHidden
+              describedBy={check === null ? undefined : textId}
+              bind:picked={() => bench.picked, (benchId) => bench.pick(benchId)}
+            />
+          {:else}
+            <RepositorySelect
+              id="mission-repository"
+              workspaceId={picker.workspaceId}
+              repositories={picker.repositories}
+              suggested={picker.suggested}
+              labelHidden
+              bind:picked={
+                () => picker.picked, (fullName) => picker.pick(fullName)
+              }
+            />
+          {/if}
         </div>
-        {#if check?.status === 'fail'}
+        {#if fixable}
           {@render fixLink()}
         {/if}
       </div>
@@ -130,7 +139,7 @@
           {MissionStartWording.PREPARE}
         </button>
       </div>
-    {:else if check?.status === 'fail'}
+    {:else if fixable}
       {@render fixLink()}
     {:else if confirmable}
       <div class="confirm">

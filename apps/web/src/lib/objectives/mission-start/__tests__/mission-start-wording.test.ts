@@ -23,3 +23,46 @@ describe('MissionStartWording.fix', () => {
     },
   );
 });
+
+describe('MissionStartWording.fix for other checks', () => {
+  const fixOf = (check: string) =>
+    MissionStartWording.fix({
+      check,
+      agentId: 'goodie',
+      trackerUrl: 'https://orchard.atlassian.net/browse/SYNC-1',
+      provider: 'jira',
+      benchUnassigned: false,
+    });
+
+  it('sends a Jira check to Jira settings, on a warning too', () => {
+    expect(fixOf('jira')).toEqual({
+      label: 'Jira settings',
+      href: '/settings/integrations/jira',
+      external: false,
+      onWarning: true,
+    });
+  });
+
+  it.each(['quota', 'constructor', '__proto__'])(
+    'has none for the unknown check %s',
+    (check) => {
+      expect(fixOf(check)).toBeNull();
+    },
+  );
+});
+
+describe('MissionStartWording.checkText', () => {
+  it.each([
+    { id: 'jira', detail: null, text: 'The agent can work in Jira' },
+    { id: 'quota', detail: 'The quota is spent.', text: 'The quota is spent.' },
+    { id: 'jira-permission', detail: null, text: 'Jira permission' },
+    { id: 'constructor', detail: null, text: 'Constructor' },
+    { id: '__proto__', detail: null, text: 'Proto' },
+    { id: '', detail: null, text: 'Unnamed check' },
+    { id: 'toString', detail: '', text: 'ToString' },
+  ])('writes $text for $id with detail $detail', ({ id, detail, text }) => {
+    expect(
+      MissionStartWording.checkText({ id, status: 'warn', detail }, 'UTC'),
+    ).toBe(text);
+  });
+});

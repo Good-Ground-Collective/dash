@@ -297,7 +297,7 @@ for (const viewport of [
   { name: 'narrow phone', size: { width: 375, height: 667 } },
 ]) {
   for (const scheme of ['light', 'dark'] as const) {
-    test(`the ticket row with a repository list fits ${viewport.name} width in ${scheme}`, async ({
+    test(`the ticket row fits ${viewport.name} width in ${scheme}`, async ({
       baseURL,
     }, testInfo) => {
       await page
@@ -314,11 +314,7 @@ for (const viewport of [
       await start.ticketRow().scrollIntoViewIfNeeded();
       expect(await mission.horizontalOverflow()).toBeLessThanOrEqual(0);
       const row = await start.ticketRow().boundingBox();
-      for (const control of [
-        prepare.repositorySelect(),
-        prepare.trackerLink(),
-        prepare.button(),
-      ]) {
+      for (const control of [prepare.trackerLink(), prepare.button()]) {
         const box = await control.boundingBox();
         expect(box?.x ?? 0).toBeGreaterThanOrEqual(row?.x ?? 0);
         expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(
@@ -328,7 +324,6 @@ for (const viewport of [
           await TapTargets.expectTallEnough(control);
         }
       }
-      await prepare.expectListAbovePill();
       if (viewport.size.width >= desktop.width) {
         await prepare.expectButtonOnPillLine();
       }

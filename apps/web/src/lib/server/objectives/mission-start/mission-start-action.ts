@@ -16,8 +16,10 @@ import {
 } from '#lib/api/objective-missions/objective-mission-contracts.ts';
 import {
   chosenIdSchema,
+  chosenRepositorySchema,
   networkChoiceSchema,
 } from '#lib/server/objectives/mission-start/mission-form-fields.ts';
+import { RepositoryRefusals } from '#lib/server/tasks/refusals/repository-refusals.ts';
 
 export const missionStartActionPropsSchema = z.object({
   apiBaseUrl: missionControlBaseUrlSchema,
@@ -57,6 +59,13 @@ const refusals = new Map<string, string>([
   ['CLAUDE_TOKEN_NOT_LENT', 'That Claude token isn’t lent to this agent.'],
   ['MISSION_TOO_LARGE', 'That bench hasn’t the slots for this many tickets.'],
   ['OBJECTIVE_HAS_NO_MISSION_SCOPE', 'This objective can’t run as a mission.'],
+  ['MISSION_REPOSITORY_REQUIRED', RepositoryRefusals.REQUIRED],
+  ['MISSION_REPOSITORY_UNAVAILABLE', RepositoryRefusals.UNAVAILABLE],
+  ['MISSION_REPOSITORY_NOT_COVERED', RepositoryRefusals.NOT_COVERED],
+  ['MISSION_BASE_BRANCH_REQUIRED', 'Choose a base branch.'],
+  ['AGENT_GITHUB_APP_NOT_CONNECTED', RepositoryRefusals.NO_IDENTITY],
+  ['AGENT_GITHUB_APP_REFUSED', RepositoryRefusals.IDENTITY_REFUSED],
+  ['GITHUB_UNREACHABLE', RepositoryRefusals.GITHUB_SILENT],
   ['TASK_HOST_NEEDS_MAC', 'This mission needs a Mac bench.'],
   [
     'TASK_HOST_NOT_CONFIRMED',
@@ -79,6 +88,7 @@ const missionStartFormSchema = missionStartRequestSchema.extend({
   ticketsInFlight: z.coerce.number().pipe(ticketsInFlightSchema),
   hostConfirmed: hostConfirmationSchema,
   network: networkChoiceSchema,
+  repository: chosenRepositorySchema,
 });
 
 /** The Objective page's `?/startMission` form action: starts a mission and opens its chat. */
@@ -107,6 +117,7 @@ export class MissionControlMissionStartAction implements MissionStartAction {
       ticketsInFlight: form.get('ticketsInFlight') ?? '',
       hostConfirmed: form.get('hostConfirmed'),
       network: form.get('network'),
+      repository: form.get('repository'),
     });
     if (id === undefined || !parsed.success) {
       return fail(400, { missionStart: { message: unusable } });

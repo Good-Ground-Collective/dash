@@ -39,7 +39,7 @@ export class MissionStartDrafts {
       benches: { defaultBenchId: 'studio', benches: [] },
       login: null,
       baseBranch: 'main',
-      repositories: [],
+      repositories: [{ fullName: 'orchard/app', defaultBranch: 'trunk' }],
     };
     return new MissionStartDraftSvelte({ offer, starts, sync });
   }

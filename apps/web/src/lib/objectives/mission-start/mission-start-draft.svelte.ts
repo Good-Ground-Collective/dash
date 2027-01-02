@@ -14,6 +14,7 @@ import {
 import type { ObjectiveSync } from '#lib/api/objective-sync/http-objective-sync.ts';
 import { MissionPreparationOffers } from '#lib/objectives/mission-start/mission-preparation-offers.ts';
 import { MissionRunDefaults } from '#lib/objectives/mission-start/mission-run-defaults.ts';
+import { MissionRepositoryChoiceSvelte } from '#lib/objectives/mission-start/mission-repository-choice.svelte.ts';
 import type { MissionStartOffer } from '#lib/objectives/mission-start/mission-start-offers.ts';
 import {
   type MissionTicketSync,
@@ -32,7 +33,7 @@ export type MissionStartDraftProps = z.input<
 
 /** One row of the sheet's readiness list, with no check while there is no answer to show in it. */
 export interface MissionReadinessRowState {
-  id: MissionReadinessCheck['id'];
+  id: string;
   check: MissionReadinessCheck | null;
 }
 
@@ -56,8 +57,8 @@ export class MissionStartDraftSvelte {
   logins = $state<string[]>([]);
   baseBranch = $state('');
   tickets = $state<number | null>(null);
-  /** The repository picked for a preparation chat, `''` while none is. */
-  repository = $state('');
+  /** The repository for the mission and a preparation chat, where one has to be picked. */
+  readonly repositoryChoice: MissionRepositoryChoiceSvelte;
   private readonly starts: ObjectiveMissionStarts;
   private readonly ticketSync: MissionTicketSync;
   private ticketsChosen = false;
@@ -69,6 +70,7 @@ export class MissionStartDraftSvelte {
   constructor(props: MissionStartDraftProps) {
     const { offer, starts, sync } = missionStartDraftPropsSchema.parse(props);
     this.offer = offer;
+    this.repositoryChoice = new MissionRepositoryChoiceSvelte(offer);
     this.starts = starts;
     this.ticketSync = new OnceMissionTicketSync({
       sync,
@@ -121,11 +123,18 @@ export class MissionStartDraftSvelte {
       : 'ready';
   }
 
-  /** A row for each check on screen, else the bench's alone, so a bench can be chosen without an answer. */
+  /**
+   * A row for each check on screen. With none, the bench's row, after the GitHub row while a
+   * repository has to be picked, so that both can be chosen without an answer.
+   */
   get rows(): MissionReadinessRowState[] {
-    return this.checks.length === 0
-      ? [{ id: 'bench', check: null }]
-      : this.checks.map((check) => ({ id: check.id, check }));
+    if (this.checks.length > 0) {
+      return this.checks.map((check) => ({ id: check.id, check }));
+    }
+    const bench = { id: 'bench', check: null };
+    return this.repositoryChoice.suggested === null
+      ? [bench]
+      : [{ id: 'github', check: null }, bench];
   }
 
   get preparation(): MissionPreparation | null {
@@ -139,7 +148,7 @@ export class MissionStartDraftSvelte {
     return MissionPreparationOffers.canPrepare({
       offered: this.preparation,
       checked: this.readinessKey !== null && !this.checking,
-      repository: this.repository,
+      repository: this.repositoryChoice.repository,
     });
   }
 
@@ -178,6 +187,7 @@ export class MissionStartDraftSvelte {
       !this.checking &&
       this.answer?.checks?.every(({ status }) => status !== 'fail') === true &&
       (!this.requiresHost || this.confirmed) &&
+      !this.repositoryChoice.missing &&
       this.logins.length > 0 &&
       this.baseBranchValid
     );
@@ -205,6 +215,7 @@ export class MissionStartDraftSvelte {
       agentId: this.agentId,
       benchId: this.benchId || undefined,
       claudeTokenId: this.claudeTokenId || undefined,
+      repository: this.repositoryChoice.repository || undefined,
       ticketsInFlight: tickets.data,
     };
   }
@@ -243,6 +254,14 @@ export class MissionStartDraftSvelte {
       benchId,
       benches: this.offer.benches,
     });
+  }
+
+  /** A newly picked repository withdraws any host agreement and brings its base branch. */
+  pickRepository(repository: string): void {
+    const branch = this.repositoryChoice.pick(repository);
+    if (branch === null) return;
+    this.confirmed = false;
+    this.baseBranch = branch;
   }
 
   chooseTickets(tickets: number | null): void {
@@ -295,6 +314,7 @@ export class MissionStartDraftSvelte {
       checks: report?.checks ?? null,
       preparation: report?.preparation,
     };
+    if (report !== null) this.repositoryChoice.take(report.preparation);
 
     if (this.ticketReadiness === 'unready') void this.ticketSync.ask();
     return true;
