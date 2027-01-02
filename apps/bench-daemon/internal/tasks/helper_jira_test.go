@@ -41,8 +41,8 @@ func leakJira() int {
 	return 0
 }
 
-// ignoreCancelUntilTokensGone is a runner that takes no notice of being told to
-// stop, and ends once both its token files are gone.
+// ignoreCancelUntilTokensGone is a runner that ignores being told to stop and,
+// once both its token files are gone, keeps running until it is killed.
 func ignoreCancelUntilTokensGone(stdin *bufio.Reader) int {
 	go func() {
 		for {

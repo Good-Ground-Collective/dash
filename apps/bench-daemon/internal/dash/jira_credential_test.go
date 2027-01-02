@@ -100,7 +100,8 @@ func TestRunCredentialsKeepsTheOtherLoginsBesideAnUnusableJiraAnswer(t *testing.
 				t.Errorf("jira %s (-want +got):\n%s", jira, diff)
 			}
 			if got.GitHub == nil || got.Claude.Token == "" {
-				t.Errorf("RunCredentials() with jira %s lost GitHub or Claude", jira)
+				t.Errorf("RunCredentials() with jira %s: GitHub = %+v, Claude token empty: %t; want a GitHub login and a Claude token",
+					jira, got.GitHub, got.Claude.Token == "")
 			}
 		})
 	}

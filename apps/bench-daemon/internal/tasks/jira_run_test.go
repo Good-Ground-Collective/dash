@@ -61,6 +61,19 @@ func holds(path, content string) bool {
 	return err == nil && string(raw) == content
 }
 
+// checkHolds reports a failure unless the file holds exactly want, and says
+// whether it does.
+func checkHolds(t *testing.T, path, want string) bool {
+	t.Helper()
+
+	raw, err := os.ReadFile(path)
+	if err != nil || string(raw) != want {
+		t.Errorf("ReadFile(%s) = %q, %v; want %q", path, raw, err, want)
+		return false
+	}
+	return true
+}
+
 func absent(path string) bool {
 	_, err := os.Stat(path)
 	return errors.Is(err, fs.ErrNotExist)
@@ -161,9 +174,7 @@ func TestSupervisorRenewsOneLoginWhenTheAnswerLacksTheOther(t *testing.T) {
 			waitFor(t, "the other token", func() bool { return holds(renewedPath, renewed) })
 			seen := b.link.fetchedCredentials()
 			waitFor(t, "the run to keep asking", func() bool { return b.link.fetchedCredentials() >= seen+2 })
-			if !holds(keptPath, kept) {
-				t.Errorf("the %s token file no longer holds its earlier token", tc.unrenewed)
-			}
+			checkHolds(t, keptPath, kept)
 			stop()
 			want := "task " + taskID + ": could not refresh the " + tc.unrenewed + " token, will try again\n"
 			if log := b.output.String(); !strings.Contains(log, want) {
@@ -173,8 +184,9 @@ func TestSupervisorRenewsOneLoginWhenTheAnswerLacksTheOther(t *testing.T) {
 	}
 }
 
-// A token whose file cannot be written is masked all the same, which shows it is
-// masked before the file is to hold it.
+// TestSupervisorRenewsOneLoginWhenTheOthersFileCannotBeWritten also shows that
+// a token whose file cannot be written is masked all the same, so it is masked
+// before the file is to hold it.
 func TestSupervisorRenewsOneLoginWhenTheOthersFileCannotBeWritten(t *testing.T) {
 	cases := []struct {
 		name, blocked string
@@ -226,8 +238,8 @@ func TestSupervisorKeepsAJiraTokenUntilItExpiresWhenARenewalHoldsNoLogin(t *test
 	b.server.RotateRunCredentials(taskID, logins(nil, &dash.JiraCredential{Reason: "app-login-expired"}))
 	clock.advance(6 * time.Minute)
 	waitFor(t, "two renewals with a reason", func() bool { return b.link.fetchedCredentials() >= 3 })
-	if !holds(path, firstJiraToken) {
-		t.Fatal("the Jira file lost its token before it expired")
+	if !checkHolds(t, path, firstJiraToken) {
+		t.FailNow()
 	}
 
 	clock.advance(10 * time.Minute)
@@ -469,9 +481,7 @@ func TestBoxedRunnerIsGivenItsJiraLogin(t *testing.T) {
 	for _, mount := range runner.Mounts {
 		mounted[mount.Target] = mount.Source
 	}
-	if !holds(filepath.Join(mounted["/run/dash/token"], "jira-token"), firstJiraToken) {
-		t.Error("the mounted token folder holds no jira-token with the run's token")
-	}
+	checkHolds(t, filepath.Join(mounted["/run/dash/token"], "jira-token"), firstJiraToken)
 	config, err := os.ReadFile(filepath.Join(mounted["/run/dash/mission"], "flight-rules.local.md"))
 	if err != nil || !strings.Contains(string(config), "tracker: jira\n") {
 		t.Errorf("mounted config = %q, %v; want one naming Jira", config, err)

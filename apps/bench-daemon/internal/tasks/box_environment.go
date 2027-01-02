@@ -33,7 +33,7 @@ func boxEnvironment(taskID string, identity *runIdentity, rules *flightRulesRun)
 		"pnpm_config_store_dir=" + sandbox.StoreMount,
 	}
 	if rules != nil {
-		env = append(env, flightRulesConfig+"="+path.Join(sandbox.MissionMount, missionConfigName))
+		env = append(env, flightRulesConfig+"="+path.Join(sandbox.MissionMount, flightRulesConfigName))
 	}
 	return append(env, identity.environmentAt(boxGHConfig, boxTokenFile, boxJiraToken)...)
 }

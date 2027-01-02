@@ -1113,8 +1113,8 @@ run go on. It keeps asking, and writes the file again if access comes back.
 The daemon writes a Jira token to `jira-token` in the run's folder, readable by
 the bench's account alone. Every run, with a Jira login or without one, is given
 that path as `JIRA_OAUTH_TOKEN_FILE`. flight-rules reads the file each time it
-calls Jira and looks for no other login, so with no file it is refused rather
-than let at a login saved on the bench. A run with a login also gets
+calls Jira and looks for no other login. Without the file, flight-rules fails
+instead of using a Jira login saved on the bench. A run with a login also gets
 `JIRA_CLOUD_ID` and `JIRA_HOST`, and `JIRA_REPORTER_ACCOUNT_ID` when Dash knows
 the account of the person who started it. The token is never put in a variable.
 

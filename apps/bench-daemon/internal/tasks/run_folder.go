@@ -50,7 +50,7 @@ func SharedFolders(tasksDir, runsDir string, runner sandbox.SharedFolder, stateD
 		{MakeTestFolder: sandbox.FolderIn(runsDir, 0o700)},
 		runner,
 		{MakeTestFolder: testRunFolder(stateDir), ReadOnly: true},
-		{MakeTestFolder: sandbox.FolderIn(filepath.Join(hooksRoot, missionConfigFolder), 0o700), ReadOnly: true},
+		{MakeTestFolder: sandbox.FolderIn(filepath.Join(hooksRoot, flightRulesConfigFolder), 0o700), ReadOnly: true},
 	}
 }
 

@@ -18,9 +18,9 @@ const (
 	// repository's flight-rules.local.md.
 	flightRulesConfig = "FLIGHT_RULES_CONFIG"
 
-	missionConfigFolder = "mission-config"
-	missionConfigName   = "flight-rules.local.md"
-	missionConfigMode   = 0o600
+	flightRulesConfigFolder = "mission-config"
+	flightRulesConfigName   = "flight-rules.local.md"
+	flightRulesConfigMode   = 0o600
 )
 
 var errNoFlightRules = errors.New("flight-rules was not found on this bench, so it cannot run a mission")
@@ -47,7 +47,7 @@ func newFlightRulesRun(task standards.TaskAssignedV1Payload, jira *dash.JiraCred
 		return nil, fmt.Errorf("no folder for the flight-rules config of task %q under %q", task.TaskID, stateDir)
 	}
 
-	root := filepath.Join(stateDir, missionConfigFolder)
+	root := filepath.Join(stateDir, flightRulesConfigFolder)
 	if err := os.MkdirAll(root, 0o700); err != nil {
 		return nil, fmt.Errorf("write the flight-rules config: %w", err)
 	}
@@ -56,12 +56,12 @@ func newFlightRulesRun(task standards.TaskAssignedV1Payload, jira *dash.JiraCred
 		return nil, fmt.Errorf("write the flight-rules config: %w", err)
 	}
 
-	run := &flightRulesRun{configPath: filepath.Join(folder, missionConfigName)}
+	run := &flightRulesRun{configPath: filepath.Join(folder, flightRulesConfigName)}
 	if environment.FlightRulesPath != "" {
 		run.programDir = filepath.Dir(environment.FlightRulesPath)
 	}
 	content := flightRulesSettings(task.Mission, jira)
-	if err := atomicfile.Write(run.configPath, []byte(content), missionConfigMode); err != nil {
+	if err := atomicfile.Write(run.configPath, []byte(content), flightRulesConfigMode); err != nil {
 		return nil, errors.Join(fmt.Errorf("write the flight-rules config: %w", err), run.remove())
 	}
 	return run, nil
@@ -128,14 +128,14 @@ func (s *Supervisor) releaseFlightRules(taskID string, rules *flightRulesRun) {
 	}
 }
 
-// removeMissionConfigs deletes every mission config under stateDir, so it is
-// only for when no run is live.
-func removeMissionConfigs(stateDir string) error {
+// removeFlightRulesConfigs deletes every flight-rules config under stateDir, so
+// it is only for when no run is live.
+func removeFlightRulesConfigs(stateDir string) error {
 	if !filepath.IsAbs(stateDir) {
 		return nil
 	}
-	if err := os.RemoveAll(filepath.Join(stateDir, missionConfigFolder)); err != nil {
-		return fmt.Errorf("remove the mission configs: %w", err)
+	if err := os.RemoveAll(filepath.Join(stateDir, flightRulesConfigFolder)); err != nil {
+		return fmt.Errorf("remove the flight-rules configs: %w", err)
 	}
 	return nil
 }

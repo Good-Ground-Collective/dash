@@ -211,8 +211,8 @@ func (k *folderKeeper) refresh(ctx context.Context, due []*runLogin) (unrenewed 
 	}
 
 	for _, login := range k.logins {
-		err := k.renew(login, credentials)
-		if err != nil && (!errors.Is(err, errNoLoginAnswered) || slices.Contains(due, login)) {
+		renewErr := k.renew(login, credentials)
+		if renewErr != nil && (!errors.Is(renewErr, errNoLoginAnswered) || slices.Contains(due, login)) {
 			unrenewed = append(unrenewed, login)
 		}
 	}
