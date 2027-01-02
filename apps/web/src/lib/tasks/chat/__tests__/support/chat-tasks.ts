@@ -32,29 +32,32 @@ export class ChatTasks {
     { id: 'haiku', name: '', effortLevels: [] },
   ];
 
+  /** A chat task body from a Mission Control that says nothing of model, effort or bench support. */
+  static readonly OLDER_BODY = {
+    id: taskId,
+    threadId,
+    benchId: null,
+    benchName: 'Studio Mac',
+    kind: 'chat',
+    question: 'Why is the importer slow?',
+    state: 'running',
+    failureReason: null,
+    failureMessage: null,
+    questionId: null,
+    queuedAt: '2026-12-06T09:00:00.000Z',
+    startedAt: null,
+    endedAt: null,
+    cancelRequestedAt: null,
+    resultArtifactId: null,
+    costUsd: null,
+    interruptRequestedAt: null,
+    imagesAvailable: true,
+    openQuestions: [],
+  };
+
   /** What an older Mission Control sends, with `extra` over it. */
   static of(extra: Partial<ChatTask> = {}): ChatTask {
-    const older = chatTaskSchema.parse({
-      id: taskId,
-      threadId,
-      benchId: null,
-      benchName: 'Studio Mac',
-      kind: 'chat',
-      question: 'Why is the importer slow?',
-      state: 'running',
-      failureReason: null,
-      failureMessage: null,
-      questionId: null,
-      queuedAt: '2026-12-06T09:00:00.000Z',
-      startedAt: null,
-      endedAt: null,
-      cancelRequestedAt: null,
-      resultArtifactId: null,
-      costUsd: null,
-      interruptRequestedAt: null,
-      imagesAvailable: true,
-      openQuestions: [],
-    });
+    const older = chatTaskSchema.parse(ChatTasks.OLDER_BODY);
     return { ...older, ...extra };
   }
 

@@ -15,7 +15,7 @@ export type ChatCommandListSvelteProps = z.input<
 
 /**
  * The commands of one chat, read when the message box first has focus and again each time
- * `changed` is called after that. Of reads that overlap, the latest begun wins, and one that
+ * `reread` is called after that. Of reads that overlap, the latest begun wins, and one that
  * fails leaves the list empty. Read `all` inside a reactive scope.
  */
 export class ChatCommandListSvelte {
@@ -42,7 +42,7 @@ export class ChatCommandListSvelte {
   }
 
   /** Reads again, unless the box has yet to have focus, which will read them then. */
-  changed(): void {
+  reread(): void {
     if (this.focused) void this.read();
   }
 

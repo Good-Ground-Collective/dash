@@ -57,7 +57,7 @@ export class ChatModelSvelte {
 
   /** The id of the chosen model, `null` for the default. */
   get model(): string | null {
-    return ChatModelSvelte.named(this.shown.model);
+    return ChatModelSvelte.withoutDefault(this.shown.model);
   }
 
   /** The chosen effort, which may be a level this web does not know, `null` for the default. */
@@ -104,15 +104,15 @@ export class ChatModelSvelte {
 
   /** Picks a model by its id. An effort the model does not take goes back to the default. */
   choose(model: string | null): void {
-    const named = ChatModelSvelte.named(model);
+    const picked = ChatModelSvelte.withoutDefault(model);
     const effort = this.effort;
     const dropped =
       effort !== null &&
-      !(this.listed(named)?.effortLevels.includes(effort) ?? false);
+      !(this.listed(picked)?.effortLevels.includes(effort) ?? false);
 
     this.picks = {
       ...this.picks,
-      model: named,
+      model: picked,
       ...(dropped && { effort: null }),
     };
   }
@@ -126,7 +126,7 @@ export class ChatModelSvelte {
    * none. Once it resolves, the picks it took are forgotten, and one made meanwhile stays. When
    * it rejects, every pick stays.
    */
-  async carry(
+  async sendWithPicks(
     send: (settings: ChatMessageSettings | undefined) => Promise<void>,
   ): Promise<void> {
     const over = this.task();
@@ -168,7 +168,9 @@ export class ChatModelSvelte {
     return this.models.find((option) => option.id === id) ?? null;
   }
 
-  private static named(model: string | null | undefined): string | null {
+  private static withoutDefault(
+    model: string | null | undefined,
+  ): string | null {
     return model === defaultModelId ? null : (model ?? null);
   }
 }

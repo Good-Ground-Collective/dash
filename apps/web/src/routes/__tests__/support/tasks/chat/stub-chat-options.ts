@@ -4,17 +4,20 @@ import {
   type ChatModelOption,
   type SlashCommand,
 } from '#lib/api/tasks/task-chat-contracts.ts';
-import { stubWaitingMessagesPropsSchema } from '#support/tasks/chat/stub-waiting-messages.ts';
-import { chatTaskId, chatThreadId } from '#support/tasks/stub-task-chat.ts';
+import { chatTaskId, chatThreadId } from '#support/tasks/chat/stub-chat-ids.ts';
 
 export const stubChatSettingsSchema = z.object({
   model: z.string().nullable().optional(),
   effort: chatEffortSchema.nullable().optional(),
 });
 
-export type StubChatOptionsProps = z.input<
-  typeof stubWaitingMessagesPropsSchema
->;
+export const stubChatOptionsPropsSchema = z.object({
+  publish: z.custom<(frame: { type: string; data: object }) => void>(
+    (value) => value instanceof Function,
+  ),
+});
+
+export type StubChatOptionsProps = z.input<typeof stubChatOptionsPropsSchema>;
 
 const models: readonly ChatModelOption[] = [
   {
@@ -74,7 +77,7 @@ export class StubChatOptions {
   private reads = 0;
 
   constructor(props: StubChatOptionsProps) {
-    this.publish = stubWaitingMessagesPropsSchema.parse(props).publish;
+    this.publish = stubChatOptionsPropsSchema.parse(props).publish;
   }
 
   get commandReads(): number {

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
+import { chatTaskId, chatThreadId } from '#support/tasks/chat/stub-chat-ids.ts';
 import {
   StubChatRecords,
   type StubEntry,
@@ -8,7 +9,6 @@ import {
   StubWaitingMessages,
   stubWaitingMessagesPropsSchema,
 } from '#support/tasks/chat/stub-waiting-messages.ts';
-import { chatTaskId, chatThreadId } from '#support/tasks/stub-task-chat.ts';
 
 export type StubChatLinesProps = z.input<typeof stubWaitingMessagesPropsSchema>;
 

@@ -4,7 +4,7 @@ import { ChatTasks } from '#lib/tasks/chat/__tests__/support/chat-tasks.ts';
 
 describe('chatTaskSchema', () => {
   it('reads an older Mission Control’s chat as offering no choice', () => {
-    expect(ChatTasks.of()).toMatchObject({
+    expect(chatTaskSchema.parse(ChatTasks.OLDER_BODY)).toMatchObject({
       model: null,
       effort: null,
       chatSettingsSupported: false,
@@ -14,13 +14,11 @@ describe('chatTaskSchema', () => {
   });
 
   it('reads the choice, the offered models and an effort level it does not know', () => {
-    const sent = {
-      ...ChatTasks.choosing({
-        model: 'opus',
-        effort: 'ultra',
-        currentModel: 'claude-opus',
-      }),
-    };
+    const sent = ChatTasks.choosing({
+      model: 'opus',
+      effort: 'ultra',
+      currentModel: 'claude-opus',
+    });
 
     expect(chatTaskSchema.parse(sent)).toMatchObject({
       model: 'opus',

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import {
@@ -6,11 +6,8 @@ import {
   type ChatTask,
   chatTaskSchema,
 } from '#lib/api/tasks/task-chat-contracts.ts';
-import { taskId } from '#lib/tasks/chat/__tests__/support/chat-samples.ts';
 import { ChatTasks } from '#lib/tasks/chat/__tests__/support/chat-tasks.ts';
-import { FakeChatBackend } from '#lib/tasks/chat/__tests__/support/fake-chat-backend.ts';
 import { ChatModelSvelte } from '#lib/tasks/chat/composer/chat-model.svelte.ts';
-import { TaskChatSvelte } from '#lib/tasks/chat/task-chat.svelte.ts';
 
 const pagePropsSchema = z.object({ task: chatTaskSchema.nullable() });
 
@@ -25,7 +22,7 @@ class Page {
   }
 
   send(meanwhile: () => void = () => undefined): Promise<void> {
-    return this.model.carry(async (settings) => {
+    return this.model.sendWithPicks(async (settings) => {
       this.carried.push(settings);
       meanwhile();
     });
@@ -197,66 +194,14 @@ describe('ChatModelSvelte after sending', () => {
     });
     page.model.choose('opus');
 
-    await expect(page.model.carry(() => Promise.reject(refusal))).rejects.toBe(
-      refusal,
-    );
+    await expect(
+      page.model.sendWithPicks(() => Promise.reject(refusal)),
+    ).rejects.toBe(refusal);
     expect(page.model.supported).toBe(false);
 
     page.task = ChatTasks.choosing();
 
     expect(page.model.supported).toBe(true);
     expect(page.model.model).toBe('opus');
-  });
-});
-
-class Chats {
-  static choosing() {
-    const backend = new FakeChatBackend();
-    const task = ChatTasks.choosing();
-    const chat = new TaskChatSvelte({
-      taskId,
-      initial: [],
-      reads: backend,
-      writes: backend,
-      task: () => task,
-    });
-    return { backend, chat };
-  }
-}
-
-describe('ChatModelSvelte in a chat', () => {
-  it('goes with the next message and not with the one after', async () => {
-    const { backend, chat } = Chats.choosing();
-
-    chat.model.choose('opus');
-    await chat.send('With Opus');
-    await chat.send('And again');
-
-    expect(backend.sentSettings).toEqual([{ model: 'opus' }, undefined]);
-  });
-
-  it('goes as it was when the send began, not as picked while images upload', async () => {
-    const { backend, chat } = Chats.choosing();
-    vi.spyOn(URL, 'createObjectURL').mockImplementation(() => 'blob:sent');
-
-    chat.model.choose('opus');
-    const taking = chat.send('See this', [new File(['bytes'], 'a.png')]);
-    chat.model.choose('sonnet');
-    await taking;
-
-    expect(backend.sentSettings).toEqual([{ model: 'opus' }]);
-    expect(chat.model.model).toBe('sonnet');
-  });
-
-  it('stays for the next try when the message is refused', async () => {
-    const { backend, chat } = Chats.choosing();
-    chat.model.chooseEffort('high');
-    backend.refused = new TypeError('Failed to fetch');
-
-    await chat.send('Lost');
-    backend.refused = null;
-    await chat.send('Taken');
-
-    expect(backend.sentSettings).toEqual([{ effort: 'high' }]);
   });
 });

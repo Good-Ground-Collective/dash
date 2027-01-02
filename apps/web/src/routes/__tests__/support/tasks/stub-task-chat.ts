@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { chatTaskId, chatThreadId } from '#support/tasks/chat/stub-chat-ids.ts';
 import { StubChatLines } from '#support/tasks/chat/stub-chat-lines.ts';
 import {
   StubChatOptions,
@@ -8,8 +9,7 @@ import { StubChatQuestions } from '#support/tasks/chat/stub-chat-questions.ts';
 import { StubChatRecords } from '#support/tasks/chat/stub-chat-records.ts';
 import { imagePath, StubChatImages } from '#support/tasks/stub-chat-images.ts';
 
-export const chatThreadId = '20000000-0000-4000-8000-0000000000c1';
-export const chatTaskId = '10000000-0000-4000-8000-0000000000c1';
+export { chatTaskId, chatThreadId };
 
 interface ChatAnswer {
   status: number;
@@ -63,7 +63,7 @@ export type StubTaskChatProps = z.input<typeof stubTaskChatPropsSchema>;
  * some of them. `choose?model=&effort=` changes the stored choice as another tab would. A message's
  * `settings` are stored as the choice, publishing `task.updated` when it changes, or answered 422
  * where the bench takes none. `received` counts the reads of `GET .../commands` as
- * `commandReads`.
+ * `commandReads`, and those of the chat, `GET /api/tasks/:taskId`, as `chatReads`.
  */
 export class StubTaskChat {
   /** The chat's images, which the server answers for `GET` itself. */
@@ -78,6 +78,7 @@ export class StubTaskChat {
   private sent: string[] = [];
   private posted: z.infer<typeof messageBodySchema>[] = [];
   private refuseNext = false;
+  private chatReads = 0;
   private objectiveId: string | null = null;
 
   constructor(props: StubTaskChatProps) {
@@ -97,6 +98,7 @@ export class StubTaskChat {
     this.images.reset();
     this.posted = [];
     this.refuseNext = false;
+    this.chatReads = 0;
     this.objectiveId = null;
   }
 
@@ -149,6 +151,7 @@ export class StubTaskChat {
     seq: number;
   }): ChatAnswer {
     if (props.method === 'GET' && props.action === undefined) {
+      this.chatReads += 1;
       return { status: 200, body: this.chatView() };
     }
     if (props.method === 'GET' && props.action === 'transcript') {
@@ -220,6 +223,7 @@ export class StubTaskChat {
           edits: this.lines.edits,
           wholeReads: this.lines.wholeReads,
           commandReads: this.options.commandReads,
+          chatReads: this.chatReads,
           ...this.images.received(),
         },
       };

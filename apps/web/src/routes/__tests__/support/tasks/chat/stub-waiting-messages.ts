@@ -1,6 +1,6 @@
 import { z } from 'zod';
+import { chatTaskId, chatThreadId } from '#support/tasks/chat/stub-chat-ids.ts';
 import type { StubEntry } from '#support/tasks/chat/stub-chat-records.ts';
-import { chatTaskId, chatThreadId } from '#support/tasks/stub-task-chat.ts';
 
 const editBodySchema = z.object({
   text: z.string().trim().min(1),

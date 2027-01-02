@@ -188,10 +188,10 @@ export class TaskChatSvelte {
       stream.subscribe({
         definition: TaskChatLiveEvents.SESSION_OPTIONS_UPDATED,
         onEvent: ({ taskId }) => {
-          if (taskId === this.taskId) this.commandList.changed();
+          if (taskId === this.taskId) this.commandList.reread();
         },
         onOpen: ({ reconnected }) => {
-          if (reconnected) this.commandList.changed();
+          if (reconnected) this.commandList.reread();
         },
       }),
     ];
@@ -249,7 +249,7 @@ export class TaskChatSvelte {
     this.refusedWith = null;
     let kept = false;
     try {
-      await this.model.carry(async (settings) => {
+      await this.model.sendWithPicks(async (settings) => {
         const imageIds = await this.upload(images);
         const stored = await this.writes.send({
           taskId: this.taskId,
