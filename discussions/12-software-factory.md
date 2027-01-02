@@ -28,6 +28,9 @@ Two more parts came out of a scoping session on 2026-12-16. Both also help the s
 - **Correction for #135:** its Auth section says to "plan on an API key" if we move to the SDK. With the decisions above, the SDK runs on each engineer's OAuth token instead. Update the issue when this discussion concludes.
 - **Decided (owner, 2026-12-16): agents get a local MCP server.** It ships in the Dash plugin and is served by `dash-hooks`. This reverses #222's choice of "not a Dash MCP server". See Agent tools.
 - **Decided (owner, 2026-12-16): mission memory needs no approval before recall.** An agent can recall notes only inside the epic or initiative they were written for. #319's rule that only approved records are injected still applies to long-term memory. See Mission memory.
+- **Decided (owner, 2026-12-16): the epics live in the "Software factory v1" project (GitHub Project 2), tasks first.** Its November notes describe many pipelines, each with its own steps, triggers and gates. That stays the long-term direction. A task is the simplest pipeline, with one step, and the task format leaves room for more.
+- **Decided (owner, 2026-12-16): the first tasks run directly on the engineer's own bench, without a container, and are limited to research.** Tasks that change code wait for epic 5.
+- **Decided (owner, 2026-12-16): a running mission always asks in Dash,** even when the owner is at the terminal. Its permission prompts go there too. Other sessions use the terminal dialog unless "I'm away" is on.
 - **More to build on, and gaps, found while scoping:**
   - Permission prompts can already be answered from Dash (#904–#907), which is a base for question 10.
   - `TokenCipher` (`apps/mission-control/src/connections/services/token-cipher`) already seals provider tokens before they reach Postgres. Its key is derived from an app secret, and rotating that secret makes the sealed tokens unreadable. It bears on question 15.
@@ -59,14 +62,14 @@ The mailbox works when an agent is told to use it. What's missing is awareness a
 
 - **Asking returns at once, and waiting is a separate step.** Claude Code moves long MCP calls to the background, and in `claude -p` the result of a backgrounded call is lost.
 - **Telling the agent.** Server instructions load at session start (Claude Code cuts them at 4,096 characters), and the main tools are marked to load upfront. A SessionStart hook adds a line about flight-rules when that plugin is present. Dash then knows about flight-rules, and flight-rules still doesn't depend on Dash.
-- **Redirecting `AskUserQuestion`.** When the owner is away or the session is unattended, the PreToolUse hook denies the call and points to `ask_human`. When the owner is at the terminal, the normal dialog stays.
+- **Redirecting `AskUserQuestion`.** While a mission is running, or when the owner is away, the PreToolUse hook denies the call and points to `ask_human`. In any other session the normal dialog stays. A mission's permission prompts go to Dash by the same rule (#995). Sessions Dash starts have nobody at a terminal, so where their questions go is part of question 10.
 - **Dash recognizes orchestrators itself,** from the mission start its hooks already track, instead of relying on `session.json`.
-- **IDs are filled in for the agent.** Hooks or the runner add the session, repository, ticket, epic and initiative. `agentLinks` has no epic or initiative field yet, and Claude Code doesn't document passing its session ID to an MCP server.
+- **IDs are filled in for the agent.** Hooks or the runner add the session, repository, ticket, epic and initiative. `agentLinks` has no epic or initiative field yet, and while Claude Code gives a stdio MCP server its session ID, that ID goes stale after `/clear`, so a hook supplies the current one (question 33).
 - **Hooks keep heartbeats and mission status.** Hooks report what happens to an agent; tools carry what it chooses to say.
 - **flight-rules changes too.** `orchestrate` should name the moments to show something, such as a wave plan or a design choice, and ask about it in the same step.
 
 ### Artifacts nobody can find
-An artifact is only reachable through a question it's attached to, or from the objective page of the ticket it names. With no question it can't be opened in Studio, and with neither it appears nowhere. `dash-hooks artifact` also reports success when the file is queued, before Dash has accepted it. The owner has asked for an artifact that the agent said it made and that never appeared; we didn't find that session, but either gap would explain it.
+An artifact is only reachable through a question it's attached to, or from the objective page of the ticket it names. With no question it can't be opened in Studio. With neither, only its direct address opens it, and nothing in Dash links to that. `dash-hooks artifact` also reports success when the file is queued, before Dash has accepted it. The owner has asked for an artifact that the agent said it made and that never appeared; we didn't find that session, but either gap would explain it.
 
 - **Decided (owner, 2026-12-16):** an artifact made for the owner without a question gets a quiet "to look at" card in Needs you, with no push. One made for the record, such as QA evidence, stays on its ticket.
 - `publish_artifact` waits briefly for the verdict, then returns a link, the reasons for a rejection, or "queued, not visible yet".
@@ -103,23 +106,23 @@ Four kinds of note, each attached to an epic or initiative, and to a ticket when
 Follow-up work becomes a ticket, not a note. Outcomes come from the tracker and pull requests.
 
 ### Not in the first version
-Consolidation, search and repository-wide memory. #319 and #320 become the later, long-term phase that builds on these notes, and need updating to match.
+Consolidation, search and repository-wide memory. #319 and #320 become the later, long-term phase. There is one store: mission memory builds it, and #319 adds approved long-term memory on top. Both issues link to #979, and #319 gets its rewrite once mission memory has shipped.
 
 ## Questions
 
 ### Tasks and the queue
 1. **Task model:** what fields does a task have? Starting point: owner, kind or template, prompt, repository and base, scope (ticket, epic, initiative), priority, budget limits, and where the result goes (PR, artifact, chat reply).
-2. **Templates:** which task kinds ship first (research, ticket, `flight-rules mission start`, review)? Who defines a template: code in the repo, or rows in Dash? Does a template pin a model, tools, permission mode and plugins?
+2. **Templates:** research ships first (see What we know). Which kinds follow: ticket, `flight-rules mission start`, review? Who defines a template: code in the repo, or rows in Dash? Does a template pin a model, tools, permission mode and plugins?
 3. **Claiming:** do benches pull tasks (long-poll, or the 60 s config poll) or does Dash push them over a held connection? How does a bench advertise what it can run (harnesses, repositories, container support, free capacity)? What happens to a task whose bench dies mid-run? Lease and heartbeat, then requeue?
 4. **Wire format:** a new standards kind (`task.assigned`, `task.result`) or new `bench.command` payloads? Keep the "no shell in commands" rule either way.
 5. **Concurrency and fairness:** how many sessions per bench, and per engineer? Is the queue FIFO, by priority, or fair-share across engineers using shared runners?
 6. **Lifecycle and UI:** states (queued, claimed, running, waiting on you, done, failed, cancelled), cancel and retry, and how a task links to its session, heartbeats, mission status and PR.
-7. **Isolation:** does every task run in the #135 container from day one, or on the bench host first? The draft breakdown assumes the host first, on the owner's own bench.
+7. **Isolation:** answered. Research tasks run on the engineer's own bench first, and tasks that change code wait for the #135 container. Still open: which tools a research task may use on the host.
 
 ### Session runner
 8. **Shape:** a small Node process per session using the SDK, started by the Go daemon, with the daemon staying the only uplink? Or one long-lived Node runner per bench hosting many sessions?
 9. **Daemon ↔ runner protocol:** stdio JSON lines, a local socket, or files like the mailbox?
-10. **Permissions:** which permission mode per template? Does `canUseTool` route approvals to Needs you, to the chat, or both? Is there a timeout and default answer?
+10. **Permissions:** which permission mode per template? Does `canUseTool` route approvals and `AskUserQuestion` calls to Needs you, to the chat, or both? Is there a timeout and default answer?
 11. **Settings and plugins:** do runner sessions load the bench's user settings, or a pinned set per template (`settingSources`, explicit plugin paths)?
 12. **Transcripts and resume:** the bench holds the JSONL transcript. Does Dash keep its own copy? Can a session resume on a different runner (an SDK `SessionStore` adapter backed by Dash)?
 13. **Limits:** max turns, wall clock, spend per task. Where is spend checked (usage from OTLP, `spend` module)?
@@ -144,38 +147,38 @@ Consolidation, search and repository-wide memory. #319 and #320 become the later
 ### The Dash agent
 27. **Where it runs:** inside Mission Control (allowed, see What we know), on a bench, or both? Whose token does it use, and can it act for more than one engineer?
 28. **Tools:** an MCP server over Dash's API (heartbeats, mission status, questions, tasks, benches). Read-only first, then queueing and steering tasks?
-29. **Proactive updates:** a briefing cadence, push notifications, or only when asked? How does it relate to the existing briefing and summaries modules?
+29. **Proactive updates:** a briefing cadence, push notifications, or only when asked? Until this agent exists, a mission asks each question as soon as it comes up (owner, 2026-12-16). Later, this agent should decide whether to batch questions or notify right away. How does it relate to the existing briefing and summaries modules?
 30. **Authority:** what may it do without asking (queue research? answer agent questions? stop a session?) and what always goes to Needs you?
 
 ### Rollout
-31. **First slice:** is the order in the draft breakdown below right? It moves token registration from first to just before shared runners, because an engineer's own bench can use its own Claude login.
+31. **First slice:** is the order in the draft breakdown below right? It moves token registration from first to the start of epic 6 (shared runners), because an engineer's own bench can use its own Claude login.
 32. **First end-to-end test:** which small issue in this repo runs first?
 
-### Agent tools
-33. **Session ID:** how does the server learn which session called it? A PreToolUse hook that adds it to the tool's input, or an environment variable from the runner?
-34. **Reading from Dash:** the mailbox covers asking and publishing, but `recall` has to read notes back, and the agent has no Dash credential. On a bench, does the daemon answer a request through the inbox, or keep a local copy of the mission's notes? In a container, is mounting the session's mailbox folder enough for that too, or does each task need a short-lived Dash token?
-35. **Waking up:** how does an answer reach an idle session? A background wait as today, or the chat channel for sessions Dash started?
-36. **One question, several places:** how does a question stay one item when it can be answered in chat, in Needs you and later in Slack?
-37. **Two ways to ask:** does `flight-rules ask` stay as the route for hosts with no `ask_human` tool?
+### Agent tools (answered 2026-12-16 except 33, now in #978)
+33. **Session ID:** settled. Claude Code sets `CLAUDE_CODE_SESSION_ID` for the server, but it goes stale after `/clear`. A PreToolUse hook adds the current ID to the tool's input. The experiment (#983) showed this works after `/clear`, resume and compaction, and in subagents.
+34. **Reading from Dash:** the bench daemon keeps a local copy of the running mission's notes, and `recall` reads that. The agent needs no Dash credential, and a container can mount the same folder. Asking and publishing work on every machine from the start; `recall` works only on benches at first.
+35. **Waking up:** keep the background wait. Sessions started from Dash switch to the chat channel once epic 4 exists.
+36. **One question, several places:** it keeps one ID, and the first answer counts. The other places then show it as answered.
+37. **Two ways to ask:** `flight-rules ask` stays as the backup where `ask_human` isn't available.
 
-### Mission memory
-38. **Limits:** how long can a note be, and how many observations does a ticket get?
-39. **Who writes:** flight-rules' worker agents have fixed tool lists without MCP. Do their lessons go through the ticket agent's report?
-40. **Scope:** does an epic's recall include its initiative's notes, and an initiative's recall include those of all its epics?
-41. **Terminal answers:** does Dash record decisions answered in the terminal dialog too?
-42. **Retention:** what happens to the notes when the epic or initiative closes?
-43. **Planted notes:** an agent can write a note after reading an issue, a web page or a pull request comment that carries instructions, and a later session in the same mission will recall it. Labels alone don't stop that. What guards does the first version have: recalling notes as quoted data, leaving out text copied from outside, or showing the owner what's new before a mission resumes?
+### Mission memory (answered 2026-12-16, now in #979)
+38. **Limits:** 500 characters per note and 3 observations per ticket, to be adjusted after the first missions. Decisions and problems have no count limit.
+39. **Who writes:** the orchestrator and the ticket agents. Workers put lessons in their reports, and the ticket agent picks what to keep.
+40. **Scope:** work on an epic recalls that epic's notes and its initiative's. Work on an initiative recalls decisions and open problems from all its epics, but not their observations.
+41. **Terminal answers:** recorded, and marked as answered in the terminal.
+42. **Retention:** notes stay readable in Dash after the work closes, but are no longer recalled. Reopening it turns recall back on.
+43. **Planted notes:** notes are recalled as quoted text with their author and source, and Dash shows what's new when a mission resumes, without pausing it. This lowers the risk but doesn't remove it.
 
 ### GitHub access for runners
 44. **Credentials:** how does a runner clone, push and open pull requests, and how are its commits signed? #135 suggests a short-lived, repository-scoped token and leaves signing open.
 
 ## Draft breakdown
-One initiative with seven epics. Epic 1 is close to ready for tickets once questions 33 to 37 are answered, and epic 2 once 34 and 38 to 43 are. The edges of 3 to 7 depend on the other questions.
+One initiative with seven epics. Epics 1 and 2 are written up as #978 and #979, and epic 1 is split into tickets #981 to #997. The edges of 3 to 7 depend on the questions still open.
 
 | # | Epic | What it delivers | Needs |
 |---|---|---|---|
-| 1 | **Agent tools** | the local MCP server, the `AskUserQuestion` redirect, "to look at" cards and the flight-rules change | |
-| 2 | **Mission memory** | the four kinds of note, `remember` and `recall`, and the list on the objective page | 1 |
+| 1 | **Agent tools** (#978) | the local MCP server, sending a mission's questions and permission prompts to Dash, "to look at" cards and the flight-rules change | |
+| 2 | **Mission memory** (#979) | the four kinds of note, `remember` and `recall`, and the list on the objective page | 1 |
 | 3 | **Start a task from Dash** | the queue, claiming, and an Agent SDK runner on the engineer's own bench, starting with one-shot research | |
 | 4 | **Chat with a session** | streaming replies, images, interrupt, and approvals in the chat | 3 |
 | 5 | **Sandboxed runs** | #135's container per task, the mounted mailbox, GitHub access and commit signing | 1, 3 |
@@ -184,7 +187,7 @@ One initiative with seven epics. Epic 1 is close to ready for tickets once quest
 
 Epics 1 and 3 can start in parallel. Mission memory isn't required for the Dash agent, but makes it more useful.
 
-Proposed to leave out for now: long-term memory (#319, #320), AskPM and AskEng, tasks started by a schedule or an event, and a Codex runner.
+Decided (owner, 2026-12-16) to leave out for now: long-term memory (#319, #320), AskPM and AskEng, tasks started by a schedule or an event, and a Codex runner.
 
 ## Done when
-The agent tools and their standards types, the mission memory model, the task model and claiming flow, the runner shape and protocol, token storage and delivery, the chat transport and the Dash agent's first scope are agreed and written up as issues in the Dash project. The decisions marked "Decided (owner)" above are recorded in issues, and #9 and #100, which hold the "no provider secrets in Dash" rule, are updated or linked to say Claude OAuth tokens are now an exception. #135's Auth section is updated. #222 is linked to the decision to add an MCP server, and #319 and #320 are updated to build on mission memory.
+The agent tools and their standards types, the mission memory model, the task model and claiming flow, the runner shape and protocol, token storage and delivery, the chat transport and the Dash agent's first scope are agreed and written up as issues in the "Software factory v1" project (GitHub Project 2). The decisions marked "Decided (owner)" above are recorded in issues, and #9 and #100, which hold the "no provider secrets in Dash" rule, are updated or linked to say Claude OAuth tokens are now an exception. #135's Auth section is updated. #222, #319 and #320 already link to the epics that change them.
