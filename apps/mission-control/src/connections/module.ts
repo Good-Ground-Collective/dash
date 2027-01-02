@@ -204,6 +204,10 @@ export class ConnectionsModule implements HttpModule, WorkflowModule {
   readonly plugin: FastifyPluginAsyncZod;
   /** Each provider's owned connections, by provider id. */
   readonly owned: ReadonlyMap<string, OwnedConnections>;
+  /** The workspace's Jira sites. Null when they are off. */
+  readonly jiraSiteVault: JiraSiteVault | null;
+  /** The kept Jira service accounts. Null when they are off. */
+  readonly jiraServiceAccountVault: JiraServiceAccountVault | null;
   /** Fresh logins of the Jira service accounts. Null when they are off. */
   readonly jiraServiceAccountLogins: JiraServiceAccountLogins | null;
   private readonly workflows: readonly WorkflowModule[];
@@ -250,14 +254,14 @@ export class ConnectionsModule implements HttpModule, WorkflowModule {
     );
 
     this.owned = owned;
+    this.jiraSiteVault = props.jiraSiteVault;
+    this.jiraServiceAccountVault = props.jiraServiceAccountVault;
     this.jiraServiceAccountLogins = RenewingJiraServiceAccountLogins.offered({
       registry: props.registry,
       vault: props.jiraServiceAccountVault,
     });
     this.plugin = async (app) => {
-      for (const route of routes) {
-        route.register(app);
-      }
+      routes.forEach((route) => route.register(app));
     };
   }
 

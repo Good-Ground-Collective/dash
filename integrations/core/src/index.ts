@@ -44,6 +44,7 @@ export type * from '#src/contracts/site-app/site-app-call-verifier.ts';
 export * from '#src/contracts/site-app/site-app-errors.ts';
 export * from '#src/contracts/site-app/site-app-records.ts';
 export type * from '#src/contracts/site-credential/site-credential.ts';
+export * from '#src/contracts/site-credential/site-credential-errors.ts';
 export * from '#src/contracts/site-credential/site-credential-records.ts';
 export * from '#src/contracts/site-login/site-login.ts';
 export * from '#src/contracts/site-permissions/site-permission-records.ts';

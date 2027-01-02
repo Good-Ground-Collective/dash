@@ -9,12 +9,11 @@ import {
 /** A secret no real service account has. */
 export const fakeClientSecret = 'synthetic-client-secret-wxyz';
 export const fakeClientId = 'synthetic-client-id';
-const tokenLifetimeMs = 60 * 60 * 1000;
 
 /**
- * Grants each secret in `secrets` a numbered access token lasting an hour, and refuses any
- * other. `failure` is thrown instead while set. `held` keeps an answer back until it
- * resolves.
+ * Grants each secret in `secrets` a numbered access token lasting `lifetimeMs`, an hour unless
+ * set, and refuses any other. `failure` is thrown instead while set. `held` keeps an answer
+ * back until it resolves. Every site has the cloud id `cloudId`.
  */
 export class FakeServiceAccountSignIn implements ServiceAccountSignIn {
   readonly secrets = new Set([fakeClientSecret]);
@@ -23,14 +22,16 @@ export class FakeServiceAccountSignIn implements ServiceAccountSignIn {
   failure: Error | null = null;
   locateFailure: Error | null = null;
   held: Promise<void> | null = null;
+  lifetimeMs = 60 * 60 * 1000;
+  cloudId = 'synthetic-cloud';
 
   async locate(): Promise<SiteCloud> {
     if (this.locateFailure !== null) {
       throw this.locateFailure;
     }
     return {
-      cloudId: 'synthetic-cloud',
-      baseUrl: 'https://api.atlassian.com/ex/jira/synthetic-cloud',
+      cloudId: this.cloudId,
+      baseUrl: `https://api.atlassian.com/ex/jira/${this.cloudId}`,
     };
   }
 
@@ -50,7 +51,7 @@ export class FakeServiceAccountSignIn implements ServiceAccountSignIn {
     this.granted.push(accessToken);
     return {
       accessToken,
-      expiresAt: new Date(Date.now() + tokenLifetimeMs).toISOString(),
+      expiresAt: new Date(Date.now() + this.lifetimeMs).toISOString(),
     };
   }
 }

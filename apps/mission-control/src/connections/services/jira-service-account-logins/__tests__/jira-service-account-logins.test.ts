@@ -1,6 +1,7 @@
 import {
   SignInUnreachableError,
   SiteAccessDeniedError,
+  SiteAccountNotFoundError,
 } from '@dash/integrations-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -104,10 +105,10 @@ describe('RenewingJiraServiceAccountLogins', () => {
     expect(scene.harness.serviceAccounts.signIn.signedIn).toHaveLength(2);
   });
 
-  it('keeps giving the old login while Atlassian gives no answer and a minute is left', async () => {
+  it('keeps giving the old login while Atlassian gives no answer and 10 minutes are left', async () => {
     const scene = await Scenes.added();
     scene.harness.serviceAccounts.signIn.failure = Scenes.unreachable();
-    Scenes.later(58);
+    Scenes.later(50);
 
     const login = await scene.logins.login(owner);
 
@@ -115,17 +116,42 @@ describe('RenewingJiraServiceAccountLogins', () => {
     expect(await Scenes.broken(scene)).toBe(false);
   });
 
-  it('is unavailable, and not broken, once the old login runs out unanswered', async () => {
+  it('is unavailable, and not broken, with just under 10 minutes left unanswered', async () => {
     const scene = await Scenes.added();
     scene.harness.serviceAccounts.signIn.failure = Scenes.unreachable();
-    Scenes.later(59);
+    Scenes.later(50 + 1 / minute);
 
     await expect(scene.logins.login(owner)).rejects.toBeInstanceOf(
       JiraServiceAccountUnavailableError,
     );
     expect(await Scenes.broken(scene)).toBe(false);
   });
+});
 
+describe('RenewingJiraServiceAccountLogins with a login just granted', () => {
+  it.each([
+    { outcome: 'gives', lifetime: 10 * minute },
+    { outcome: 'withholds', lifetime: 10 * minute - 1 },
+  ])(
+    '$outcome a login just granted for $lifetime milliseconds',
+    async ({ outcome, lifetime }) => {
+      const scene = await Scenes.added();
+      scene.harness.serviceAccounts.signIn.lifetimeMs = lifetime;
+      Scenes.later(50);
+
+      const answer = await scene.logins.login(owner).then(
+        () => 'gives',
+        (error: Error) => error.name,
+      );
+
+      expect(answer).toBe(
+        outcome === 'gives' ? 'gives' : 'JiraServiceAccountUnavailableError',
+      );
+    },
+  );
+});
+
+describe('RenewingJiraServiceAccountLogins in the connections module', () => {
   it('is what the connections module offers', async () => {
     const scene = await Scenes.added();
 
@@ -148,6 +174,7 @@ describe('RenewingJiraServiceAccountLogins with an account that was refused', ()
     );
     const whileRefused = await Scenes.broken(scene);
     secrets.add(fakeClientSecret);
+    Scenes.later(55);
     const login = await scene.logins.login(owner);
 
     expect(whileRefused).toBe(true);
@@ -158,6 +185,7 @@ describe('RenewingJiraServiceAccountLogins with an account that was refused', ()
   it('gives a login again once the account can reach the site', async () => {
     const scene = await Scenes.unreachableSite();
     scene.harness.serviceAccounts.permissions.failure = null;
+    Scenes.later(5);
 
     const login = await scene.logins.login(owner);
 
@@ -166,9 +194,95 @@ describe('RenewingJiraServiceAccountLogins with an account that was refused', ()
   });
 });
 
+describe('RenewingJiraServiceAccountLogins pausing a broken account', () => {
+  it.each([
+    { after: 5 * minute - 1, signIns: 2 },
+    { after: 5 * minute, signIns: 3 },
+  ])(
+    'has signed in $signIns times $after milliseconds after the account broke',
+    async ({ after, signIns }) => {
+      const scene = await Scenes.unreachableSite();
+      vi.setSystemTime(new Date(fixedNow.getTime() + after));
+
+      await expect(scene.logins.login(owner)).rejects.toMatchObject({
+        reason: 'no-site-access',
+      });
+
+      expect(scene.harness.serviceAccounts.signIn.signedIn).toHaveLength(
+        signIns,
+      );
+    },
+  );
+});
+
+describe('RenewingJiraServiceAccountLogins with a broken account’s turn taken', () => {
+  it('tries once for requests made at once, and answers both alike', async () => {
+    const scene = await Scenes.unreachableSite();
+    Scenes.later(5);
+
+    const answers = await Promise.allSettled([
+      scene.logins.login(owner),
+      scene.logins.login(owner),
+    ]);
+
+    expect(answers.map(({ status }) => status)).toEqual([
+      'rejected',
+      'rejected',
+    ]);
+    expect(scene.harness.serviceAccounts.signIn.signedIn).toHaveLength(3);
+  });
+
+  it('pauses again after a try that got no answer', async () => {
+    const scene = await Scenes.unreachableSite();
+    const { signIn } = scene.harness.serviceAccounts;
+    signIn.failure = Scenes.unreachable();
+    Scenes.later(5);
+
+    await expect(scene.logins.login(owner)).rejects.toBeInstanceOf(
+      JiraServiceAccountUnavailableError,
+    );
+    await expect(scene.logins.login(owner)).rejects.toBeInstanceOf(
+      JiraServiceAccountRefusedError,
+    );
+
+    expect(signIn.signedIn).toHaveLength(3);
+  });
+
+  it('always tries on a person’s re-check', async () => {
+    const scene = await Scenes.unreachableSite();
+
+    await scene.check();
+
+    expect(scene.harness.serviceAccounts.signIn.signedIn).toHaveLength(3);
+  });
+});
+
+describe('RenewingJiraServiceAccountLogins with a 404 for the account', () => {
+  it.each([
+    { site: 'still stands', cloudId: 'synthetic-cloud', broken: true },
+    { site: 'is another one now', cloudId: 'another-cloud', broken: false },
+  ])(
+    'marks the account broken: $broken, when the site $site',
+    async ({ cloudId, broken }) => {
+      const scene = await Scenes.added();
+      const { siteCredentialInspector, serviceAccounts } = scene.harness;
+      siteCredentialInspector.failures.set(
+        'synthetic-access-token-2',
+        new SiteAccountNotFoundError({ provider: 'jira', site: fakeJiraSite }),
+      );
+      serviceAccounts.signIn.cloudId = cloudId;
+
+      await scene.check();
+
+      expect(await Scenes.broken(scene)).toBe(broken);
+    },
+  );
+});
+
 describe('RenewingJiraServiceAccountLogins when no login can be given', () => {
   it('keeps broken an account that signs in but cannot reach the site', async () => {
     const scene = await Scenes.unreachableSite();
+    Scenes.later(5);
 
     await expect(scene.logins.login(owner)).rejects.toMatchObject({
       name: 'JiraServiceAccountRefusedError',

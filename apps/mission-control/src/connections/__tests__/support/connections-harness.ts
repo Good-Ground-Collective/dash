@@ -143,6 +143,8 @@ export class ConnectionsHarness {
   readonly projectFollowListener = new RecordingGithubProjectFollowListener();
   readonly webhookEvents = new InMemoryWebhookEventRegistry();
   readonly module: ConnectionsModule;
+  /** Who is signed in and what they may do, as the module was given it. */
+  readonly guards;
   private app: ZodFastifyInstance | undefined;
 
   private readonly logLevel: 'info' | 'silent';
@@ -153,6 +155,14 @@ export class ConnectionsHarness {
       this.join({ userId, workspaceId, role: 'owner' });
     }
     const identity = ConnectionsHarness.identity();
+    this.guards = {
+      identity,
+      workspaces: this.workspaces,
+      authorization: new RoleBasedWorkspaceAuthorization({
+        identity,
+        workspaces: this.workspaces,
+      }),
+    };
     this.module = new ConnectionsModule({
       registry: new InMemoryIntegrationRegistry({
         integrations:
@@ -173,12 +183,7 @@ export class ConnectionsHarness {
                 }),
               ],
       }),
-      identity,
-      workspaces: this.workspaces,
-      authorization: new RoleBasedWorkspaceAuthorization({
-        identity,
-        workspaces: this.workspaces,
-      }),
+      ...this.guards,
       connections: this.connections,
       linkedAccounts: this.linkedAccounts,
       unlinkedRuns: () => this.unlinkedRuns,

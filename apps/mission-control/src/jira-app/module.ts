@@ -1,14 +1,24 @@
-import { siteCredentialCapability } from '@dash/integrations-core';
+import {
+  serviceAccountSignInCapability,
+  siteCredentialCapability,
+  sitePermissionsCapability,
+} from '@dash/integrations-core';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
+import { TenantJiraSitePresence } from '#src/connections/services/jira-site-presence/jira-site-presence.ts';
 import type { IntegrationsModule } from '#src/integrations/module.ts';
 import { JiraAppInstallRules } from '#src/jira-app/definitions/jira-app-install-rules/jira-app-install-rules.ts';
 import { JiraAppRoutes } from '#src/jira-app/exposures/jira-app-routes/jira-app-routes.ts';
 import { DrizzleJiraAppInstallRepository } from '#src/jira-app/repositories/jira-app-installs/jira-app-install-repository.ts';
 import { DbosJiraAppAccountLookup } from '#src/jira-app/services/jira-app-account-lookup/jira-app-account-lookup.ts';
 import { SealedJiraAppCallRecorder } from '#src/jira-app/services/jira-app-call-recorder/jira-app-call-recorder.ts';
+import { AtlassianJiraAppInstallCheck } from '#src/jira-app/services/jira-app-install-check/jira-app-install-check.ts';
 import { AesGcmJiraAppLoginSeal } from '#src/jira-app/services/jira-app-login-seal/jira-app-login-seal.ts';
+import {
+  InstalledJiraAppSites,
+  type JiraAppSites,
+} from '#src/jira-app/services/jira-app-sites/jira-app-sites.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import type { JiraAppSettings } from '#src/platform/definitions/config/jira-app-environment.ts';
@@ -28,10 +38,13 @@ const jiraAppModulePropsSchema = z.object({
 
 /**
  * The Dash app for Jira: the addresses it calls, the installs and logins those calls bring,
- * and the workflow that asks Jira which account the app acts as.
+ * the workflow that asks Jira which account the app acts as and what it may not do, and the
+ * installs by site for the rest of Dash.
  */
 export class JiraAppModule implements HttpModule, WorkflowModule {
   readonly plugin: FastifyPluginAsyncZod;
+  /** Null without settings, when no site has an install. */
+  readonly sites: JiraAppSites | null;
   private readonly workflows: readonly WorkflowModule[];
 
   constructor(input: z.input<typeof jiraAppModulePropsSchema>) {
@@ -41,16 +54,26 @@ export class JiraAppModule implements HttpModule, WorkflowModule {
       integrations.registry
         .offering(siteCredentialCapability)
         .filter(({ integration }) => integration.provider === 'jira')
-        .map(({ implementation: inspector }) => {
+        .flatMap(({ integration, implementation: inspector }) => {
+          const permissions = integration.capability(sitePermissionsCapability);
+          const signIn = integration.capability(serviceAccountSignInCapability);
+          return permissions === undefined || signIn === undefined
+            ? []
+            : [{ inspector, permissions, signIn }];
+        })
+        .map(({ inspector, permissions, signIn }) => {
           const installs = new DrizzleJiraAppInstallRepository({ database });
           const rules = new JiraAppInstallRules({});
           const seal = new AesGcmJiraAppLoginSeal(app);
-          const lookup = new DbosJiraAppAccountLookup({
+          const installCheck = new AtlassianJiraAppInstallCheck({
             installs,
             inspector,
+            permissions,
+            presence: new TenantJiraSitePresence({ signIn }),
             seal,
             rules,
           });
+          const lookup = new DbosJiraAppAccountLookup({ installCheck, rules });
           const routes = new JiraAppRoutes({
             verifier: integrations.atlassianSiteAppCallVerifier({
               appId: app.appId,
@@ -63,10 +86,18 @@ export class JiraAppModule implements HttpModule, WorkflowModule {
               lookup,
             }),
           });
-          return { routes, lookup };
+          const sites = new InstalledJiraAppSites({
+            installs,
+            environment: app.environment,
+            rules,
+            seal,
+            installCheck,
+          });
+          return { routes, lookup, sites };
         }),
     );
 
+    this.sites = served[0]?.sites ?? null;
     this.workflows = served.map(({ lookup }) => lookup);
     this.plugin = async (app) => {
       for (const { routes } of served) {

@@ -1,4 +1,7 @@
-import { siteAppEnvironments } from '@dash/integrations-core';
+import {
+  siteAppEnvironments,
+  type SitePermission,
+} from '@dash/integrations-core';
 import { index, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 
 /**
@@ -18,6 +21,10 @@ export const jiraAppInstallTable = pgTable(
     }).notNull(),
     appVersion: text('app_version').notNull(),
     accountId: text('account_id'),
+    missingPermissions: text('missing_permissions')
+      .array()
+      .$type<SitePermission[]>(),
+    checkedAt: timestamp('checked_at', { withTimezone: true }),
     sealedLogin: text('sealed_login'),
     loginExpiresAt: timestamp('login_expires_at', { withTimezone: true }),
     installedAt: timestamp('installed_at', { withTimezone: true }).notNull(),
