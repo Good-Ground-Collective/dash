@@ -5,6 +5,7 @@ import {
   missionSettingsSchema,
   type TaskMission,
 } from '#src/tasks/contracts/task-mission.ts';
+import { storedTaskChatSettingsSchema } from '#src/tasks/definitions/task-chat-settings/task-chat-settings.ts';
 import { storedTaskNetworkSchema } from '#src/tasks/definitions/task-network/task-network.ts';
 import type { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 
@@ -69,8 +70,7 @@ export class TaskRows {
       preparationObjectiveId: row.preparationObjectiveId,
       claudeTokenPinId: row.claudeTokenPinId,
       network: storedTaskNetworkSchema.parse(row.network),
-      model: row.model,
-      effort: row.effort,
+      ...storedTaskChatSettingsSchema.parse(row),
     };
   }
 
