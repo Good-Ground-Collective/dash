@@ -74,7 +74,6 @@ class TwinBenchServices {
         slots,
         states: records,
         settings: { get: async () => null },
-        capabilities,
       }),
     };
   }
@@ -139,7 +138,7 @@ describe('task services with one bench id in two workspaces', () => {
     await expect(services.check.run(proposed)).resolves.toEqual({
       status: 'pass',
       detail: null,
-      chatBlocker: null,
+      chatBlocker: undefined,
     });
   });
 });

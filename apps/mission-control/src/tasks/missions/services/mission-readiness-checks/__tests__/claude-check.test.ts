@@ -109,7 +109,7 @@ describe('LentClaudeCheck and a preparation chat', () => {
         ClaudeRun.picking(picked, ClaudeRun.standing()),
       ).resolves.toMatchObject({
         status: 'fail',
-        chatBlocker: null,
+        chatBlocker: undefined,
       });
     },
   );
@@ -139,7 +139,7 @@ describe('LentClaudeCheck and a preparation chat', () => {
       ClaudeRun.finding(ClaudeRun.standing({ headroom: 0.1 })),
     ).resolves.toMatchObject({
       status: 'warn',
-      chatBlocker: null,
+      chatBlocker: undefined,
     });
   });
 
@@ -151,5 +151,29 @@ describe('LentClaudeCheck and a preparation chat', () => {
     );
 
     expect(standingFor).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('LentClaudeCheck when the usual token can’t be looked up', () => {
+  it('keeps the picked token’s row when the usual lookup fails', async () => {
+    const standingFor = async (props: {
+      claudeTokenId?: string | undefined;
+    }) => {
+      if (props.claudeTokenId === undefined) {
+        throw new TypeError('boom');
+      }
+      return ClaudeRun.standing();
+    };
+
+    await expect(
+      new LentClaudeCheck({ tokens: { standingFor } }).run(
+        ProposedMissionFixtures.mission({ claudeTokenId: 'picked' }),
+      ),
+    ).resolves.toEqual({
+      status: 'pass',
+      detail:
+        '“Work” has 75% of its five-hour window left; resets 2026-12-24T15:00:00.000Z.',
+      chatBlocker: 'The agent’s usual Claude token could not be checked.',
+    });
   });
 });

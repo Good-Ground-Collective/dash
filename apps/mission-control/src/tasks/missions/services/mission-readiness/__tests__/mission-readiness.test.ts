@@ -9,12 +9,12 @@ import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-worksp
 
 const passing: MissionReadinessCheck = {
   id: 'claude',
-  chatNeedsAnswer: true,
+  blocksChatWhenUnanswered: true,
   run: async () => ({ status: 'pass', detail: null }),
 };
 const warning: MissionReadinessCheck = {
   id: 'bench',
-  chatNeedsAnswer: true,
+  blocksChatWhenUnanswered: true,
   run: async () => ({ status: 'warn', detail: 'Careful.' }),
 };
 
@@ -96,7 +96,7 @@ describe('CheckedMissionReadiness failing checks', () => {
     const failure = new TypeError('boom');
     const broken: MissionReadinessCheck = {
       id: 'github',
-      chatNeedsAnswer: true,
+      blocksChatWhenUnanswered: true,
       run: () => Promise.reject(failure),
     };
 
@@ -115,13 +115,28 @@ describe('CheckedMissionReadiness failing checks', () => {
       preparation: {
         ...idle,
         available: false,
-        reason: 'This check could not be run.',
+        reason: 'The GitHub check could not be run.',
       },
     });
     expect(request.log.error).toHaveBeenCalledWith(
       { err: failure, check: 'github' },
       'A mission readiness check failed to run',
     );
+  });
+
+  it.each([
+    ['bench', 'The bench check could not be run.'],
+    ['claude', 'The Claude token check could not be run.'],
+  ] as const)('names the %s check as the reason', async (id, reason) => {
+    const broken: MissionReadinessCheck = {
+      id,
+      blocksChatWhenUnanswered: true,
+      run: () => Promise.reject(new TypeError('boom')),
+    };
+
+    const report = await Readiness.of([broken]).of(request);
+
+    expect(report.preparation.reason).toBe(reason);
   });
 });
 
@@ -136,7 +151,7 @@ describe('CheckedMissionReadiness unanswered checks', () => {
   it('fails a check that has not answered after five seconds', async () => {
     const stuck: MissionReadinessCheck = {
       id: 'breakdown',
-      chatNeedsAnswer: true,
+      blocksChatWhenUnanswered: true,
       run: () => new Promise(() => {}),
     };
     const answered = vi.fn();
@@ -160,7 +175,7 @@ describe('CheckedMissionReadiness unanswered checks', () => {
       preparation: {
         ...idle,
         available: false,
-        reason: 'This check did not answer within 5 seconds.',
+        reason: 'The ticket breakdown check did not answer within 5 seconds.',
       },
     });
   });
@@ -171,7 +186,7 @@ describe('CheckedMissionReadiness unanswered checks', () => {
   ])('keeps a chat available when a check it ignores %s', async (_, run) => {
     const ignored: MissionReadinessCheck = {
       id: 'host',
-      chatNeedsAnswer: false,
+      blocksChatWhenUnanswered: false,
       run,
     };
 
@@ -188,16 +203,16 @@ describe('CheckedMissionReadiness unanswered checks', () => {
 describe('CheckedMissionReadiness preparation', () => {
   const blocked: MissionReadinessCheck = {
     id: 'github',
-    chatNeedsAnswer: true,
+    blocksChatWhenUnanswered: true,
     run: async () => ({
       status: 'fail',
       detail: 'No identity.',
       chatBlocker: 'No identity.',
     }),
   };
-  const crowded: MissionReadinessCheck = {
+  const agentless: MissionReadinessCheck = {
     id: 'bench',
-    chatNeedsAnswer: true,
+    blocksChatWhenUnanswered: true,
     run: async () => ({
       status: 'pass',
       detail: null,
@@ -206,7 +221,7 @@ describe('CheckedMissionReadiness preparation', () => {
   };
   const planning: MissionReadinessCheck = {
     id: 'breakdown',
-    chatNeedsAnswer: true,
+    blocksChatWhenUnanswered: true,
     run: async () => ({
       status: 'warn',
       detail: 'Empty.',
@@ -215,7 +230,9 @@ describe('CheckedMissionReadiness preparation', () => {
   };
 
   it('gives the first blocker in check order as the reason', async () => {
-    const report = await Readiness.of([planning, blocked, crowded]).of(request);
+    const report = await Readiness.of([planning, blocked, agentless]).of(
+      request,
+    );
 
     expect(report.preparation).toEqual({
       ...idle,
@@ -226,7 +243,7 @@ describe('CheckedMissionReadiness preparation', () => {
   });
 
   it('reports only the row of each check', async () => {
-    const report = await Readiness.of([planning, crowded]).of(request);
+    const report = await Readiness.of([planning, agentless]).of(request);
 
     expect(report.checks).toStrictEqual([
       { id: 'breakdown', status: 'warn', detail: 'Empty.' },

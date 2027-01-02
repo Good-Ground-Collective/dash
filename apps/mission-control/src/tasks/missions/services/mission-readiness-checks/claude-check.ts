@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { ClaudeTokenStanding } from '#src/agent-profiles/contracts/claude-token-standing.ts';
 import type { ClaudeTokenSelection } from '#src/agent-profiles/services/claude-token-selection/claude-token-selection.ts';
 import type {
-  MissionReadinessCheck,
+  ChatBlockingReadinessCheck,
   MissionReadinessFinding,
 } from '#src/tasks/missions/contracts/mission-readiness-check.ts';
 import type { MissionReadinessResult } from '#src/tasks/missions/contracts/mission-readiness.ts';
@@ -13,6 +13,9 @@ const lentClaudeCheckPropsSchema = z.object({
   tokens: z.custom<Pick<ClaudeTokenSelection, 'standingFor'>>(),
 });
 
+/** A token's standing always says why. */
+type ClaudeStanding = MissionReadinessResult & { detail: string };
+
 /** Under this share of the five-hour window, a mission is likely to stall before it resets. */
 const lowHeadroom = 0.2;
 
@@ -20,9 +23,9 @@ const lowHeadroom = 0.2;
 const millionths = 1_000_000;
 
 /** The person starting the mission has lent the agent a Claude token with room left to work on. A preparation chat draws on the agent's usual token, not one picked for the mission. */
-export class LentClaudeCheck implements MissionReadinessCheck {
+export class LentClaudeCheck implements ChatBlockingReadinessCheck {
   readonly id = 'claude';
-  readonly chatNeedsAnswer = true;
+  readonly blocksChatWhenUnanswered = true;
   private readonly tokens: Pick<ClaudeTokenSelection, 'standingFor'>;
 
   constructor(props: z.input<typeof lentClaudeCheckPropsSchema>) {
@@ -30,23 +33,25 @@ export class LentClaudeCheck implements MissionReadinessCheck {
   }
 
   async run(mission: ProposedMission): Promise<MissionReadinessFinding> {
-    const row = await this.standing(mission, mission.claudeTokenId);
+    const picked = this.standing(mission, mission.claudeTokenId);
     const usual =
       mission.claudeTokenId === undefined
-        ? row
-        : await this.standing(mission, undefined);
+        ? picked
+        : this.standing(mission, undefined);
 
-    return {
-      ...row,
-      chatBlocker: usual.status === 'fail' ? usual.detail : null,
-    };
+    const [row, chatBlocker] = await Promise.all([
+      picked,
+      LentClaudeCheck.chatBlocker(usual),
+    ]);
+
+    return { ...row, chatBlocker };
   }
 
   /** How `claudeTokenId` stands, or without one the agent's usual token. */
   private async standing(
     mission: ProposedMission,
     claudeTokenId: string | undefined,
-  ): Promise<MissionReadinessResult> {
+  ): Promise<ClaudeStanding> {
     const token = await this.tokens.standingFor({
       workspaceId: mission.workspaceId,
       agentProfileId: mission.agent.id,
@@ -66,7 +71,19 @@ export class LentClaudeCheck implements MissionReadinessCheck {
     return LentClaudeCheck.judged(token);
   }
 
-  private static judged(token: ClaudeTokenStanding): MissionReadinessResult {
+  /** Why the agent's usual token stops a chat, or undefined when it doesn't. A failed lookup stops one too. */
+  private static async chatBlocker(
+    usual: Promise<ClaudeStanding>,
+  ): Promise<string | undefined> {
+    try {
+      const { status, detail } = await usual;
+      return status === 'fail' ? detail : undefined;
+    } catch {
+      return 'The agent’s usual Claude token could not be checked.';
+    }
+  }
+
+  private static judged(token: ClaudeTokenStanding): ClaudeStanding {
     const reset =
       token.resetsAt === null
         ? 'no reset is due'

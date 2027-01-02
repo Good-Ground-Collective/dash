@@ -1,14 +1,8 @@
 import { ObjectiveMissionScope } from '#src/missions/services/objective-mission-scope/objective-mission-scope.ts';
 import type { HeldEpic } from '#src/objectives/contracts/held-objective.ts';
 import type { MissionObjective } from '#src/tasks/missions/contracts/mission-objective.ts';
-import type { MissionReadinessReport } from '#src/tasks/missions/contracts/mission-readiness.ts';
+import type { PreparationRepositoryChoice } from '#src/tasks/missions/contracts/preparation-repository-choice.ts';
 import { GithubIssueReference } from '#src/tasks/missions/definitions/github-issue-reference/github-issue-reference.ts';
-
-/** Where a preparation chat works, or else what to choose from. */
-export type PreparationRepositoryChoice = Pick<
-  MissionReadinessReport['preparation'],
-  'repository' | 'suggestedRepositories'
->;
 
 export interface ObjectiveRepositories {
   /**

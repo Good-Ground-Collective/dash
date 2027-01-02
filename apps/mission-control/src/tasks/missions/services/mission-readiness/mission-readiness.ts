@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { AgentProfileNotFoundError } from '#src/agent-profiles/errors.ts';
 import type { AgentProfileLookup } from '#src/agent-profiles/services/agent-profile-lookup/agent-profile-lookup.ts';
 import type {
+  ChatBlockingReadinessCheck,
   MissionReadinessCheck,
   MissionReadinessFinding,
 } from '#src/tasks/missions/contracts/mission-readiness-check.ts';
@@ -23,6 +24,14 @@ const checkedMissionReadinessPropsSchema = z.object({
 
 /** How long a check has to answer before it counts as failed. */
 const checkTimeoutMilliseconds = 5000;
+
+/** How a preparation chat's reason names a check that gave no answer. */
+const chatBlockingCheckNames = {
+  breakdown: 'ticket breakdown',
+  github: 'GitHub',
+  bench: 'bench',
+  claude: 'Claude token',
+} satisfies Record<ChatBlockingReadinessCheck['id'], string>;
 
 export interface MissionReadiness {
   /**
@@ -105,7 +114,7 @@ export class CheckedMissionReadiness implements MissionReadiness {
         resolve(
           CheckedMissionReadiness.unanswered(
             props.check,
-            `This check did not answer within ${checkTimeoutMilliseconds / 1000} seconds.`,
+            `did not answer within ${checkTimeoutMilliseconds / 1000} seconds.`,
           ),
         );
       }, checkTimeoutMilliseconds);
@@ -119,7 +128,7 @@ export class CheckedMissionReadiness implements MissionReadiness {
       );
       return CheckedMissionReadiness.unanswered(
         props.check,
-        'This check could not be run.',
+        'could not be run.',
       );
     } finally {
       clearTimeout(timer);
@@ -132,7 +141,8 @@ export class CheckedMissionReadiness implements MissionReadiness {
     findings: readonly MissionReadinessFinding[],
   ): MissionReadinessReport['preparation'] {
     const reason =
-      findings.find(({ chatBlocker }) => chatBlocker)?.chatBlocker ?? null;
+      findings.find(({ chatBlocker }) => chatBlocker !== undefined)
+        ?.chatBlocker ?? null;
     return {
       helps: findings.some(({ preparationHelps }) => preparationHelps),
       available: reason === null,
@@ -141,14 +151,17 @@ export class CheckedMissionReadiness implements MissionReadiness {
     };
   }
 
+  /** A failed row for a check that gave no answer, `failure` saying how. */
   private static unanswered(
     check: MissionReadinessCheck,
-    detail: string,
+    failure: string,
   ): MissionReadinessFinding {
     return {
       status: 'fail',
-      detail,
-      chatBlocker: check.chatNeedsAnswer ? detail : null,
+      detail: `This check ${failure}`,
+      chatBlocker: check.blocksChatWhenUnanswered
+        ? `The ${chatBlockingCheckNames[check.id]} check ${failure}`
+        : undefined,
     };
   }
 }

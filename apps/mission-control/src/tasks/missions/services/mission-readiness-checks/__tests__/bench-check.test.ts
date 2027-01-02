@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { ServicePrincipal } from '#src/auth/contracts/principal.ts';
 import type { BenchState } from '#src/benches/contracts/bench-state.ts';
@@ -219,7 +219,7 @@ describe('AgentBenchCheck and a preparation chat', () => {
     await expect(BenchRun.finding({ free: 1 })).resolves.toEqual({
       status: 'fail',
       detail: '“Desk” has 1 free slot and the mission needs 2.',
-      chatBlocker: null,
+      chatBlocker: undefined,
     });
   });
 
@@ -234,7 +234,7 @@ describe('AgentBenchCheck and a preparation chat', () => {
 
     await expect(
       BenchRun.finding({ proposed, free: 1 }),
-    ).resolves.toMatchObject({ chatBlocker: null });
+    ).resolves.toMatchObject({ chatBlocker: undefined });
   });
 
   it('stops a chat on a bench that can’t run agents and leaves the row', async () => {
@@ -245,10 +245,19 @@ describe('AgentBenchCheck and a preparation chat', () => {
     });
   });
 
+  it('reads the bench state once for the chat and the plugin', async () => {
+    const ports = ReadyBench.ports();
+    const find = vi.spyOn(ports.states, 'find');
+
+    await new AgentBenchCheck(ports).run(mission());
+
+    expect(find).toHaveBeenCalledTimes(1);
+  });
+
   it('does not require the flight-rules plugin for a chat', async () => {
     await expect(
       BenchRun.finding({ state: ReadyBench.state([]) }),
-    ).resolves.toMatchObject({ status: 'warn', chatBlocker: null });
+    ).resolves.toMatchObject({ status: 'warn', chatBlocker: undefined });
   });
 });
 

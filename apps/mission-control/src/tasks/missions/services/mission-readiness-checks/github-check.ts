@@ -4,7 +4,7 @@ import type { GithubAppInstallationGrant } from '#src/agent-profiles/contracts/g
 import type { AgentGithubGrants } from '#src/agent-profiles/services/agent-github-grants/agent-github-grants.ts';
 import type { MissionObjective } from '#src/tasks/missions/contracts/mission-objective.ts';
 import type {
-  MissionReadinessCheck,
+  ChatBlockingReadinessCheck,
   MissionReadinessFinding,
 } from '#src/tasks/missions/contracts/mission-readiness-check.ts';
 import type { MissionReadinessResult } from '#src/tasks/missions/contracts/mission-readiness.ts';
@@ -22,9 +22,9 @@ const agentGithubCheckPropsSchema = z.object({
  * objective names. For GitHub work it can also write issues, and organization projects for an
  * initiative. Whatever fails it also stops a preparation chat.
  */
-export class AgentGithubCheck implements MissionReadinessCheck {
+export class AgentGithubCheck implements ChatBlockingReadinessCheck {
   readonly id = 'github';
-  readonly chatNeedsAnswer = true;
+  readonly blocksChatWhenUnanswered = true;
   private readonly grants: AgentGithubGrants;
 
   constructor(props: z.input<typeof agentGithubCheckPropsSchema>) {
@@ -35,7 +35,7 @@ export class AgentGithubCheck implements MissionReadinessCheck {
     const result = await this.judge(mission);
 
     return result.status === 'fail'
-      ? { ...result, chatBlocker: result.detail }
+      ? { ...result, chatBlocker: result.detail ?? undefined }
       : result;
   }
 

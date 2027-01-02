@@ -129,7 +129,7 @@ export class TaskMissionsModule implements HttpModule, WorkflowModule {
         checks: [
           new TicketBreakdownCheck(props),
           new AgentGithubCheck(props),
-          new AgentBenchCheck({ ...props, capabilities }),
+          new AgentBenchCheck(props),
           new MacHostCheck({ ...props, capabilities }),
           new LentClaudeCheck(props),
         ],

@@ -102,6 +102,7 @@ class Outlined {
 describe('TicketBreakdownCheck and preparation', () => {
   const check = (cycles: string[][] = []) =>
     new TicketBreakdownCheck({ cycles: { findIn: async () => cycles } });
+
   it('warns, naming the open epic that has no tickets', async () => {
     await expect(check().run(Outlined.initiative())).resolves.toEqual({
       status: 'warn',

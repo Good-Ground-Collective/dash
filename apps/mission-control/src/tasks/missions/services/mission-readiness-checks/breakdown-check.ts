@@ -4,7 +4,7 @@ import type { HeldEpic } from '#src/objectives/contracts/held-objective.ts';
 import type { ObjectiveDependencyCycles } from '#src/objectives/services/objective-dependency-cycles/objective-dependency-cycles.ts';
 import type { MissionObjective } from '#src/tasks/missions/contracts/mission-objective.ts';
 import type {
-  MissionReadinessCheck,
+  ChatBlockingReadinessCheck,
   MissionReadinessFinding,
 } from '#src/tasks/missions/contracts/mission-readiness-check.ts';
 import type { ProposedMission } from '#src/tasks/missions/contracts/proposed-mission.ts';
@@ -14,10 +14,10 @@ const ticketBreakdownCheckPropsSchema = z.object({
   cycles: z.custom<Pick<ObjectiveDependencyCycles, 'findIn'>>(),
 });
 
-/** The objective is broken down into tickets that can be worked in some order. An open epic with none is a warning. */
-export class TicketBreakdownCheck implements MissionReadinessCheck {
+/** The objective is broken down into tickets that can be worked in some order. An open epic with none is a warning. Its findings never stop a preparation chat, but without its answer nobody knows whether preparing would help, so an unanswered check does stop one. */
+export class TicketBreakdownCheck implements ChatBlockingReadinessCheck {
   readonly id = 'breakdown';
-  readonly chatNeedsAnswer = true;
+  readonly blocksChatWhenUnanswered = true;
   private readonly cycles: Pick<ObjectiveDependencyCycles, 'findIn'>;
 
   constructor(props: z.input<typeof ticketBreakdownCheckPropsSchema>) {
