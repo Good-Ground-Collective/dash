@@ -57,6 +57,7 @@ export class InMemoryChatServices {
       }),
       images: parsed.images,
       workspaces: world.workspaces,
+      capabilities: this.capabilities,
     });
     this.benchChat = new FencedBenchTaskChat({
       tasks,
@@ -66,6 +67,7 @@ export class InMemoryChatServices {
       events,
       controls: world.missionRunControls,
       announcements,
+      sessionOptions: world.sessionOptions,
     });
     this.questionWatch = new LiveTaskQuestionWatch({
       liveEvents,

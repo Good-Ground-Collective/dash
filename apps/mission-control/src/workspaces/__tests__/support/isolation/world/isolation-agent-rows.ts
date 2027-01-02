@@ -148,6 +148,20 @@ export class IsolationAgentRows {
           role: 'owner',
           text: `${marker} transcript`,
         }),
+        rows.insert('task_session_options', {
+          taskId,
+          workspaceId,
+          models: '[]',
+          commands: JSON.stringify([
+            {
+              name: `${marker}-command`,
+              description: '',
+              argumentHint: '',
+              aliases: [],
+            },
+          ]),
+          reportedAt: '2026-01-01T00:00:00Z',
+        }),
         rows.insert('task_chat_message', {
           taskId,
           seq: 1,

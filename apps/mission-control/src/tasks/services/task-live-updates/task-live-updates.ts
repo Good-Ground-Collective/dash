@@ -7,6 +7,8 @@ import {
   taskMessageDeliveredEventType,
   type TaskMessageEditedEvent,
   taskMessageEditedEventType,
+  type TaskSessionOptionsUpdatedEvent,
+  taskSessionOptionsUpdatedEventType,
   type TaskTextDeltaEvent,
   taskTextDeltaEventType,
   type TaskThreadUpdatedEvent,
@@ -30,6 +32,8 @@ export interface TaskChatEvents {
   messagesDelivered(props: { task: Task; seqs: number[] }): void;
   /** Tells the task's workspace that the owner line numbered `seq` has new text. */
   messageEdited(props: { task: Task; seq: number }): void;
+  /** Tells the task's workspace that the models and commands of the chat were reported. Ids only. */
+  sessionOptionsUpdated(props: { task: Task }): void;
   /** Tells the task's workspace the text the agent just wrote. Nothing is stored. */
   textDelta(props: { task: Task; text: string }): void;
 }
@@ -110,6 +114,18 @@ export class PublishedTaskLiveUpdates
     };
     this.liveEvents.publish({
       type: taskMessageEditedEventType,
+      audience: { kind: 'workspace', workspaceId: props.task.workspaceId },
+      data: event,
+    });
+  }
+
+  sessionOptionsUpdated(props: { task: Task }): void {
+    const event: TaskSessionOptionsUpdatedEvent = {
+      taskId: props.task.id,
+      threadId: props.task.threadId,
+    };
+    this.liveEvents.publish({
+      type: taskSessionOptionsUpdatedEventType,
       audience: { kind: 'workspace', workspaceId: props.task.workspaceId },
       data: event,
     });

@@ -24,6 +24,10 @@ import { InMemoryPreparationChats } from '#src/tasks/__tests__/support/preparati
 import { InMemoryChatTasks } from '#src/tasks/__tests__/support/chat/in-memory-chat-tasks.ts';
 import { InMemoryTaskChatMessages } from '#src/tasks/__tests__/support/chat/in-memory-task-chat-messages.ts';
 import {
+  InMemoryTaskSessionOptions,
+  type StoredSessionOptions,
+} from '#src/tasks/__tests__/support/chat/in-memory-task-session-options.ts';
+import {
   InMemoryTaskTranscript,
   type HeldTranscriptLine,
 } from '#src/tasks/__tests__/support/chat/in-memory-task-transcript.ts';
@@ -79,6 +83,7 @@ export class InMemoryTaskWorld implements TaskWorld {
   private readonly transcriptRows: HeldTranscriptLine[] = [];
   private readonly messageRows: ChatMessage[] = [];
   private readonly imageRows: TaskImage[] = [];
+  private readonly sessionOptionRows = new Map<string, StoredSessionOptions>();
   private readonly benchSettingRows = new Map<
     string,
     StoredTaskBenchSettings
@@ -142,9 +147,17 @@ export class InMemoryTaskWorld implements TaskWorld {
     this.chatMessages = new InMemoryTaskChatMessages({
       stored: this.messageRows,
       transcript: this.transcript,
+      tasks: this.taskRows,
     });
     this.images = new InMemoryTaskImages({ stored: this.imageRows });
     this.starters = new InMemorySessionStarters({ stored: this.taskRows });
+  }
+
+  get sessionOptions(): InMemoryTaskSessionOptions {
+    return new InMemoryTaskSessionOptions({
+      tasks: this.taskRows,
+      stored: this.sessionOptionRows,
+    });
   }
 
   get preparationChats(): InMemoryPreparationChats {

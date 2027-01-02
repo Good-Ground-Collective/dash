@@ -4,6 +4,7 @@ import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 import { DrizzleAgentQuestionRepository } from '#src/questions/repositories/agent-questions/drizzle-agent-question-repository.ts';
 import { DrizzleTaskChatMessageRepository } from '#src/tasks/repositories/task-chat-messages/task-chat-message-repository.ts';
+import { DrizzleTaskSessionOptionsRepository } from '#src/tasks/repositories/task-session-options/task-session-options-repository.ts';
 import { DrizzleTaskTranscriptRepository } from '#src/tasks/repositories/task-transcript/task-transcript-repository.ts';
 import { DrizzleMissionRunControlRepository } from '#src/tasks/repositories/tasks/mission-run-control-repository.ts';
 import {
@@ -65,13 +66,15 @@ export class DrizzleTaskChatModule {
       liveEvents: props.liveEvents,
     });
 
+    const capabilities = new ReportedBenchCapabilities({
+      principals: props.principals,
+      states: new DrizzleBenchStateRepository({ database }),
+    });
+
     return {
       chatTasks,
       messages,
-      capabilities: new ReportedBenchCapabilities({
-        principals: props.principals,
-        states: new DrizzleBenchStateRepository({ database }),
-      }),
+      capabilities,
       chats: new StoredOwnedTaskChats({
         tasks,
         chatTasks,
@@ -84,6 +87,7 @@ export class DrizzleTaskChatModule {
         }),
         images: props.images,
         workspaces: props.workspaces,
+        capabilities,
       }),
       benchChat: new FencedBenchTaskChat({
         tasks,
@@ -93,6 +97,7 @@ export class DrizzleTaskChatModule {
         events,
         controls: new DrizzleMissionRunControlRepository({ database }),
         announcements,
+        sessionOptions: new DrizzleTaskSessionOptionsRepository({ database }),
       }),
       questionWatch: new LiveTaskQuestionWatch({
         liveEvents: props.liveEvents,
