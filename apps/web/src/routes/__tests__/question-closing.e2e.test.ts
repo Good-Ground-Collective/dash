@@ -45,9 +45,9 @@ const closings = [
     line: 'Already answered in Dash.',
   },
   {
-    name: 'I’m away switched off',
+    name: 'closed as away-off by an older hook',
     query: 'outcome=withdrawn&reason=away-off',
-    line: `Back to the terminal: you switched "I'm away" off.`,
+    line: 'Back to the terminal.',
   },
 ] as const;
 

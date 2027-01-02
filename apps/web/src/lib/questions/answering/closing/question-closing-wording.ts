@@ -34,7 +34,7 @@ export class QuestionClosingWording {
     };
   }
 
-  /** `agent` is who asked, as the card names them. `reason` comes with `question.closed` only. `permissionAsk` is true for a permission ask, whose withdrawal for any reason but "I'm away" off is Mission Control letting it expire, so it reads as Expired whatever this tab's clock says. */
+  /** `agent` is who asked, as the card names them. `reason` comes with `question.closed` only. `permissionAsk` is true for a permission ask, whose withdrawal for any reason but `away-off` is Mission Control letting it expire, so it reads as Expired whatever this tab's clock says. */
   static of(props: {
     closed: QuestionClosedState;
     reason: 'away-off' | 'agent' | null;
@@ -54,7 +54,7 @@ export class QuestionClosingWording {
     if (closed.outcome === 'withdrawn' && props.reason === 'away-off') {
       return {
         kind: 'away-off',
-        line: `Back to the terminal: you switched "I'm away" off.`,
+        line: 'Back to the terminal.',
         tone: 'warn',
         nobodyWaiting: true,
       };

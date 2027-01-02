@@ -1,5 +1,5 @@
 <script lang="ts">
-  import SwitchButton from '#lib/presence-ui/SwitchButton.svelte';
+  import SwitchButton from '#lib/switch-ui/SwitchButton.svelte';
   import SolidIcon from '#lib/shell/SolidIcon.svelte';
   import { LocalNetworkWording } from '#lib/tasks/local-network-wording.ts';
 

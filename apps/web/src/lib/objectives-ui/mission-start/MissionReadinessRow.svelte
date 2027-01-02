@@ -1,7 +1,7 @@
 <script lang="ts">
   import '#lib/auth-ui/auth-form.css';
   import AgentTonePill from '#lib/agents-ui/AgentTonePill.svelte';
-  import SwitchButton from '#lib/presence-ui/SwitchButton.svelte';
+  import SwitchButton from '#lib/switch-ui/SwitchButton.svelte';
   import type { MissionReadinessCheck } from '#lib/api/objective-missions/objective-mission-contracts.ts';
   import {
     MissionStartWording,

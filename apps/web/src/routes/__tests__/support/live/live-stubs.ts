@@ -8,11 +8,10 @@ import { EventStreamStub } from './event-stream-stub.ts';
 import { MentionsStub } from './mentions/mentions-stub.ts';
 import { NeedsYouDiagnosticsStub } from './needs-you-diagnostics/needs-you-diagnostics-stub.ts';
 import { NeedsYouStub } from './needs-you/needs-you-stub.ts';
-import { PresenceStub } from './presence/presence-stub.ts';
 import { ReviewPicksStub } from './review-picks/review-picks-stub.ts';
 import { SummariesStub } from './summaries/summaries-stub.ts';
 
-/** Mission Control's live pieces for `MissionControlStub`: `/events`, which `BriefingsStub`, `NeedsYouStub` and `AgentsStub` all publish on, and those three stubs themselves, with `ArtifactCommentsStub` (the comments on an artifact, also publishing on `/events`), `ArtifactLibraryStub` (the artifacts to list and open), `SummariesStub`, `PresenceStub` (also publishing on `/events`), `MentionsStub`, `NeedsYouDiagnosticsStub` and `ReviewPicksStub` beside them, the last also publishing on `/events`. */
+/** Mission Control's live pieces for `MissionControlStub`: `/events`, which `BriefingsStub`, `NeedsYouStub` and `AgentsStub` all publish on, and those three stubs themselves, with `ArtifactCommentsStub` (the comments on an artifact, also publishing on `/events`), `ArtifactLibraryStub` (the artifacts to list and open), `SummariesStub`, `MentionsStub`, `NeedsYouDiagnosticsStub` and `ReviewPicksStub` beside them, the last also publishing on `/events`. */
 export class LiveStubs {
   private readonly events = new EventStreamStub();
   private readonly briefings = new BriefingsStub({ events: this.events });
@@ -25,7 +24,6 @@ export class LiveStubs {
   });
   private readonly reviewPicks = new ReviewPicksStub({ events: this.events });
   private readonly summaries = new SummariesStub();
-  private readonly presence = new PresenceStub({ events: this.events });
   private readonly diagnostics = new NeedsYouDiagnosticsStub();
   private readonly mentions = new MentionsStub({
     dismissed: (mention) => {
@@ -78,8 +76,6 @@ export class LiveStubs {
       this.agents.serve(props);
     } else if (NeedsYouDiagnosticsStub.serves(pathname)) {
       this.diagnostics.serve(props);
-    } else if (PresenceStub.serves(pathname)) {
-      void this.presence.serve(props);
     } else if (SummariesStub.serves(pathname)) {
       void this.summaries.serve(props);
     } else if (MentionsStub.serves(pathname)) {
@@ -98,7 +94,6 @@ export class LiveStubs {
     this.reviewPicks.reset();
     this.agents.reset();
     this.summaries.reset();
-    this.presence.reset();
     this.mentions.reset();
     this.diagnostics.reset();
     this.events.drop();

@@ -51,12 +51,12 @@ describe('QuestionClosingWording', () => {
     });
   });
 
-  it('says the question went back to the terminal when I’m away was switched off', () => {
+  it('says the question went back to the terminal when an older hook closed it as away-off', () => {
     expect(
       Closing.line({ outcome: 'withdrawn', answeredIn: null }, 'away-off'),
     ).toMatchObject({
       kind: 'away-off',
-      line: `Back to the terminal: you switched "I'm away" off.`,
+      line: 'Back to the terminal.',
       tone: 'warn',
     });
   });
@@ -158,7 +158,7 @@ describe('QuestionClosingWording for a permission ask', () => {
     ).toEqual(expired);
   });
 
-  it('keeps "I’m away" off as the reason', () => {
+  it('keeps away-off as the reason', () => {
     expect(
       Permission.line({ outcome: 'withdrawn', answeredIn: null }, 'away-off'),
     ).toMatchObject({ kind: 'away-off' });

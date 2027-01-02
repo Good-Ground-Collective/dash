@@ -3,7 +3,6 @@
   import { API_BASE_URL } from '$app/env/public';
   import { HttpPasskeyAuth } from '#lib/auth/passkey-auth.ts';
   import AccountPanels from '#lib/auth-ui/AccountPanels.svelte';
-  import AwaySettings from '#lib/presence-ui/AwaySettings.svelte';
   import { RegisteredPushOptIn } from '#lib/push/push-opt-in.ts';
   import NotificationsPanel from '#lib/push-ui/NotificationsPanel.svelte';
   import SettingsPageTitle from '#lib/settings-ui/SettingsPageTitle.svelte';
@@ -29,7 +28,5 @@
 <AccountPanels viewer={data.viewer} onSignOut={signOut} />
 
 <AppearanceSettings />
-
-<AwaySettings />
 
 <NotificationsPanel {optIn} />
