@@ -281,6 +281,7 @@ const modules = new MissionControlModules({
   agentProfiles,
   benches,
   connections,
+  integrations,
   githubFeed,
   objectives,
   briefing,

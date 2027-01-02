@@ -4,6 +4,8 @@ import {
   type IntegrationRegistry,
   type OauthApp,
   type OauthSignIn,
+  type SiteApp,
+  type SiteAppEnvironment,
 } from '@dash/integrations-core';
 import {
   type GithubAppConfig,
@@ -11,7 +13,11 @@ import {
   GithubInstallations,
   GithubIntegration,
 } from '@dash/integrations-github';
-import { AtlassianOauth, JiraIntegration } from '@dash/integrations-jira';
+import {
+  AtlassianOauth,
+  JiraIntegration,
+  JiraSiteApp,
+} from '@dash/integrations-jira';
 import { request as octokitRequest } from '@octokit/request';
 
 import type {
@@ -158,5 +164,13 @@ export class IntegrationsModule {
   /** Atlassian's sign-in for one app. The caller brings the app's credentials, so the module is built without any. */
   atlassianSignIn(app: OauthApp): OauthSignIn {
     return new AtlassianOauth(app);
+  }
+
+  /** Atlassian's side of one Forge app on Jira sites. The caller brings the app's id and environment. */
+  atlassianSiteApp(app: {
+    appId: string;
+    environment: SiteAppEnvironment;
+  }): SiteApp {
+    return new JiraSiteApp(app);
   }
 }

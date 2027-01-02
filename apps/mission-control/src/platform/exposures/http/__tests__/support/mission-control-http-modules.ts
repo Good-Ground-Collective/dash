@@ -70,6 +70,7 @@ export class MissionControlHttpModules {
       connectionRepository: sources.connectionRepository,
       auth: sources.auth,
       workspaces: sources.workspaces,
+      integrations: sources.integrations,
       ...MissionControlHttpModules.features(sources),
     });
   }
