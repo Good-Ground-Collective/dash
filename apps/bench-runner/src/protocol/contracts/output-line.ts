@@ -9,6 +9,7 @@ import type { ReadyLine } from '#src/protocol/contracts/ready-line.schema.ts';
 import type { RestrictionAppliedLine } from '#src/protocol/contracts/restriction/restriction-applied-line.schema.ts';
 import type { ResultLine } from '#src/protocol/contracts/result-line.schema.ts';
 import type { SessionLine } from '#src/protocol/contracts/session-line.schema.ts';
+import type { SessionOptionsLine } from '#src/protocol/contracts/session-options/session-options-line.schema.ts';
 import type { TextDeltaLine } from '#src/protocol/contracts/chat/text-delta-line.schema.ts';
 import type { TextLine } from '#src/protocol/contracts/chat/text-line.schema.ts';
 import type { ToolLine } from '#src/protocol/contracts/chat/tool-line.schema.ts';
@@ -20,6 +21,7 @@ export type OutputLine =
   | ReadyLine
   | RestrictionAppliedLine
   | SessionLine
+  | SessionOptionsLine
   | RateLimitLine
   | PermissionWaitingLine
   | PermissionSettledLine

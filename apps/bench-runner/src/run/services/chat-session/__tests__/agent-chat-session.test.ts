@@ -149,11 +149,11 @@ describe('AgentChatSession input', () => {
       origin: { kind: 'human' },
       message: {
         content: [
-          { type: 'text', text: 'Here' },
           {
             type: 'image',
             source: { type: 'base64', media_type: 'image/png', data: 'QUJD' },
           },
+          { type: 'text', text: 'Here' },
         ],
       },
     });

@@ -1,4 +1,4 @@
-import { mkdtemp, realpath, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -22,6 +22,11 @@ export class ClaudeBench {
 
   get requests() {
     return this.installed?.api.requests ?? [];
+  }
+
+  /** The user content of each of the agent's requests, in the order of `requests`. */
+  get userContents() {
+    return this.installed?.api.userContents ?? [];
   }
 
   private get claudePath(): string {
@@ -49,6 +54,13 @@ export class ClaudeBench {
       apiUrl,
     });
     this.installed = { claude, api };
+  }
+
+  /** Gives the project a custom slash command whose prompt is `prompt`. */
+  async addCommand(name: string, prompt: string): Promise<void> {
+    const folder = path.join(this.bench.claude.work, '.claude', 'commands');
+    await mkdir(folder, { recursive: true });
+    await writeFile(path.join(folder, `${name}.md`), prompt);
   }
 
   /** Stops the API and removes the folder, when there is one. */
@@ -94,7 +106,7 @@ export class ClaudeBench {
   /** Runs one turn and returns what the agent asked the model for in it, and the session's id. */
   async turnOf(chat: ClaudeChat) {
     const before = this.requests.length;
-    const sessionId = await chat.turn('Read the file');
+    const { session_id: sessionId } = await chat.turn('Read the file');
     return { sessionId, asked: this.requests.slice(before) };
   }
 

@@ -57,6 +57,10 @@ export class AsyncChatInputQueue implements ChatInputQueue {
     resolve?.();
   }
 
+  /**
+   * The images go before the text, since Claude Code reads a slash command only from the last
+   * content block: with an image after it, `/name` would reach the model as plain text.
+   */
   private userMessage(
     message: ChatInput,
     origin: SDKMessageOrigin,
@@ -75,7 +79,7 @@ export class AsyncChatInputQueue implements ChatInputQueue {
     }));
     const userMessage: SDKUserMessage = {
       type: 'user',
-      message: { role: 'user', content: [...text, ...images] },
+      message: { role: 'user', content: [...images, ...text] },
       parent_tool_use_id: null,
       origin,
     };

@@ -59,6 +59,7 @@ export class AgentTaskRun implements TaskRun {
     this.chatBuilder = new StartLineChatBuilder({
       writer: this.props.writer,
       translator: this.props.chatTranslator,
+      sdkTranslator: this.props.translator,
       commands: this.props.commands,
       prompts: this.props.taskPrompt,
       stepMessages: this.stepMessages,
