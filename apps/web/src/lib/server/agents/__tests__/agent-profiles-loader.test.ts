@@ -114,7 +114,38 @@ describe('MissionControlAgentProfilesLoader degraded reads', () => {
         plugins: [{ id: 'flight-rules@flight-rules', selected: true }],
         benches: null,
         tokens: null,
+        jira: { kind: 'failed' },
       },
+    });
+  });
+});
+
+describe('MissionControlAgentProfilesLoader Jira', () => {
+  const answered = (jira: Response) =>
+    Visit.of({
+      answer: (path) => {
+        if (path === profilePath) return Response.json(reviewer);
+        if (path === accountsPath) return Visit.noBenches();
+        if (path === '/api/jira/agent-access') return jira;
+        return Response.json({ tokens: [] });
+      },
+    });
+
+  it('reads what agents use on each site', async () => {
+    const event = answered(Response.json({ sites: [] }));
+
+    await expect(loader.profile(event)).resolves.toMatchObject({
+      agent: {
+        jira: { kind: 'listed', list: { sites: [], installUrl: null } },
+      },
+    });
+  });
+
+  it('says a Mission Control without the list has none', async () => {
+    const event = answered(Visit.failure(404));
+
+    await expect(loader.profile(event)).resolves.toMatchObject({
+      agent: { status: 'loaded', jira: { kind: 'absent' } },
     });
   });
 });
@@ -176,7 +207,7 @@ describe('MissionControlAgentProfilesLoader plugin choices', () => {
     const page = loader.profile(event);
 
     await vi.waitFor(() => {
-      expect(event.requested).toHaveLength(4);
+      expect(event.requested).toHaveLength(5);
     });
     profile.resolve(Response.json(reviewer));
     await expect(page).resolves.toMatchObject({

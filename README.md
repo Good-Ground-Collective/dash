@@ -198,6 +198,8 @@ The same workflow asks which of the permissions Dash needs the app has in none o
 
 An agent reads and writes Jira as the Dash app, or as an Atlassian service account the workspace added, never as a person. `src/jira-agent-access` records which sites have which and is the one place to ask for an agent's login.
 
+Settings › Jira shows and changes this, and an agent's page shows it. The list, which connecting and disconnecting the app answer too, also carries `installUrl`: the app's installation link from `JIRA_APP_INSTALL_URL`, or null without it or without `JIRA_APP_ID`.
+
 An admin of the Jira site connects the app to a workspace, shown by one of their own Jira connections for the site having `ADMINISTER`. The connection is a row of `jira_app_connection`, by workspace and site, with the site's cloud id. It names no install: the site's newest install in use with that cloud id is taken, so installing the app again needs no new connection. Several workspaces can connect one install.
 
 | Route                                     | Who                  | What it does                                                                          |
@@ -462,10 +464,11 @@ Pull requests run `image-check` for each app, so a broken image fails before mer
    openssl rand -base64 32 | gh secret set DASH_FLIGHT_RULES_LOGIN_SECRET --env production
    ```
 
-   Mission Control takes the calls of the [Dash app for Jira](#dash-app-for-jira) once it knows the app's id, `ari:cloud:ecosystem::app/<uuid>`, from the app's `manifest.yml`. The id is public, so it is a variable. Without it the service is off. It needs `JIRA_TOKEN_SECRET`, which production already has. `DASH_JIRA_APP_ENVIRONMENT` is `DEVELOPMENT`, `STAGING` or `PRODUCTION`, and unset means `PRODUCTION`. The deploy passes them to Mission Control as `JIRA_APP_ID` and `JIRA_APP_ENVIRONMENT`:
+   Mission Control takes the calls of the [Dash app for Jira](#dash-app-for-jira) once it knows the app's id, `ari:cloud:ecosystem::app/<uuid>`, from the app's `manifest.yml`. The id is public, so it is a variable. Without it the service is off. It needs `JIRA_TOKEN_SECRET`, which production already has. `DASH_JIRA_APP_ENVIRONMENT` is `DEVELOPMENT`, `STAGING` or `PRODUCTION`, and unset means `PRODUCTION`. `DASH_JIRA_APP_INSTALL_URL` is the app's [installation link](apps/jira-app/README.md#one-time-steps), which Settings offers for a site without the app; it must be https, and unset means no link. The deploy passes them to Mission Control as `JIRA_APP_ID`, `JIRA_APP_ENVIRONMENT` and `JIRA_APP_INSTALL_URL`:
 
    ```sh
    gh variable set DASH_JIRA_APP_ID --env production
+   gh variable set DASH_JIRA_APP_INSTALL_URL --env production
    ```
 
    Mission Control keeps artifacts in the private `dash-artifacts` bucket (see `infra/tofu/README.md`), and refuses to start in production without it. `deploy/mission-control.yml` sets `ARTIFACT_S3_ENDPOINT`, `ARTIFACT_S3_REGION`, `ARTIFACT_S3_BUCKET` and `ARTIFACT_ORIGIN`, and the read-write key arrives as the `ARTIFACT_S3_ACCESS_KEY_ID` and `ARTIFACT_S3_SECRET_ACCESS_KEY` secrets. All six are set or none are, and outside production none means artifacts have nowhere to be stored.

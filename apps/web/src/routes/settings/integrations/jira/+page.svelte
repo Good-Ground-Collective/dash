@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { JiraSite } from '#lib/api/jira-sites/jira-site-contracts.ts';
+  import JiraAgentAccessPanel from '#lib/connections-ui/agent-access/JiraAgentAccessPanel.svelte';
   import JiraSitesPanel from '#lib/connections-ui/JiraSitesPanel.svelte';
   import JiraWebhooksPanel from '#lib/connections-ui/webhooks/JiraWebhooksPanel.svelte';
   import SettingsPageTitle from '#lib/settings-ui/SettingsPageTitle.svelte';
@@ -26,6 +27,7 @@
 </SettingsPageTitle>
 
 <JiraSitesPanel bind:sites bind:unlisted />
+<JiraAgentAccessPanel {sites} {unlisted} />
 <JiraWebhooksPanel {sites} {unlisted} />
 
 <MappingsPanel provider="jira" />

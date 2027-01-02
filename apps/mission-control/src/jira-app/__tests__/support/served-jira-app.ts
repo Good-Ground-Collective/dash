@@ -116,6 +116,7 @@ export class ServedJiraApp {
         appId: ForgeCaller.APP_ID,
         environment: 'PRODUCTION',
         tokenSecret: jiraAppTokenSecret,
+        installUrl: null,
       },
       database,
       integrations: new IntegrationsModule({ githubApp: null }),

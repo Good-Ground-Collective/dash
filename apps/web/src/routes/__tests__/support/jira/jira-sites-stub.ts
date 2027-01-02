@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
 
+import { JiraAgentAccessStub } from '#support/jira/jira-agent-access-stub.ts';
 import { JiraFollowsStub } from '#support/jira/jira-follows-stub.ts';
 import { JiraWebhooksStub } from '#support/jira/jira-webhooks-stub.ts';
 import { StubRequest } from '#support/stub-request.ts';
@@ -37,7 +38,8 @@ const webhookDeliverPath = '/__stub/jira-webhooks/deliver';
  * `revoked` is refused as rejected credentials, `nosite` as no such site, `nojira` as an
  * account with no Jira access, and `down` as Atlassian not answering. Any other token is
  * kept for the site named, on a synthetic account. The sites' follows and searches are answered by `JiraFollowsStub`. `GET /__stub/jira-sites` lists the tokens
- * browsers sent, so a test can prove what reached Mission Control. The sites' webhooks are
+ * browsers sent, so a test can prove what reached Mission Control. What agents use on the sites
+ * is `JiraAgentAccessStub`. The sites' webhooks are
  * `JiraWebhooksStub`: `GET /__stub/jira-webhooks` lists the changes asked for, and
  * `POST /__stub/jira-webhooks/deliver` delivers to the registered ones.
  */
@@ -46,6 +48,9 @@ export class JiraSitesStub {
   private posts: string[] = [];
   private readonly follows = new JiraFollowsStub();
   private readonly webhooks = new JiraWebhooksStub();
+  private readonly agentAccess = new JiraAgentAccessStub({
+    connected: () => this.held.map(({ site }) => site),
+  });
   private readonly tokens = new Map<string, string>();
 
   reset(): void {
@@ -53,6 +58,7 @@ export class JiraSitesStub {
     this.posts = [];
     this.follows.reset();
     this.webhooks.reset();
+    this.agentAccess.reset();
     this.tokens.clear();
   }
 
@@ -63,7 +69,10 @@ export class JiraSitesStub {
     url: URL;
     signedIn: boolean;
   }): Promise<boolean> {
-    if (await this.follows.serve(props)) {
+    if (
+      (await this.follows.serve(props)) ||
+      (await this.agentAccess.serve(props))
+    ) {
       return true;
     }
     if (!JiraSitesStub.handles(props.url.pathname)) {

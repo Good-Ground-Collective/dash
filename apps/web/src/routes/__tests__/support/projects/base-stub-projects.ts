@@ -15,6 +15,7 @@ export const baseStubProjects: {
   { name: 'jira-settings', port: 4347 },
   { name: 'github-guests', port: 4380 },
   { name: 'jira-follows', port: 4358 },
+  { name: 'jira-agent-access', port: 4573 },
   { name: 'github-follows', port: 4364 },
   { name: 'home', port: 4329 },
   { name: 'briefing-card', port: 4337 },

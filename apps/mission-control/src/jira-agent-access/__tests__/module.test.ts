@@ -36,6 +36,7 @@ describe('disconnecting the Jira app', () => {
           app: { installed: true, connection: null },
         }),
       ],
+      installUrl: null,
     });
     await expect(scene.installs.find('install')).resolves.toEqual(install);
   });
@@ -47,7 +48,7 @@ describe('disconnecting the Jira app', () => {
 
     const response = await scene.disconnect();
 
-    expect(response.json()).toEqual({ sites: [] });
+    expect(response.json()).toEqual({ sites: [], installUrl: null });
   });
 
   it('answers 404 with no app connected', async () => {
@@ -118,6 +119,18 @@ describe('the list of Jira sites', () => {
 });
 
 describe('the list of Jira sites and what it counts', () => {
+  it('answers the link that installs the app, after a change too', async () => {
+    const installUrl = 'https://developer.atlassian.com/console/install/abc';
+    const scene = await scenes.started({ installUrl });
+    await scene.install();
+
+    const connected = await scene.connect();
+    const listed = await scene.call({ method: 'GET' });
+
+    expect(connected.json()).toMatchObject({ installUrl });
+    expect(listed.json()).toMatchObject({ installUrl });
+  });
+
   it('shows an install of another cloud id as installed with no connection', async () => {
     const scene = await scenes.started();
     await scene.install({ cloudId: 'another' });
@@ -197,6 +210,7 @@ describe('JiraAgentAccessModule without the Jira token secret', () => {
       serviceAccountLogins: null,
       appConnections: new InMemoryJiraAppConnectionRepository(),
       appSites: null,
+      installUrl: null,
     });
     const app = await new HttpServer({
       config: { corsOrigins: [], environment: 'test', logLevel: 'silent' },
