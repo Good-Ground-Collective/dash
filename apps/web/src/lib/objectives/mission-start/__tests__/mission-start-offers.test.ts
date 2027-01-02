@@ -92,9 +92,10 @@ class Offers {
   }
 
   private static epic(status: EpicObjective['status']): EpicObjective {
-    // SAFETY: the offer reads only id, title, url, provider and status of an epic.
+    // SAFETY: the offer reads only id, connectionId, title, url, provider and status of an epic.
     return {
       id: 'E_1',
+      connectionId: 'github-orchard',
       title: 'Sync queue',
       url: 'https://github.com/Orchard/Sync/issues/41',
       provider: 'github',
@@ -106,6 +107,10 @@ class Offers {
 describe('MissionStartOffers.of', () => {
   it('branches an epic from its repository’s default branch', () => {
     expect(Offers.of({})?.baseBranch).toBe('trunk');
+  });
+
+  it('names the connection the objective is read through', () => {
+    expect(Offers.of({})?.connectionId).toBe('github-orchard');
   });
 
   it('offers nothing for a done objective', () => {

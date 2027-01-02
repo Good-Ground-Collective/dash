@@ -5,16 +5,23 @@ import type {
 } from '#lib/api/objective-missions/http-objective-mission-starts.ts';
 import {
   baseBranchSchema,
+  type MissionReadiness,
   type MissionReadinessCheck,
   ticketsInFlightSchema,
   trustedLoginSchema,
 } from '#lib/api/objective-missions/objective-mission-contracts.ts';
+import type { ObjectiveSync } from '#lib/api/objective-sync/http-objective-sync.ts';
 import { MissionRunDefaults } from '#lib/objectives/mission-start/mission-run-defaults.ts';
 import type { MissionStartOffer } from '#lib/objectives/mission-start/mission-start-offers.ts';
+import {
+  type MissionTicketSync,
+  OnceMissionTicketSync,
+} from '#lib/objectives/mission-start/mission-ticket-sync.ts';
 
 export const missionStartDraftPropsSchema = z.object({
   offer: z.custom<MissionStartOffer>(),
   starts: z.custom<ObjectiveMissionStarts>(),
+  sync: z.custom<ObjectiveSync>(),
 });
 
 export type MissionStartDraftProps = z.input<
@@ -32,7 +39,11 @@ interface ReadinessAnswer {
   key: string;
   question: number;
   checks: MissionReadinessCheck[] | null;
+  preparation: MissionReadiness['preparation'];
 }
+
+/** What the current answer says of the tickets, `unanswered` while it has no ticket row. */
+export type TicketReadiness = 'ready' | 'unready' | 'unanswered';
 
 /** The mission the person is choosing in the sheet, and whether it can start. */
 export class MissionStartDraftSvelte {
@@ -44,6 +55,7 @@ export class MissionStartDraftSvelte {
   baseBranch = $state('');
   tickets = $state<number | null>(null);
   private readonly starts: ObjectiveMissionStarts;
+  private readonly ticketSync: MissionTicketSync;
   private ticketsChosen = false;
   private asked = $state(0);
   private confirmed = $state(false);
@@ -51,9 +63,13 @@ export class MissionStartDraftSvelte {
   private answer = $state<ReadinessAnswer | null>(null);
 
   constructor(props: MissionStartDraftProps) {
-    const { offer, starts } = missionStartDraftPropsSchema.parse(props);
+    const { offer, starts, sync } = missionStartDraftPropsSchema.parse(props);
     this.offer = offer;
     this.starts = starts;
+    this.ticketSync = new OnceMissionTicketSync({
+      sync,
+      objectiveId: offer.objectiveId,
+    });
     this.logins = offer.login === null ? [] : [offer.login];
     this.baseBranch = offer.baseBranch;
     this.pickAgent(offer.agents?.[0]?.id ?? '');
@@ -88,6 +104,17 @@ export class MissionStartDraftSvelte {
 
   get checkFailed(): boolean {
     return !this.checking && this.answer?.checks === null;
+  }
+
+  /** Unready when the ticket check failed, or preparing in chat would help. */
+  get ticketReadiness(): TicketReadiness {
+    const row = this.checking
+      ? undefined
+      : this.checks.find(({ id }) => id === 'breakdown');
+    if (row === undefined) return 'unanswered';
+    return row.status === 'fail' || this.answer?.preparation?.helps === true
+      ? 'unready'
+      : 'ready';
   }
 
   /** A row for each check on screen, else the bench's alone, so a bench can be chosen without an answer. */
@@ -221,7 +248,8 @@ export class MissionStartDraftSvelte {
 
   /**
    * Asks about the current choices, withdrawing any host agreement. Only the latest question's answer
-   * counts, and this resolves `true` when that answer is this call's.
+   * counts, and this resolves `true` when that answer is this call's. The first answer that counts
+   * with unready tickets also asks for a tracker sync, without waiting for it.
    */
   async check(): Promise<boolean> {
     const { query, readinessKey: key } = this;
@@ -231,19 +259,29 @@ export class MissionStartDraftSvelte {
     this.asked = question;
     this.confirmed = false;
 
-    let checks: MissionReadinessCheck[] | null = null;
+    let report: MissionReadiness | null = null;
     try {
-      const report = await this.starts.missionReadiness({
+      report = await this.starts.missionReadiness({
         id: this.offer.objectiveId,
         query,
       });
-      checks = report.checks;
     } catch (error) {
       console.warn(`Mission Control did not check readiness: ${String(error)}`);
     }
 
     if (this.asked !== question) return false;
-    this.answer = { key, question, checks };
+    this.answer = {
+      key,
+      question,
+      checks: report?.checks ?? null,
+      preparation: report?.preparation,
+    };
+    if (this.ticketReadiness === 'unready') void this.ticketSync.ask();
     return true;
+  }
+
+  /** Asks again, as after a tracker sync, unless the tickets are answered as ready. */
+  async checkUnlessTicketsReady(): Promise<void> {
+    if (this.ticketReadiness !== 'ready') await this.check();
   }
 }

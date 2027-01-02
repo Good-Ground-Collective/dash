@@ -116,6 +116,12 @@ export const missionReadinessCheckSchema = z.object({
 export const missionReadinessSchema = z.object({
   ready: z.boolean(),
   checks: z.array(missionReadinessCheckSchema),
+  preparation: z
+    .object({ helps: z.boolean() })
+    .optional()
+    .describe(
+      'Whether preparing in chat would help. Older Mission Control leaves it out.',
+    ),
 });
 
 export type MissionCover = z.infer<typeof missionCoverSchema>;

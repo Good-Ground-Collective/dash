@@ -13,6 +13,9 @@ const readinessSchema = z.enum([
   'host-blocked',
   'bench-warning',
   'bench-failing',
+  'no-tickets',
+  'unsynced-dependencies',
+  'empty-epic',
 ]);
 export type ReadinessScenario = z.infer<typeof readinessSchema>;
 const startSchema = z.enum(['ok', 'running', 'refused', 'needs-mac']);
@@ -25,8 +28,11 @@ interface Reply {
 /**
  * Mission Control's `GET /objectives/:id/mission/readiness` and
  * `POST /objectives/:id/mission/start`. Hooks:
- * `POST /objectives/__stub/readiness?name=ready|warning|failing|host|host-blocked|bench-warning|bench-failing`
- * picks the checks, `&marked=` naming the work a `host` answer finds marked for a Mac host,
+ * `POST /objectives/__stub/readiness?name=ready|warning|failing|host|host-blocked|bench-warning|bench-failing|no-tickets|unsynced-dependencies|empty-epic`
+ * picks the checks, `&marked=` naming the work a `host` answer finds marked for a Mac host. The last
+ * three change the ticket row: `no-tickets` fails it as a server without `preparation` does,
+ * `unsynced-dependencies` warns with nothing to prepare and `empty-epic` warns with
+ * preparation helping.
  * `__stub/mission-start?name=ok|running|refused|needs-mac` how a start is answered, and
  * `GET /objectives/__stub/mission-starts` what was asked and started. A start of work marked for a
  * host that doesn't confirm it is refused whatever `name` says.
@@ -137,17 +143,41 @@ export class ObjectivesMissionStartStub {
     return { id: 'bench', status: 'pass', detail: null };
   }
 
+  private breakdownCheck() {
+    if (this.readiness === 'no-tickets') {
+      const detail = 'There are no tickets to work.';
+      return { id: 'breakdown', status: 'fail', detail };
+    }
+    if (this.readiness === 'unsynced-dependencies') {
+      const detail = 'Some dependencies are not synced.';
+      return { id: 'breakdown', status: 'warn', detail };
+    }
+    if (this.readiness === 'empty-epic') {
+      const detail = 'An open epic has no tickets.';
+      return { id: 'breakdown', status: 'warn', detail };
+    }
+    return { id: 'breakdown', status: 'pass', detail: null };
+  }
+
+  private preparation() {
+    if (this.readiness === 'unsynced-dependencies') return { helps: false };
+    if (this.readiness === 'empty-epic') return { helps: true };
+    return undefined;
+  }
+
   private report() {
     const failing = this.readiness === 'failing';
     const blocked =
       failing ||
+      this.readiness === 'no-tickets' ||
       this.readiness === 'host-blocked' ||
       this.readiness === 'bench-failing';
     const resetsAt = new Date(Date.now() + 2 * 60 * 60_000).toISOString();
     return {
       ready: !blocked,
+      preparation: this.preparation(),
       checks: [
-        { id: 'breakdown', status: 'pass', detail: null },
+        this.breakdownCheck(),
         failing
           ? {
               id: 'github',

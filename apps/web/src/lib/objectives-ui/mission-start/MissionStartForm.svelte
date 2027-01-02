@@ -9,9 +9,13 @@
   import MissionRunSettings from '#lib/objectives-ui/mission-start/MissionRunSettings.svelte';
   import LocalNetworkRow from '#lib/tasks-ui/LocalNetworkRow.svelte';
   import { HttpObjectiveMissionStarts } from '#lib/api/objective-missions/http-objective-mission-starts.ts';
+  import { HttpObjectiveSync } from '#lib/api/objective-sync/http-objective-sync.ts';
+  import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
+  import { LiveFeedRefresh } from '#lib/live/live-feed-refresh.ts';
   import { MissionStartDraftSvelte } from '#lib/objectives/mission-start/mission-start-draft.svelte.ts';
   import type { MissionStartOffer } from '#lib/objectives/mission-start/mission-start-offers.ts';
   import { MissionStartWording } from '#lib/objectives/mission-start/mission-start-wording.ts';
+  import { ObjectivesLiveEvents } from '#lib/objectives/objectives-live-events.ts';
   import { tick, untrack } from 'svelte';
 
   let {
@@ -31,8 +35,10 @@
       new MissionStartDraftSvelte({
         offer,
         starts: HttpObjectiveMissionStarts.inBrowser({ baseUrl: API_BASE_URL }),
+        sync: HttpObjectiveSync.inBrowser({ baseUrl: API_BASE_URL }),
       }),
   );
+  const liveEvents = getLiveEventStream();
   const readinessKey = $derived(draft.readinessKey);
   let starting = $state(false);
   /** A refusal left over from an earlier opening of the sheet is not this form's to show. */
@@ -42,6 +48,14 @@
   $effect(() => {
     if (readinessKey !== null) untrack(() => void draft.check());
   });
+
+  $effect(() =>
+    new LiveFeedRefresh({
+      stream: liveEvents,
+      definitions: [ObjectivesLiveEvents.syncedFor(draft.offer.connectionId)],
+      refresh: () => draft.checkUnlessTicketsReady(),
+    }).start(),
+  );
 
   const host = $derived({
     confirmed: draft.hostConfirmed,

@@ -1,115 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ObjectiveMissionStarts } from '#lib/api/objective-missions/http-objective-mission-starts.ts';
-import type {
-  MissionReadiness,
-  StartedMission,
-} from '#lib/api/objective-missions/objective-mission-contracts.ts';
-import type { AgentProfile } from '#lib/api/agent-profiles/agent-profile-contracts.ts';
-import { MissionStartDraftSvelte } from '#lib/objectives/mission-start/mission-start-draft.svelte.ts';
-import type { MissionStartOffer } from '#lib/objectives/mission-start/mission-start-offers.ts';
-
-/** A draft for Goodie, whose bench list holds only Mini, for a person whose default is Studio. */
-class Drafts {
-  static goodie(
-    starts: ObjectiveMissionStarts = new SilentStarts(),
-  ): MissionStartDraftSvelte {
-    const goodie: AgentProfile = {
-      id: 'goodie',
-      name: 'Goodie',
-      persona: '',
-      personaEnabled: false,
-      plugins: [],
-      benches: [{ benchId: 'mini', benchName: 'Mini', isDefault: true }],
-      githubApp: null,
-      archivedAt: null,
-    };
-    const offer: MissionStartOffer = {
-      objectiveId: 'E_1',
-      kind: 'epic',
-      title: 'Sync queue',
-      initiativeTitle: null,
-      trackerUrl: 'https://github.com/orchard/sync/issues/41',
-      provider: 'github',
-      agents: [goodie],
-      tokens: null,
-      benches: { defaultBenchId: 'studio', benches: [] },
-      login: null,
-      baseBranch: 'main',
-    };
-    return new MissionStartDraftSvelte({ offer, starts });
-  }
-}
-
-/** Mission Control that these cases never reach. */
-class SilentStarts implements ObjectiveMissionStarts {
-  missionReadiness(): Promise<MissionReadiness> {
-    return Promise.reject(new Error('readiness was asked'));
-  }
-
-  startMission(): Promise<StartedMission> {
-    return Promise.reject(new Error('a mission was started'));
-  }
-}
-
-/** Mission Control answering each readiness question only when a case says so. */
-class HeldStarts implements ObjectiveMissionStarts {
-  readonly questions: PromiseWithResolvers<MissionReadiness>[] = [];
-
-  missionReadiness(): Promise<MissionReadiness> {
-    const question = Promise.withResolvers<MissionReadiness>();
-    this.questions.push(question);
-    return question.promise;
-  }
-
-  startMission(): Promise<StartedMission> {
-    return Promise.reject(new Error('a mission was started'));
-  }
-
-  answer(question: number, status: 'pass' | 'fail'): void {
-    this.questions[question]?.resolve({
-      ready: status === 'pass',
-      checks: [{ id: 'github', status, detail: null }],
-    });
-  }
-
-  /** Answers with a `host` check, `warn` being a mission marked for a Mac host. */
-  answerHost(
-    question: number,
-    status: 'pass' | 'warn' | 'fail',
-    marked = 'acme/app#7',
-  ): void {
-    this.questions[question]?.resolve({
-      ready: status !== 'fail',
-      checks: [
-        {
-          id: 'host',
-          status,
-          detail:
-            status === 'pass' ? null : `Marked for a Mac host: ${marked}.`,
-        },
-      ],
-    });
-  }
-}
-
-/** A draft with a reviewer, whose first readiness question was answered with a `host` check. */
-class HostDrafts {
-  static async answered(status: 'pass' | 'warn' | 'fail') {
-    const starts = new HeldStarts();
-    const draft = Drafts.goodie(starts);
-    draft.addLogin('ada');
-    const asked = draft.check();
-    starts.answerHost(0, status);
-    await asked;
-    return { draft, starts };
-  }
-
-  static async confirmed() {
-    const held = await HostDrafts.answered('warn');
-    held.draft.confirmHost(true);
-    return held;
-  }
-}
+import {
+  Drafts,
+  HeldStarts,
+  HostDrafts,
+  TicketDrafts,
+} from '#lib/objectives/mission-start/__tests__/support/mission-start-drafts.ts';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -370,5 +265,100 @@ describe('MissionStartDraftSvelte.localNetwork without an answer', () => {
     expect(draft.checking).toBe(true);
     expect(draft.offersLocalNetwork).toBe(false);
     expect(draft.localNetwork).toBe(false);
+  });
+});
+
+describe('MissionStartDraftSvelte.ticketReadiness', () => {
+  it.each([
+    { status: 'fail', helps: undefined, readiness: 'unready' },
+    { status: 'fail', helps: false, readiness: 'unready' },
+    { status: 'warn', helps: true, readiness: 'unready' },
+    { status: 'pass', helps: true, readiness: 'unready' },
+    { status: 'warn', helps: false, readiness: 'ready' },
+    { status: 'warn', helps: undefined, readiness: 'ready' },
+    { status: 'pass', helps: false, readiness: 'ready' },
+    { status: 'pass', helps: undefined, readiness: 'ready' },
+  ] as const)(
+    'reads a $status ticket check with helps $helps as $readiness',
+    async ({ status, helps, readiness }) => {
+      const { draft, sync } = await TicketDrafts.answered(status, helps);
+
+      expect(draft.ticketReadiness).toBe(readiness);
+      expect(sync.asked).toEqual(readiness === 'unready' ? ['E_1'] : []);
+    },
+  );
+
+  it('is unanswered, asking for no sync, after a failed check', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { draft, starts, sync } = TicketDrafts.held();
+    const asked = draft.check();
+
+    starts.questions[0]?.reject(new Error('down'));
+    await asked;
+
+    expect(draft.ticketReadiness).toBe('unanswered');
+    expect(sync.asked).toEqual([]);
+  });
+});
+
+describe('MissionStartDraftSvelte tracker sync', () => {
+  it('is asked for once, however often the tickets are answered unready', async () => {
+    const { draft, starts, sync } = await TicketDrafts.answered('fail');
+
+    const asked = draft.check();
+    starts.answerTickets(1, 'fail');
+    await asked;
+
+    expect(sync.asked).toEqual(['E_1']);
+  });
+});
+
+describe('MissionStartDraftSvelte.checkUnlessTicketsReady', () => {
+  it('asks again while the tickets are unready', async () => {
+    const { draft, starts } = await TicketDrafts.answered('fail');
+
+    void draft.checkUnlessTicketsReady();
+
+    expect(starts.questions).toHaveLength(2);
+  });
+
+  it('asks again while the first question is still in flight', () => {
+    const { draft, starts } = TicketDrafts.held();
+    void draft.check();
+
+    void draft.checkUnlessTicketsReady();
+
+    expect(starts.questions).toHaveLength(2);
+  });
+
+  it('asks again after a failed check', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { draft, starts } = TicketDrafts.held();
+    const asked = draft.check();
+    starts.questions[0]?.reject(new Error('down'));
+    await asked;
+
+    void draft.checkUnlessTicketsReady();
+
+    expect(starts.questions).toHaveLength(2);
+  });
+
+  it('leaves ready tickets and their host confirmation alone', async () => {
+    const { draft, starts } = TicketDrafts.held();
+    const asked = draft.check();
+    starts.questions[0]?.resolve({
+      ready: true,
+      checks: [
+        { id: 'breakdown', status: 'pass', detail: null },
+        { id: 'host', status: 'warn', detail: null },
+      ],
+    });
+    await asked;
+    draft.confirmHost(true);
+
+    await draft.checkUnlessTicketsReady();
+
+    expect(starts.questions).toHaveLength(1);
+    expect(draft.hostConfirmed).toBe(true);
   });
 });

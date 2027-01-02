@@ -147,6 +147,10 @@ export class MissionStartDriver {
     return this.page.getByRole('dialog');
   }
 
+  ticketRow(): Locator {
+    return this.sheet().locator('[data-check="breakdown"]');
+  }
+
   hostRow(): Locator {
     return this.sheet().locator('[data-check="host"]');
   }
