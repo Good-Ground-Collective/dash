@@ -77,7 +77,7 @@ If the server did not start, an agent looks once for the tools, then publishes w
 
 ## Questions routed to Dash
 
-Every Claude Code session asks its questions in Dash, with nothing to switch on. The `PreToolUse` hook for `AskUserQuestion` sends them there; the [package README](../../packages/hooks/README.md#sending-a-plain-askuserquestion-to-dash) has the rules and a table of the cases.
+Every Claude Code session asks its questions in Dash whenever it can, with nothing to switch on. The `PreToolUse` hook for `AskUserQuestion` sends them there; the [package README](../../packages/hooks/README.md#sending-a-plain-askuserquestion-to-dash) has the rules and a table of the cases.
 
 - **Turned away.** When the session's Dash tool server is running and mail can be delivered (configured and not refused, even while Dash is unreachable), the hook denies the call and tells the agent to ask with `ask_human`.
 - **Without those.** An orchestrator session (`session.json` with `{"role": "orchestrator"}` in the session's mailbox folder) has its question held for Dash. Any other session gets the terminal dialog at once. A held question's `timeout` in `hooks/hooks.json` is 3600 seconds, and the hook withdraws it a few seconds before that so the terminal dialog appears instead.
