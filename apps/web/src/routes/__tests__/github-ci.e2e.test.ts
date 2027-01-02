@@ -16,8 +16,18 @@ class Ci {
     );
   }
 
+  /** Opens the CI tab and waits for hydration, before which a click does nothing. */
+  static async open(): Promise<void> {
+    await page.goto('/github?tab=ci');
+    await page.waitForLoadState('networkidle');
+  }
+
   static tile(name: string): ReturnType<Page['getByRole']> {
     return page.getByRole('button', { name: new RegExp(`^${name}`, 'u') });
+  }
+
+  static square(name: string): ReturnType<Page['getByRole']> {
+    return page.getByRole('button', { name });
   }
 
   static group(name: string): ReturnType<Page['getByRole']> {
@@ -120,10 +130,8 @@ test('no line of a release row starts with a separator dot, however narrow the s
 
 test('a failing square opens the job and restores focus when closed', async () => {
   await Ci.scenario('ci-states');
-  await page.goto('/github?tab=ci');
-  const square = page.getByRole('button', {
-    name: 'acme-labs/web: Deploy to Staging failing',
-  });
+  await Ci.open();
+  const square = Ci.square('acme-labs/web: Deploy to Staging failing');
   await square.click();
   const modal = page.getByRole('dialog', { name: 'Deploy to Staging' });
   await expect(modal).toBeVisible();
@@ -139,7 +147,7 @@ test('a failing square opens the job and restores focus when closed', async () =
 
 test('the tiles open their lists, with how long unwatched checks have failed', async () => {
   await Ci.scenario('ci-states');
-  await page.goto('/github?tab=ci');
+  await Ci.open();
 
   const tile = Ci.tile('Not watched, failing');
   await tile.click();
@@ -180,10 +188,8 @@ test('shows permission failures and other checks without logs', async () => {
       body: JSON.stringify({ code: 'CHECK_LOGS_FORBIDDEN' }),
     });
   });
-  await page.goto('/github?tab=ci');
-  await page
-    .getByRole('button', { name: 'acme-labs/web: Deploy to Staging failing' })
-    .click();
+  await Ci.open();
+  await Ci.square('acme-labs/web: Deploy to Staging failing').click();
   await expect(page.getByRole('dialog')).toContainText(
     "Dash can't read logs for this repo",
   );
@@ -196,9 +202,7 @@ test('shows permission failures and other checks without logs', async () => {
       body: JSON.stringify({ code: 'CHECK_LOGS_RATE_LIMITED' }),
     });
   });
-  await page
-    .getByRole('button', { name: 'acme-labs/web: Deploy to Staging failing' })
-    .click();
+  await Ci.square('acme-labs/web: Deploy to Staging failing').click();
   await expect(page.getByRole('dialog')).toContainText(
     'GitHub is rate-limiting Dash; try again shortly',
   );
@@ -242,7 +246,7 @@ test('an account filter shows only that account’s branches', async () => {
 test('on a phone the CI tab keeps tiles two by two, tappable squares and full-width sheets', async () => {
   await Ci.scenario('many-repos');
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/github?tab=ci');
+  await Ci.open();
 
   expect(await Ci.overflow()).toBeLessThanOrEqual(0);
 
@@ -303,10 +307,8 @@ test('the CI tab shows the 101st of the 110 default branches the many-repos stub
 test('the failure modal stays usable on a phone', async () => {
   await Ci.scenario('ci-states');
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/github?tab=ci');
-  await page
-    .getByRole('button', { name: 'acme-labs/web: Deploy to Staging failing' })
-    .click();
+  await Ci.open();
+  await Ci.square('acme-labs/web: Deploy to Staging failing').click();
   const modal = page.getByRole('dialog', { name: 'Deploy to Staging' });
   await expect(modal).toContainText('Deployment failed');
   await expect(modal).toContainText('Deploy the site');
