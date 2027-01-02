@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { BenchChatSettingsCases } from '#src/tasks/__tests__/support/cases/chat-settings/bench-chat-settings-cases.ts';
 import { TranscriptLines } from '#src/tasks/__tests__/support/chat/transcript-lines.ts';
 import {
   BenchTasksHarness,
@@ -326,3 +327,5 @@ describe('the chat routes of a bench that lost the chat or never held it', () =>
     });
   });
 });
+
+BenchChatSettingsCases.define(() => ({ harness, desk }));

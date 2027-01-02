@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { ChatSettingsRouteCases } from '#src/tasks/__tests__/support/cases/chat-settings/chat-settings-route-cases.ts';
 import {
   BenchTasksHarness,
   type PairedBench,
@@ -248,3 +249,5 @@ describe('GET …/messages take', () => {
     expect(unknown.statusCode).toBe(400);
   });
 });
+
+ChatSettingsRouteCases.define(() => ({ harness, deskId }));

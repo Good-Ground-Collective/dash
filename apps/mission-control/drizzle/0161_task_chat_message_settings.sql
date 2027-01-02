@@ -1,0 +1,1 @@
+ALTER TABLE "task_chat_message" ADD COLUMN "settings" jsonb;

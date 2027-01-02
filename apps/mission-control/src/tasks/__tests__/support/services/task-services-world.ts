@@ -131,6 +131,7 @@ export class TaskServicesWorld {
       questions: new SessionTaskQuestions({ questions: this.questions }),
       images: this.images.owned,
       workspaces: this.world.workspaces,
+      capabilities: this.capableBenches,
     });
     this.benchChat = new FencedBenchTaskChat({
       tasks,

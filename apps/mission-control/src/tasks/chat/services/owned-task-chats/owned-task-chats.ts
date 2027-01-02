@@ -1,13 +1,19 @@
 import { z } from 'zod';
 
+import { TaskBenchNoChatSettingsError } from '#src/tasks/chat/errors.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
 import type { TranscriptEntry } from '#src/tasks/contracts/task-transcript.ts';
 import type { TaskRequester } from '#src/tasks/contracts/task-requester.ts';
+import type { ChatMessageSettings } from '#src/tasks/definitions/task-chat-settings/task-chat-settings.ts';
 import {
   TaskMessageAlreadyTakenError,
   TaskMessageNotFoundError,
   TaskNotFoundError,
 } from '#src/tasks/errors.ts';
+import {
+  type ChatSettingsSupport,
+  ReportedChatSettingsSupport,
+} from '#src/tasks/chat/services/chat-settings-support/chat-settings-support.ts';
 import {
   type OpenTaskChatLookup,
   RepositoryOpenTaskChatLookup,
@@ -15,6 +21,7 @@ import {
 import type { TaskChatMessageRepository } from '#src/tasks/repositories/task-chat-messages/task-chat-message-repository.ts';
 import type { TaskTranscriptRepository } from '#src/tasks/repositories/task-transcript/task-transcript-repository.ts';
 import type { ChatTaskRepository } from '#src/tasks/repositories/tasks/chat-task-repository.ts';
+import type { BenchCapabilities } from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
 import type { TaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
 import type { TaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
 import type { OwnedTaskImages } from '#src/tasks/images/services/owned-task-images/owned-task-images.ts';
@@ -45,16 +52,18 @@ const storedOwnedTaskChatsPropsSchema = z.object({
   questions: z.custom<TaskQuestions>(),
   images: z.custom<Pick<OwnedTaskImages, 'check'>>(),
   workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
+  capabilities: z.custom<BenchCapabilities>(),
 });
 
 export interface OwnedTaskChats {
-  /** Says something in a chat of the workspace: the line joins the transcript with its author, and the message waits for the bench until it acknowledges it. A `resumable` chat is queued again, to run on its starter's Claude token. Rejects with `TaskNotFoundError` for a task that is not of the workspace, with `TaskNotChatError` for one that is not a chat, with `TaskAlreadyEndedError` for a chat that ended, with `TaskStarterLeftError` when someone else writes after the starter left, and with `TaskImageRefusedError` for more than 4 images or one not uploaded for this chat. */
+  /** Says something in a chat of the workspace: the line joins the transcript with its author, and the message waits for the bench until it acknowledges it. `settings` travels with the message and changes the model and effort the chat holds. A `resumable` chat is queued again, to run on its starter's Claude token; the listeners hear of it, as they do when only its model or effort changed. Rejects with `TaskNotFoundError` for a task that is not of the workspace, with `TaskNotChatError` for one that is not a chat, with `TaskAlreadyEndedError` for a chat that ended, with `TaskStarterLeftError` when someone else writes after the starter left, with `TaskBenchNoChatSettingsError` for settings the chat's bench does not take, and with `TaskImageRefusedError` for more than 4 images or one not uploaded for this chat. */
   send(
     props: TaskRequester & {
       taskId: string;
       text: string;
       imageIds: string[];
       sendNow: boolean;
+      settings?: ChatMessageSettings | undefined;
     },
   ): Promise<TranscriptEntry>;
   /**
@@ -95,6 +104,7 @@ export interface OwnedTaskChats {
 /** A member's side of a chat. Every call but `interrupt` is scoped to their active workspace: another one's task is "not found", never "forbidden". */
 export class StoredOwnedTaskChats implements OwnedTaskChats {
   private readonly tasks: Pick<TaskRepository, 'find'>;
+  private readonly chatSettings: ChatSettingsSupport;
   private readonly openChats: OpenTaskChatLookup;
   private readonly chatTasks: Pick<
     ChatTaskRepository,
@@ -123,6 +133,7 @@ export class StoredOwnedTaskChats implements OwnedTaskChats {
     this.questions = parsed.questions;
     this.images = parsed.images;
     this.starter = new WorkspaceTaskStarterPresence(parsed);
+    this.chatSettings = new ReportedChatSettingsSupport(parsed);
   }
 
   async send(
@@ -131,6 +142,7 @@ export class StoredOwnedTaskChats implements OwnedTaskChats {
       text: string;
       imageIds: string[];
       sendNow: boolean;
+      settings?: ChatMessageSettings | undefined;
     },
   ): Promise<TranscriptEntry> {
     const task = await this.openChats.find(props);
@@ -139,6 +151,12 @@ export class StoredOwnedTaskChats implements OwnedTaskChats {
       askingUserId: props.userId,
       workspaceId: task.workspaceId,
     });
+    if (
+      props.settings !== undefined &&
+      !(await this.chatSettings.takenBy(task))
+    ) {
+      throw new TaskBenchNoChatSettingsError();
+    }
     await this.images.check({
       workspaceId: task.workspaceId,
       taskId: task.id,
@@ -146,13 +164,14 @@ export class StoredOwnedTaskChats implements OwnedTaskChats {
     });
     const now = new Date();
 
-    const { entry } = await this.messages.recordMessage({
+    const { entry, chatChanged } = await this.messages.recordMessage({
       workspaceId: task.workspaceId,
       taskId: task.id,
       authorUserId: props.userId,
       text: props.text,
       imageIds: props.imageIds,
       sendNow: props.sendNow,
+      settings: props.settings,
       now,
     });
 
@@ -160,8 +179,16 @@ export class StoredOwnedTaskChats implements OwnedTaskChats {
       workspaceId: task.workspaceId,
       taskId: task.id,
     });
-    if (queued !== null) {
-      await this.announcements.announce({ task: queued, now });
+    const changed =
+      queued ??
+      (chatChanged
+        ? await this.tasks.find({
+            workspaceId: task.workspaceId,
+            taskId: task.id,
+          })
+        : null);
+    if (changed !== null) {
+      await this.announcements.announce({ task: changed, now });
     }
     this.events.transcriptUpdated({ task, seq: entry.seq });
     return entry;
