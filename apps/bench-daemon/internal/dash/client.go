@@ -66,6 +66,13 @@ func TooLarge(err error) bool {
 	return errors.As(err, &status) && status.Status == http.StatusRequestEntityTooLarge
 }
 
+// NotFound is true when Dash answered 404, as it does for a route it does not
+// have.
+func NotFound(err error) bool {
+	var status *StatusError
+	return errors.As(err, &status) && status.Status == http.StatusNotFound
+}
+
 // ContentMissing is true when Dash answered a mailbox batch with a 409: an
 // envelope names content it does not hold, which is no fault of the batch, so
 // the sender keeps its files and sends them again after uploading.

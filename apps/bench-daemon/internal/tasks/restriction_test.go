@@ -36,6 +36,7 @@ const (
 	unconfirmedDone        = "unconfirmed-done"
 	unconfirmedIdle        = "unconfirmed-idle"
 	unconfirmedUnknown     = "unconfirmed-unknown-line"
+	unconfirmedOptions     = "unconfirmed-session-options"
 	unconfirmedGarbage     = "unconfirmed-garbage"
 	unconfirmedFailed      = "unconfirmed-failed"
 	unconfirmedUntilCancel = "unconfirmed-until-cancel"
@@ -127,6 +128,9 @@ func runRestrictedBehaviour(behaviour, start string, stdin *bufio.Reader, out, t
 		line(done)
 	case unconfirmedIdle:
 		line(idle)
+	case unconfirmedOptions:
+		line(`{"type":"session.options","models":[],"commands":[]}`)
+		line(done)
 	case unconfirmedUnknown:
 		line(`{"type":"future.thing","anything":true}`)
 	case unconfirmedGarbage:
@@ -343,6 +347,9 @@ func wantNothingFromTheRunner(t *testing.T, b *bench, taskID string) {
 	if transcript := b.server.ChatTranscript(taskID); len(transcript) != 0 {
 		t.Errorf("transcript = %+v, want none", transcript)
 	}
+	if options := b.server.ChatSessionOptions(taskID); len(options) != 0 {
+		t.Errorf("session options = %+v, want none", options)
+	}
 }
 
 func TestSupervisorFailsARestrictedRunItsRunnerDoesNotConfirm(t *testing.T) {
@@ -359,6 +366,7 @@ func TestSupervisorFailsARestrictedRunItsRunnerDoesNotConfirm(t *testing.T) {
 		{unconfirmedDone, ""},
 		{unconfirmedIdle, ""},
 		{unconfirmedUnknown, ""},
+		{unconfirmedOptions, ""},
 		{unconfirmedGarbage, ""},
 		{unconfirmedFailed, "claude is too old for [redacted]"},
 	}

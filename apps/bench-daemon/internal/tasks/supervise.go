@@ -132,6 +132,7 @@ func (t *taskRun) handle(ctx context.Context, runner runnerProcess, event lineEv
 		if t.adoptSession(line.SessionID) {
 			t.sessionID = line.SessionID
 		}
+		t.relay.note(line)
 		t.remember(ctx, sessionRunning)
 		t.update(ctx, runner, stateRunning, nil)
 	case rateLimitLine:

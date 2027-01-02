@@ -14,6 +14,8 @@ type olderDash struct {
 	hideChats bool
 	// ignoreTake answers every waiting message, whatever a read's take names.
 	ignoreTake bool
+	// noSessionOptions answers 404 to a report of a chat's session options.
+	noSessionOptions bool
 }
 
 func (o olderDash) urgentOnly(query url.Values) bool {

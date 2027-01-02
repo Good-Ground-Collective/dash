@@ -6,6 +6,11 @@ package tasks
 func (t *taskRun) masked(line any) any {
 	t.adoptRefreshedMasking()
 	switch line := line.(type) {
+	case sessionLine:
+		line.Model = t.secrets.Redact(line.Model)
+		return line
+	case sessionOptionsLine:
+		return line.masked(t.secrets)
 	case textDeltaLine:
 		line.Text = t.streamed.Next(line.Text)
 		return line

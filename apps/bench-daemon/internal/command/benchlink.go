@@ -152,6 +152,14 @@ func (l benchLink) ReportDeltas(ctx context.Context, taskID, claimID, text strin
 	return l.client.ReportDeltas(ctx, l.benchID, key, taskID, claimID, text)
 }
 
+func (l benchLink) ReportSessionOptions(ctx context.Context, taskID, claimID string, options dash.SessionOptions) error {
+	key, err := l.key(ctx)
+	if err != nil {
+		return err
+	}
+	return l.client.ReportSessionOptions(ctx, l.benchID, key, taskID, claimID, options)
+}
+
 func (l benchLink) FetchTaskImage(ctx context.Context, taskID, claimID, sha256 string) (dash.TaskImage, error) {
 	key, err := l.key(ctx)
 	if err != nil {

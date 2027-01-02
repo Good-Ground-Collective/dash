@@ -3,7 +3,9 @@ package dash_test
 import (
 	"bytes"
 	"errors"
+	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -230,5 +232,55 @@ func TestClientListsTheOpenChatsWithTheirStatesInTheOffers(t *testing.T) {
 	hidden, err := held.client.FetchTasks(t.Context(), chatBench, chatKey)
 	if err != nil || hidden.Chats != nil {
 		t.Errorf("FetchTasks() from a Dash that lists no chats = %v chats %v, want no list at all", err, hidden.Chats)
+	}
+}
+
+func TestClientReportsAChatsSessionOptionsWithoutEscapingThemForHTML(t *testing.T) {
+	var method, path, body string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		received, _ := io.ReadAll(r.Body)
+		method, path, body = r.Method, r.URL.Path, string(received)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	t.Cleanup(server.Close)
+	client, err := dash.New(server.URL, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = client.ReportSessionOptions(t.Context(), chatBench, chatKey, "task-1", "claim-1", dash.SessionOptions{
+		Models:   []dash.SessionModel{{ID: "opus", Name: "Opus", EffortLevels: []string{}}},
+		Commands: []dash.SessionCommand{{Name: "greet", Description: "a & b", ArgumentHint: "<name>", Aliases: []string{}}},
+	})
+	if err != nil {
+		t.Fatalf("ReportSessionOptions() failed: %v", err)
+	}
+
+	if want := "PUT /api/benches/bench-1/tasks/task-1/session-options"; method+" "+path != want {
+		t.Errorf("request = %s %s, want %s", method, path, want)
+	}
+	want := `{"claimId":"claim-1","models":[{"id":"opus","name":"Opus","effortLevels":[]}],` +
+		`"commands":[{"name":"greet","description":"a & b","argumentHint":"<name>","aliases":[]}],"currentModel":null}` + "\n"
+	if diff := cmp.Diff(want, body); diff != "" {
+		t.Errorf("body (-want +got):\n%s", diff)
+	}
+}
+
+func TestClientTellsApartTheRefusalsOfASessionOptionsReport(t *testing.T) {
+	held := holdChat(t)
+	options := dash.SessionOptions{Models: []dash.SessionModel{}, Commands: []dash.SessionCommand{}}
+	report := func(claimID string, options dash.SessionOptions) error {
+		return held.client.ReportSessionOptions(t.Context(), chatBench, chatKey, held.chat, claimID, options)
+	}
+
+	if err := report("another-claim", options); !errors.Is(err, dash.ErrTaskLeaseLost) {
+		t.Errorf("ReportSessionOptions() under another claim = %v, want ErrTaskLeaseLost", err)
+	}
+	if err := report(held.claimID, dash.SessionOptions{}); !dash.RefusedAsInvalid(err) || dash.NotFound(err) {
+		t.Errorf("ReportSessionOptions() with null lists = %v, want it refused as invalid", err)
+	}
+	held.server.LackSessionOptions(true)
+	if err := report(held.claimID, options); !dash.NotFound(err) {
+		t.Errorf("ReportSessionOptions() to a Dash without the route = %v, want not found", err)
 	}
 }

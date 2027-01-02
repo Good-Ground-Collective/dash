@@ -78,6 +78,10 @@ func (l dashLink) ReportDeltas(ctx context.Context, taskID, claimID, text string
 	return l.client.ReportDeltas(ctx, testBenchID, testKey, taskID, claimID, text)
 }
 
+func (l dashLink) ReportSessionOptions(ctx context.Context, taskID, claimID string, options dash.SessionOptions) error {
+	return l.client.ReportSessionOptions(ctx, testBenchID, testKey, taskID, claimID, options)
+}
+
 func (l dashLink) FetchTaskImage(ctx context.Context, taskID, claimID, sha256 string) (dash.TaskImage, error) {
 	return l.client.FetchTaskImage(ctx, testBenchID, testKey, taskID, claimID, sha256)
 }

@@ -73,15 +73,6 @@ func (s *transcriptSender) settle(count int) {
 	s.waiting = s.waiting[min(count, len(s.waiting)):]
 }
 
-func (s *transcriptSender) isClosing() bool {
-	select {
-	case <-s.relay.closed:
-		return true
-	default:
-		return false
-	}
-}
-
 // run sends the lines as they come, until the relay has finished and nothing
 // waits, or the daemon stops. ctx is the daemon's, not the relay's.
 func (s *transcriptSender) run(ctx context.Context) {
@@ -111,7 +102,7 @@ func (s *transcriptSender) run(ctx context.Context) {
 			closingFailures = 0
 			continue
 		}
-		if s.isClosing() {
+		if s.relay.isClosing() {
 			closingFailures++
 		}
 		if closingFailures >= resultAttempts {
