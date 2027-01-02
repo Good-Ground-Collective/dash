@@ -45,6 +45,10 @@ interface StubCommand {
 const isolatedClaudePropsSchema = z.object({
   claudePath: z.string().describe('The Claude Code binary to run.'),
   root: z.string().describe('An empty folder that holds everything it reads.'),
+  apiUrl: z
+    .url()
+    .default('http://127.0.0.1:9')
+    .describe('The Messages API it calls; by default one that never answers.'),
 });
 
 /**
@@ -64,14 +68,14 @@ export class IsolatedClaude {
 
   /** The whole environment of the binary, which inherits nothing. */
   get env() {
-    const { root } = this.props;
+    const { root, apiUrl } = this.props;
     const bin = [path.dirname(process.execPath), '/usr/bin', '/bin'];
     return {
       PATH: bin.join(path.delimiter),
       HOME: path.join(root, 'home'),
       CLAUDE_CONFIG_DIR: path.join(root, 'config'),
       ANTHROPIC_API_KEY: 'fake-api-key',
-      ANTHROPIC_BASE_URL: 'http://127.0.0.1:9',
+      ANTHROPIC_BASE_URL: apiUrl,
       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
       DISABLE_AUTOUPDATER: '1',
     };

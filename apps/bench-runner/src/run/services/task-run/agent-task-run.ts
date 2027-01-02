@@ -18,13 +18,9 @@ import {
 } from '#src/run/errors.ts';
 import type { SessionObserver } from '#src/run/services/session-observer/session-observer.ts';
 import { SdkSessionObserver } from '#src/run/services/session-observer/sdk-session-observer.ts';
-import { AsyncChatInputQueue } from '#src/run/services/chat-input-queue/async-chat-input-queue.ts';
-import type { ChatInputQueue } from '#src/run/services/chat-input-queue/chat-input-queue.ts';
-import { AgentChatSession } from '#src/run/services/chat-session/agent-chat-session.ts';
+import type { ChatBuilder } from '#src/run/services/chat-builder/chat-builder.ts';
+import { StartLineChatBuilder } from '#src/run/services/chat-builder/start-line-chat-builder.ts';
 import type { ChatSession } from '#src/run/services/chat-session/chat-session.ts';
-import { FlightRulesMissionControls } from '#src/run/services/mission-controls/flight-rules-mission-controls.ts';
-import { FlightRulesMissionKeeper } from '#src/run/services/mission-keeper/flight-rules-mission-keeper.ts';
-import type { MissionKeeper } from '#src/run/services/mission-keeper/mission-keeper.ts';
 import { LineRestrictionConfirmation } from '#src/run/services/restriction-confirmation/line-restriction-confirmation.ts';
 import type { RestrictionConfirmation } from '#src/run/services/restriction-confirmation/restriction-confirmation.ts';
 import { RunAbort } from '#src/run/services/run-abort/run-abort.ts';
@@ -46,6 +42,7 @@ export class AgentTaskRun implements TaskRun {
   private readonly runOptions: AgentRunOptions;
   private readonly restriction: RestrictionConfirmation;
   private readonly stepMessages: StepMessages;
+  private readonly chatBuilder: ChatBuilder;
   private publishing = false;
   private chat: ChatSession | null = null;
 
@@ -59,6 +56,13 @@ export class AgentTaskRun implements TaskRun {
       writer: this.props.writer,
     });
     this.sessionObserver = new SdkSessionObserver(this.props);
+    this.chatBuilder = new StartLineChatBuilder({
+      writer: this.props.writer,
+      translator: this.props.chatTranslator,
+      commands: this.props.commands,
+      prompts: this.props.taskPrompt,
+      stepMessages: this.stepMessages,
+    });
     this.runOptions = new SdkAgentRunOptions({
       stepMessages: this.stepMessages,
       taskPrompt: this.props.taskPrompt,
@@ -144,69 +148,10 @@ export class AgentTaskRun implements TaskRun {
     return parsed.data;
   }
 
-  /** The session of a chat run, with the owner's controls when it is a mission chat. */
   private chatServices(start: StartLine, facts: SessionFacts) {
-    if (start.kind !== 'chat') {
-      return { chat: null, controls: null };
-    }
-    const queue = new AsyncChatInputQueue();
-    const keeper = this.missionKeeper(start, queue);
-    const chat = this.chatSession(start, queue, keeper);
-    if (keeper === null || start.mission === undefined) {
-      return { chat, controls: null };
-    }
-    const controls = new FlightRulesMissionControls({
-      mission: start.mission,
-      cwd: start.cwd,
-      commands: this.props.commands,
-      keeper,
-      writer: this.props.writer,
-      sessionId: () => facts.sessionId ?? start.resumeSessionId,
-      commandTimeoutMs: runnerConfig.missionCommandTimeoutMs,
-    });
-    return { chat, controls };
-  }
-
-  private chatSession(
-    start: StartLine,
-    queue: ChatInputQueue,
-    mission: MissionKeeper | null,
-  ): ChatSession {
-    return new AgentChatSession({
-      writer: this.props.writer,
-      translator: this.props.chatTranslator,
-      queue,
-      mission,
-      stepMessages: this.stepMessages,
-      deltaIntervalMs: runnerConfig.textDeltaIntervalMs,
-      idleTimeoutMs: start.idleTimeoutMs ?? runnerConfig.defaultIdleTimeoutMs,
-      first:
-        start.resumeSessionId === undefined
-          ? { text: start.question, images: [] }
-          : null,
-    });
-  }
-
-  private missionKeeper(
-    start: StartLine,
-    queue: ChatInputQueue,
-  ): MissionKeeper | null {
-    if (start.mission === undefined) {
-      return null;
-    }
-    return new FlightRulesMissionKeeper({
-      mission: start.mission,
-      cwd: start.cwd,
-      commands: this.props.commands,
-      queue,
-      prompts: this.props.taskPrompt,
-      writer: this.props.writer,
-      statusTimeoutMs: runnerConfig.missionStatusTimeoutMs,
-      statusMaxBytes: runnerConfig.missionStatusMaxBytes,
-      minDelayMs: runnerConfig.missionBackoffMinMs,
-      maxDelayMs: runnerConfig.missionBackoffMaxMs,
-      stopLimitMs: runnerConfig.missionStopLimitMs,
-    });
+    return start.kind === 'chat'
+      ? this.chatBuilder.build(start, facts)
+      : { chat: null, controls: null };
   }
 
   private async work(
@@ -237,7 +182,7 @@ export class AgentTaskRun implements TaskRun {
 
       const run = { start, abort, facts };
       if (this.chat !== null) {
-        const options = this.runOptions.chat(run);
+        const options = this.chat.startOptions(this.runOptions.chat(run));
         this.restriction.assertApplied(start, options);
         const query = this.props.query({ prompt: this.chat.prompt(), options });
         this.restriction.confirm(start, options);

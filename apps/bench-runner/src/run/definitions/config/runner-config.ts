@@ -13,6 +13,7 @@ export const runnerConfig = {
   artifactContentLimitBytes: 2 * 1024 * 1024,
   permissionDeadlineMarginMs: 30_000,
   stepMessagesTimeoutMs: 3_000,
+  chatSettingsTimeoutMs: 2_000,
   textDeltaIntervalMs: 150,
   toolInputLimitBytes: 16 * 1024,
   textLimitBytes: 64 * 1024,

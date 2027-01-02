@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { startBoxedSchema } from '#src/protocol/contracts/boxed/start-boxed.schema.ts';
+import { lenientEffortLevelSchema } from '#src/protocol/contracts/settings/effort-level.schema.ts';
 import { startAgentSchema } from '#src/protocol/contracts/start-agent.schema.ts';
 import { startRestrictionSchema } from '#src/protocol/contracts/restriction/start-restriction.schema.ts';
 import { startMissionSchema } from '#src/protocol/contracts/mission/start-mission.schema.ts';
@@ -52,6 +53,7 @@ const startFieldsSchema = z.object({
     .describe('How long one permission prompt may wait'),
   claudePath: z.string().min(1).describe('Absolute path of the claude binary'),
   model: z.string().min(1).optional().describe('Model override'),
+  effort: lenientEffortLevelSchema.describe('Effort override'),
   kind: z
     .enum(['research', 'chat'])
     .optional()

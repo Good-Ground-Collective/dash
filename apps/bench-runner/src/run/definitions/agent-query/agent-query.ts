@@ -6,7 +6,10 @@ import type {
 } from '@anthropic-ai/claude-agent-sdk/core';
 
 /** What the runner uses of the object `query()` returns. */
-export type AgentQueryHandle = Pick<Query, 'interrupt'> &
+export type AgentQueryHandle = Pick<
+  Query,
+  'interrupt' | 'setModel' | 'applyFlagSettings'
+> &
   AsyncIterable<SDKMessage>;
 
 /** The SDK's `query()`, reduced to what the runner calls. */

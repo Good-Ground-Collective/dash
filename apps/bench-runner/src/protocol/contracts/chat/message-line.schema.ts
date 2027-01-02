@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { messageSettingsSchema } from '#src/protocol/contracts/settings/message-settings.schema.ts';
+
 export const imageMediaTypes = [
   'image/png',
   'image/jpeg',
@@ -31,6 +33,9 @@ export const messageLineSchema = z
       .boolean()
       .default(false)
       .describe('Whether the session reads this at once, not after its step'),
+    settings: messageSettingsSchema
+      .optional()
+      .describe('Model and effort to change to before this is delivered'),
   })
   .refine((line) => line.text.length > 0 || line.images.length > 0, {
     message: 'A message needs text or at least one image',

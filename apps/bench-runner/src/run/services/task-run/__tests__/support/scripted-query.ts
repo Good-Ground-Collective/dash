@@ -16,6 +16,10 @@ const streamSchema = z.custom<AsyncIterable<SDKUserMessage>>(
   (prompt) => Symbol.asyncIterator in Object(prompt),
 );
 
+/** A change of model or effort the runner made on the session. */
+export type SettingsCall =
+  { model: string | undefined } | { effortLevel: string | null | undefined };
+
 export type ScriptStep =
   | { yield: SDKMessage }
   | { yieldAfterAbort: SDKMessage }
@@ -28,6 +32,18 @@ export type ScriptStep =
   | { hang: true }
   | { throw: string };
 
+const scriptedQueryPropsSchema = z.object({
+  steps: z.custom<ScriptStep[]>().describe('The script the session plays.'),
+  interruptError: z
+    .string()
+    .optional()
+    .describe('What an interrupt is rejected with; absent means it succeeds.'),
+  onSettings: z
+    .custom<(call: SettingsCall) => Promise<void>>()
+    .default(() => () => Promise.resolve())
+    .describe('How the session answers a change; by default at once.'),
+});
+
 /** A stand-in for the SDK's `query()` that plays a script and honours the abort controller. */
 export class ScriptedQuery {
   readonly calls: {
@@ -37,16 +53,23 @@ export class ScriptedQuery {
   readonly decisions: PermissionResult[] = [];
   readonly userMessages: SDKUserMessage[] = [];
   interrupts = 0;
+  /** How many messages had been read when each interrupt reached the SDK. */
+  readonly readAtInterrupts: number[] = [];
+  readonly settingsCalls: SettingsCall[] = [];
   private readonly interrupted = Promise.withResolvers<void>();
   private permits = 0;
   private readonly waiters: (() => void)[] = [];
   private drain: Promise<void> | null = null;
   private readonly steps: ScriptStep[];
   private readonly interruptError: string | undefined;
+  private readonly onSettings: (call: SettingsCall) => Promise<void>;
 
-  constructor(props: { steps: ScriptStep[]; interruptError?: string }) {
-    this.steps = props.steps;
-    this.interruptError = props.interruptError;
+  constructor(props: z.input<typeof scriptedQueryPropsSchema>) {
+    const { steps, interruptError, onSettings } =
+      scriptedQueryPropsSchema.parse(props);
+    this.steps = steps;
+    this.interruptError = interruptError;
+    this.onSettings = onSettings;
   }
 
   /** Lets a script waiting on `awaitRelease` go on; each call frees one such step. */
@@ -74,13 +97,22 @@ export class ScriptedQuery {
       [Symbol.asyncIterator]: () => this.play(params),
       interrupt: () => {
         this.interrupts += 1;
+        this.readAtInterrupts.push(this.userMessages.length);
         this.interrupted.resolve();
         return this.interruptError === undefined
           ? Promise.resolve(undefined)
           : Promise.reject(new Error(this.interruptError));
       },
+      setModel: (model) => this.settingsCall({ model }),
+      applyFlagSettings: ({ effortLevel }) =>
+        this.settingsCall({ effortLevel }),
     };
   };
+
+  private settingsCall(call: SettingsCall): Promise<void> {
+    this.settingsCalls.push(call);
+    return this.onSettings(call);
+  }
 
   private async *play(params: {
     prompt: string | AsyncIterable<SDKUserMessage>;
