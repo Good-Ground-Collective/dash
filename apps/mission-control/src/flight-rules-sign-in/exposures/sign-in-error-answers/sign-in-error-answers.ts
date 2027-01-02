@@ -23,7 +23,7 @@ interface ErrorAnswer {
   message: string;
 }
 
-export interface SignInErrorAnswering {
+export interface SignInErrorAnswers {
   /** Answers a person's browser with a short plain text page. */
   page(error: Error, request: FastifyRequest, reply: FastifyReply): void;
   /** Answers a program with JSON that carries a `code`. */
@@ -35,7 +35,7 @@ export interface SignInErrorAnswering {
  * which can quote a request, so these log only class names and statuses, and no refusal.
  * No answer repeats anything the caller sent.
  */
-export class SignInErrorAnswers implements SignInErrorAnswering {
+export class RedactingSignInErrorAnswers implements SignInErrorAnswers {
   readonly page = (
     error: Error,
     request: FastifyRequest,

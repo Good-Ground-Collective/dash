@@ -20,6 +20,11 @@ export const signInPublicUrl = 'https://dash.test/mc';
 
 export const signInPath = '/oauth/flight-rules/atlassian';
 
+export const signInPrivateHeaders = {
+  'cache-control': 'no-store',
+  'referrer-policy': 'no-referrer',
+};
+
 export const callerVerifier = 'caller-verifier-'.padEnd(43, 'v');
 
 export const callerChallenge = createHash('sha256')
@@ -51,6 +56,7 @@ export class ServedSignIn {
     if (this.app !== undefined) {
       return this.app;
     }
+
     const module = new FlightRulesSignInModule({
       settings: this.settings,
       publicUrl: signInPublicUrl,
@@ -61,6 +67,7 @@ export class ServedSignIn {
         },
       },
     });
+
     this.app = await new HttpServer({
       config: { corsOrigins: [], environment: 'test', logLevel: 'trace' },
       modules: [module],

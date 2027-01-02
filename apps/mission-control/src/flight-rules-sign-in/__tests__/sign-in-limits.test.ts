@@ -3,12 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   atlassianCode,
   ServedSignIn,
+  signInPrivateHeaders,
 } from '#src/flight-rules-sign-in/__tests__/support/served-sign-in.ts';
-
-const privateHeaders = {
-  'cache-control': 'no-store',
-  'referrer-policy': 'no-referrer',
-};
 
 let served = new ServedSignIn();
 
@@ -36,7 +32,7 @@ describe('the flight-rules sign-in limits', () => {
 
     expect(refused.statusCode).toBe(429);
     expect(refused.headers['retry-after']).toBe('45');
-    expect(refused.headers).toMatchObject(privateHeaders);
+    expect(refused.headers).toMatchObject(signInPrivateHeaders);
     vi.advanceTimersByTime(45_000);
     expect((await served.start()).statusCode).toBe(302);
   });

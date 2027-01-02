@@ -7,8 +7,8 @@ import {
   signInTokenRequestSchema,
 } from '#src/flight-rules-sign-in/contracts/sign-in-requests.ts';
 import {
-  type SignInErrorAnswering,
-  SignInErrorAnswers,
+  RedactingSignInErrorAnswers,
+  type SignInErrorAnswers,
 } from '#src/flight-rules-sign-in/exposures/sign-in-error-answers/sign-in-error-answers.ts';
 import type { SignInFlow } from '#src/flight-rules-sign-in/services/sign-in-flow/sign-in-flow.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
@@ -24,7 +24,8 @@ const signInRoutesPropsSchema = z.object({ flow: z.custom<SignInFlow>() });
  */
 export class SignInRoutes {
   private readonly flow: SignInFlow;
-  private readonly answers: SignInErrorAnswering = new SignInErrorAnswers();
+  private readonly answers: SignInErrorAnswers =
+    new RedactingSignInErrorAnswers();
 
   constructor(props: z.input<typeof signInRoutesPropsSchema>) {
     this.flow = signInRoutesPropsSchema.parse(props).flow;

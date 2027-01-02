@@ -12,7 +12,7 @@ const secret = 'one-time-code-value';
 
 const addressSchema = z.object({ port: z.number() });
 
-const requestLine = `GET /oauth/flight-rules/atlassian/callback?code=${secret} HTTP/1.1\r\nHost: dash.test\r\n`;
+const requestLine = `GET /unserved?code=${secret} HTTP/1.1\r\nHost: dash.test\r\n`;
 
 /** A listening server logging at `trace`, and what it logged. */
 class ListeningServer {

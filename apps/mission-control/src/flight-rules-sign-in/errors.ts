@@ -38,8 +38,11 @@ export class AtlassianUnavailableError extends Error {
   readonly code = 'ATLASSIAN_UNAVAILABLE';
   readonly failure: { errorName: string; status: number | undefined };
 
-  constructor(failure: Error & { status?: number }) {
+  constructor(props: { failure: Error & { status?: number } }) {
     super('Atlassian is unavailable. Start the sign-in again.');
-    this.failure = { errorName: failure.name, status: failure.status };
+    this.failure = {
+      errorName: props.failure.name,
+      status: props.failure.status,
+    };
   }
 }

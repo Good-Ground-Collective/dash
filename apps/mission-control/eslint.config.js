@@ -224,6 +224,15 @@ const sameWorkspaceLinkTests = [
   'src/workspaces/__tests__/same-workspace-links.integration.test.ts',
 ];
 
+/**
+ * Cover the sign-in limits and what the sign-in logs, both over the whole served module, so each is
+ * named for that behaviour and not after one source file.
+ */
+const signInBehaviourTests = [
+  'src/flight-rules-sign-in/__tests__/sign-in-limits.test.ts',
+  'src/flight-rules-sign-in/__tests__/sign-in-logs.test.ts',
+];
+
 export default [
   ...config,
   {
@@ -311,6 +320,12 @@ export default [
   },
   {
     files: [needsYouWorkspaceTest],
+    rules: {
+      'preflight/test-file-naming': ['error', { matchSource: 'off' }],
+    },
+  },
+  {
+    files: signInBehaviourTests,
     rules: {
       'preflight/test-file-naming': ['error', { matchSource: 'off' }],
     },

@@ -129,9 +129,12 @@ export class AtlassianSignInFlow implements SignInFlow {
 
     const grant = await this.exchange({ code, nonce });
     if (grant.refreshToken === null || grant.accessTokenExpiresAt === null) {
-      throw new AtlassianUnavailableError(
-        new SignInAnswerUnexpectedError({ provider: 'jira', status: 200 }),
-      );
+      throw new AtlassianUnavailableError({
+        failure: new SignInAnswerUnexpectedError({
+          provider: 'jira',
+          status: 200,
+        }),
+      });
     }
 
     return {
@@ -166,7 +169,7 @@ export class AtlassianSignInFlow implements SignInFlow {
         error instanceof SignInUnreachableError ||
         error instanceof SignInAnswerUnexpectedError
       ) {
-        throw new AtlassianUnavailableError(error);
+        throw new AtlassianUnavailableError({ failure: error });
       }
       throw error;
     }

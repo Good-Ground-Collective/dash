@@ -19,6 +19,7 @@ import {
   callerVerifier,
   ServedSignIn,
   signInPath,
+  signInPrivateHeaders,
   signInPublicUrl,
   signInSettings,
 } from '#src/flight-rules-sign-in/__tests__/support/served-sign-in.ts';
@@ -28,11 +29,6 @@ const refusal = {
   statusCode: 400,
   code: 'SIGN_IN_REFUSED',
   message: 'This sign-in was refused.',
-};
-
-const privateHeaders = {
-  'cache-control': 'no-store',
-  'referrer-policy': 'no-referrer',
 };
 
 const scopes = [
@@ -70,6 +66,13 @@ describe('the flight-rules sign-in', () => {
     const ticket = ServedSignIn.parameter(returned.headers.location, 'ticket');
     const answer = await served.token({ ticket });
 
+    const login = new SealedSignInLogin({
+      secret: signInSettings.loginSecret,
+    }).open({
+      login: answer.json<{ login: string }>().login,
+      verifier: callerVerifier,
+    });
+
     expect(started.statusCode).toBe(302);
     expect(started.headers.location).toContain(atlassianAuthorizeAddress);
     expect(served.atlassian.app).toEqual({
@@ -85,12 +88,6 @@ describe('the flight-rules sign-in', () => {
       expiresAt: '2030-01-01T00:00:00.000Z',
       scope: 'offline_access read:jira-work',
       login: expect.any(String),
-    });
-    const login = new SealedSignInLogin({
-      secret: signInSettings.loginSecret,
-    }).open({
-      login: answer.json<{ login: string }>().login,
-      verifier: callerVerifier,
     });
     expect(login).toMatchObject({
       appId: signInSettings.clientId,
@@ -142,7 +139,7 @@ describe('the flight-rules sign-in in the browser', () => {
     expect(response.body).toBe('This sign-in was refused.\n');
     expect(response.headers['content-type']).toContain('text/plain');
     expect(response.headers.location).toBeUndefined();
-    expect(response.headers).toMatchObject(privateHeaders);
+    expect(response.headers).toMatchObject(signInPrivateHeaders);
   });
 
   it('shows a plain page and no redirect for a state it did not sign', async () => {
@@ -220,7 +217,7 @@ describe('the flight-rules sign-in token refusals', () => {
 
     expect(replayed.statusCode).toBe(400);
     expect(replayed.json()).toEqual(refusal);
-    expect(replayed.headers).toMatchObject(privateHeaders);
+    expect(replayed.headers).toMatchObject(signInPrivateHeaders);
   });
 });
 
@@ -239,7 +236,7 @@ describe('the flight-rules sign-in when Atlassian or the request fails', () => {
 
     expect(response.statusCode).toBe(502);
     expect(response.json()).toMatchObject({ code: 'ATLASSIAN_UNAVAILABLE' });
-    expect(response.headers).toMatchObject(privateHeaders);
+    expect(response.headers).toMatchObject(signInPrivateHeaders);
     expect(served.atlassian.exchanges).toHaveLength(1);
   });
 
@@ -272,7 +269,7 @@ describe('the flight-rules sign-in when Atlassian or the request fails', () => {
 
       expect(response.statusCode).toBe(status);
       expect(response.json()).toMatchObject({ code: 'INVALID_REQUEST' });
-      expect(response.headers).toMatchObject(privateHeaders);
+      expect(response.headers).toMatchObject(signInPrivateHeaders);
     },
   );
 });

@@ -245,6 +245,8 @@ The limits are counted in memory, for all callers together, because behind the p
 
 Only a valid call counts: a `callback` needs a `state` that Dash signed, and a `POST /token` needs a ticket and its verifier. A call that gets a 429 counts toward no limit.
 
+The limits are shared, and anyone can make valid calls of their own. A flood of them suspends the sign-in for everyone until the window passes.
+
 ### GitHub App permissions and events
 
 The GitHub App's settings are changed by hand, under Developer settings › GitHub Apps › Permissions & events. A webhook does nothing until the App subscribes to it, and a new or raised permission takes effect in an installation only once that installation's owner approves it in their installation settings. Mission Control then reads the new levels as soon as GitHub reports the approval.
