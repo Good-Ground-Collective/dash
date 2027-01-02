@@ -69,7 +69,10 @@ export class StoredJiraAgentSiteList implements JiraAgentSiteList {
     const { problem } = JiraAppStandings.of(install);
 
     const appWorks = connection !== null && problem === null;
-    const accountWorks = account !== null && account.broken === null;
+    const accountWorks =
+      account !== null &&
+      account.broken === null &&
+      this.props.serviceAccounts.secretOpens(account);
     const access = StoredJiraAgentSiteList.access({
       appWorks,
       accountWorks,

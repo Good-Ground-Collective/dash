@@ -1,16 +1,18 @@
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
-import { jiraServiceAccountParamsSchema } from '#src/connections/contracts/jira-service-accounts/jira-service-accounts.ts';
 import type { ConnectionAccess } from '#src/connections/services/connection-access/connection-access.ts';
-import { jiraAgentSitesSchema } from '#src/jira-agent-access/contracts/jira-agent-access.ts';
+import {
+  jiraAgentSiteParamsSchema,
+  jiraAgentSitesSchema,
+} from '#src/jira-agent-access/contracts/jira-agent-access.ts';
 import type { JiraAgentSiteList } from '#src/jira-agent-access/services/jira-agent-site-list/jira-agent-site-list.ts';
 import type { JiraAppConnecting } from '#src/jira-agent-access/services/jira-app-connecting/jira-app-connecting.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 const response = { 200: jiraAgentSitesSchema };
-const schema = { params: jiraServiceAccountParamsSchema, response };
+const schema = { params: jiraAgentSiteParamsSchema, response };
 
 const jiraAgentAccessRoutesPropsSchema = z.object({
   sites: z.custom<JiraAgentSiteList>(),

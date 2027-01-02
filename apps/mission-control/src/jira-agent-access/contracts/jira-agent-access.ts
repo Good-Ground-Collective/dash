@@ -2,6 +2,7 @@ import { sitePermissionSchema } from '@dash/integrations-core';
 import { z } from 'zod';
 
 import { jiraServiceAccountSchema } from '#src/connections/contracts/jira-service-accounts/jira-service-accounts.ts';
+import { jiraSiteAddressSchema } from '#src/connections/contracts/jira-sites.ts';
 
 /** Why an agent gets no login on a site. */
 export const jiraAgentNoLoginReasonSchema = z.enum([
@@ -22,6 +23,10 @@ export const jiraAppProblemSchema = jiraAgentNoLoginReasonSchema.extract([
   'app-login-expired',
 ]);
 
+export const jiraAgentSiteParamsSchema = z.object({
+  site: jiraSiteAddressSchema.describe('A Jira site, by its address.'),
+});
+
 export const jiraAgentAccessKindSchema = z.enum(['app', 'service-account']);
 
 export const jiraAgentSiteSchema = z.strictObject({
@@ -32,14 +37,14 @@ export const jiraAgentSiteSchema = z.strictObject({
   access: z
     .enum(['none', ...jiraAgentAccessKindSchema.options])
     .describe(
-      'Which of the two agents’ logins come from: the app while it works, otherwise a service account that is not broken, otherwise whichever is there, the app first.',
+      'Which of the two agents’ logins come from: the app while it works, otherwise a service account that is not broken and whose stored secret still opens, otherwise whichever is there, the app first.',
     ),
   working: z.boolean().describe('False when the site is not connected.'),
   app: z.strictObject({
     installed: z
       .boolean()
       .describe(
-        'Whether the app is installed on the site, with or without a connection.',
+        'With a connection, whether an install with the connection’s cloud id is in use. Without one, whether any install in use is at this address, whatever its cloud id, so connecting can still answer that the app is not installed.',
       ),
     connection: z
       .strictObject({

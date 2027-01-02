@@ -20,6 +20,8 @@ import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-worksp
 
 const scenes = new JiraAgentAccessRouteScenes();
 const site = { provider: 'jira', site: fakeJiraSite };
+const secondToken = 'synthetic-second-token';
+const refused = new SiteCredentialsRejectedError(site);
 
 beforeEach(() => {
   ConnectionsHarness.freezeClock();
@@ -88,6 +90,59 @@ describe('connecting the Jira app', () => {
       message: expect.stringContaining('your own Jira connection'),
     });
   });
+});
+
+describe('connecting the Jira app with two connections of one’s own', () => {
+  it.each([
+    {
+      answers: 'one refused and one an admin’s',
+      admins: [secondToken],
+      refusals: [[fakeJiraToken, refused]] as const,
+      status: 200,
+      body: {},
+    },
+    {
+      answers: 'one no admin and one unanswered',
+      admins: [],
+      refusals: [[secondToken, new SiteUnavailableError(site)]] as const,
+      status: 502,
+      body: { code: 'JIRA_APP_UNAVAILABLE' },
+    },
+    {
+      answers: 'one refused and one no admin',
+      admins: [],
+      refusals: [[fakeJiraToken, refused]] as const,
+      status: 403,
+      body: { message: expect.stringContaining('isn’t an admin') },
+    },
+  ])(
+    'answers $status with $answers',
+    async ({ admins, refusals, status, body }) => {
+      const scene = await scenes.installed();
+      await scene.harness.jiraSiteVault.hold({
+        userId: adaId,
+        workspaceId: foundingWorkspaceId,
+        site: fakeJiraSite,
+        email: 'ada.second@example.com',
+        token: secondToken,
+        accountId: 'ada-second',
+        accountName: 'Ada',
+      });
+      const { permissions } = scene.harness.serviceAccounts;
+      permissions.admins.clear();
+      for (const token of admins) {
+        permissions.admins.add(token);
+      }
+      for (const [token, refusal] of refusals) {
+        permissions.refusals.set(token, refusal);
+      }
+
+      const response = await scene.connect();
+
+      expect(response.statusCode).toBe(status);
+      expect(response.json()).toMatchObject(body);
+    },
+  );
 });
 
 describe('connecting the Jira app when Jira gives no yes or no', () => {

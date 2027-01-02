@@ -7,6 +7,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
+import { FakeServiceAccountSignIn } from '#src/connections/__tests__/support/jira-service-accounts/fake-service-account-sign-in.ts';
 import { FakeSitePermissionReader } from '#src/connections/__tests__/support/jira-service-accounts/fake-site-permission-reader.ts';
 import {
   FakeSiteCredentialInspector,
@@ -32,11 +33,13 @@ class Given {
     const { stands } = givenPropsSchema.parse(props);
     const seal = new AesGcmJiraAppLoginSeal({ tokenSecret: 'a'.repeat(32) });
     const rules = new JiraAppInstallRules({ settlingMilliseconds: 0 });
+    const signIn = new FakeServiceAccountSignIn();
+    signIn.cloudId = stands ? 'cloud' : 'other';
     this.check = new AtlassianJiraAppInstallCheck({
       installs: this.installs,
       inspector: this.inspector,
       permissions: this.permissions,
-      presence: { stands: async () => stands },
+      signIn,
       seal,
       rules,
     });

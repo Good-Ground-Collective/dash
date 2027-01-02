@@ -10,6 +10,7 @@ import {
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 
+import { FakeServiceAccountSignIn } from '#src/connections/__tests__/support/jira-service-accounts/fake-service-account-sign-in.ts';
 import { FakeSitePermissionReader } from '#src/connections/__tests__/support/jira-service-accounts/fake-site-permission-reader.ts';
 import { JiraAppDatabase } from '#src/jira-app/__tests__/support/jira-app-database.ts';
 import { JiraAppInstallRules } from '#src/jira-app/definitions/jira-app-install-rules/jira-app-install-rules.ts';
@@ -115,11 +116,13 @@ beforeAll(async () => {
   });
   database = created.database;
   installs = new DrizzleJiraAppInstallRepository({ database });
+  const signIn = new FakeServiceAccountSignIn();
+  signIn.cloudId = 'other';
   const installCheck = new AtlassianJiraAppInstallCheck({
     installs,
     inspector,
     permissions: new FakeSitePermissionReader(),
-    presence: { stands: async () => false },
+    signIn,
     seal,
     rules,
   });

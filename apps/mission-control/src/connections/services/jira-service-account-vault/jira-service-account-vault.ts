@@ -35,6 +35,8 @@ export interface JiraServiceAccountVault {
   ): Promise<void>;
   /** Throws `JiraServiceAccountSecretUnreadableError` when the secret no longer opens. */
   secret(account: StoredJiraServiceAccount): string;
+  /** Whether the secret still opens. */
+  secretOpens(account: StoredJiraServiceAccount): boolean;
   /** The kept login, or null when it no longer opens. */
   token(account: StoredJiraServiceAccount): JiraServiceAccountToken | null;
   /** False when the account was replaced or removed. */
@@ -106,14 +108,15 @@ export class SealedJiraServiceAccountVault implements JiraServiceAccountVault {
   }
 
   secret(account: StoredJiraServiceAccount): string {
-    const secret = this.opened(
-      account.sealedSecret,
-      SealedJiraServiceAccountVault.context(account.id, 'secret'),
-    );
+    const secret = this.openedSecret(account);
     if (secret === null) {
       throw new JiraServiceAccountSecretUnreadableError();
     }
     return secret;
+  }
+
+  secretOpens(account: StoredJiraServiceAccount): boolean {
+    return this.openedSecret(account) !== null;
   }
 
   token(account: StoredJiraServiceAccount): JiraServiceAccountToken | null {
@@ -170,6 +173,13 @@ export class SealedJiraServiceAccountVault implements JiraServiceAccountVault {
       plaintext: token.accessToken,
       context: SealedJiraServiceAccountVault.context(id, 'login'),
     });
+  }
+
+  private openedSecret(account: StoredJiraServiceAccount): string | null {
+    return this.opened(
+      account.sealedSecret,
+      SealedJiraServiceAccountVault.context(account.id, 'secret'),
+    );
   }
 
   private opened(sealed: string, context: string): string | null {

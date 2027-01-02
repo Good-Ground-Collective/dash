@@ -1,4 +1,5 @@
 import {
+  type ServiceAccountSignIn,
   SiteAccessDeniedError,
   SiteAccountNotFoundError,
   type SiteCredentialInspector,
@@ -10,7 +11,10 @@ import {
 } from '@dash/integrations-core';
 import { z } from 'zod';
 
-import type { JiraSitePresence } from '#src/connections/services/jira-site-presence/jira-site-presence.ts';
+import {
+  type JiraSitePresence,
+  TenantJiraSitePresence,
+} from '#src/connections/services/jira-site-presence/jira-site-presence.ts';
 import type { JiraAppInstall } from '#src/jira-app/contracts/jira-app-install.ts';
 import type { JiraAppInstallRules } from '#src/jira-app/definitions/jira-app-install-rules/jira-app-install-rules.ts';
 import type { JiraAppInstallRepository } from '#src/jira-app/repositories/jira-app-installs/jira-app-install-repository.ts';
@@ -29,7 +33,7 @@ const atlassianJiraAppInstallCheckPropsSchema = z.object({
   installs: z.custom<JiraAppInstallRepository>(),
   inspector: z.custom<SiteCredentialInspector>(),
   permissions: z.custom<SitePermissionReader>(),
-  presence: z.custom<JiraSitePresence>(),
+  signIn: z.custom<Pick<ServiceAccountSignIn, 'locate'>>(),
   seal: z.custom<JiraAppLoginSeal>(),
   rules: z.custom<JiraAppInstallRules>(),
 });
@@ -46,8 +50,11 @@ export class AtlassianJiraAppInstallCheck implements JiraAppInstallCheck {
     typeof atlassianJiraAppInstallCheckPropsSchema
   >;
 
+  private readonly presence: JiraSitePresence;
+
   constructor(props: z.input<typeof atlassianJiraAppInstallCheckPropsSchema>) {
     this.props = atlassianJiraAppInstallCheckPropsSchema.parse(props);
+    this.presence = new TenantJiraSitePresence({ signIn: this.props.signIn });
   }
 
   async check(installationId: string): Promise<JiraAppCheckOutcome> {
@@ -86,7 +93,7 @@ export class AtlassianJiraAppInstallCheck implements JiraAppInstallCheck {
         error instanceof SiteCredentialsRejectedError ||
         error instanceof SiteAccessDeniedError ||
         (error instanceof SiteAccountNotFoundError &&
-          (await this.props.presence.stands(install)))
+          (await this.presence.stands(install)))
       ) {
         return this.refused(install, install.loginExpiresAt);
       }

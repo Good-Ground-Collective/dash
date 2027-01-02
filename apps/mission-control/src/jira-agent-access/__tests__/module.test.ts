@@ -117,6 +117,35 @@ describe('the list of Jira sites', () => {
   });
 });
 
+describe('the list of Jira sites and what it counts', () => {
+  it('shows an install of another cloud id as installed with no connection', async () => {
+    const scene = await scenes.started();
+    await scene.install({ cloudId: 'another' });
+
+    await expect(scene.listed()).resolves.toEqual([
+      JiraAgentAccessRouteScenes.entry({
+        app: { installed: true, connection: null },
+      }),
+    ]);
+  });
+
+  it('shows a service account whose secret no longer opens as not working', async () => {
+    const scene = await scenes.started();
+    await scene.addServiceAccount();
+    for (const row of scene.harness.serviceAccounts.rows.rows.values()) {
+      row.sealedSecret = 'unreadable';
+    }
+
+    await expect(scene.listed()).resolves.toMatchObject([
+      {
+        access: 'service-account',
+        working: false,
+        serviceAccount: { broken: null },
+      },
+    ]);
+  });
+});
+
 describe('the list of Jira sites and what it leaves out', () => {
   it('shows what is stored for a site no longer connected, as not working', async () => {
     const scene = await scenes.installed();

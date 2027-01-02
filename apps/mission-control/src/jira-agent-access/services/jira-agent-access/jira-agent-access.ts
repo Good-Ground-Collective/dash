@@ -30,8 +30,8 @@ export interface JiraAgentAccess {
    * The app's login when the workspace has connected the app and it can give one, otherwise
    * the service account's. With neither, the reason: `unavailable` when the service account's
    * answer was that, else the app's when the app is connected, else the service account's.
-   * A site the workspace has not connected gives `site-not-connected`, with nothing read or
-   * signed in.
+   * A site the workspace has not connected gives `site-not-connected`: neither the app nor
+   * the service account is looked at, and nothing is signed in.
    */
   login(props: {
     workspaceId: string;

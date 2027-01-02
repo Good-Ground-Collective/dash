@@ -6,7 +6,6 @@ import {
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
-import { TenantJiraSitePresence } from '#src/connections/services/jira-site-presence/jira-site-presence.ts';
 import type { IntegrationsModule } from '#src/integrations/module.ts';
 import { JiraAppInstallRules } from '#src/jira-app/definitions/jira-app-install-rules/jira-app-install-rules.ts';
 import { JiraAppRoutes } from '#src/jira-app/exposures/jira-app-routes/jira-app-routes.ts';
@@ -69,7 +68,7 @@ export class JiraAppModule implements HttpModule, WorkflowModule {
             installs,
             inspector,
             permissions,
-            presence: new TenantJiraSitePresence({ signIn }),
+            signIn,
             seal,
             rules,
           });

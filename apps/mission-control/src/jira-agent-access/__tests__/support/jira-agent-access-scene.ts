@@ -16,7 +16,6 @@ import {
   fakeJiraSite,
   fakeJiraToken,
 } from '#src/connections/__tests__/support/jira-site-support.ts';
-import { TenantJiraSitePresence } from '#src/connections/services/jira-site-presence/jira-site-presence.ts';
 import { InMemoryJiraAppConnectionRepository } from '#src/jira-agent-access/__tests__/support/in-memory-jira-app-connection-repository.ts';
 import { JiraAgentAccessOffError } from '#src/jira-agent-access/__tests__/support/jira-agent-access-off-error.ts';
 import {
@@ -69,7 +68,7 @@ export class JiraAgentAccessScene {
       installs: this.installs,
       inspector: harness.siteCredentialInspector,
       permissions,
-      presence: new TenantJiraSitePresence({ signIn }),
+      signIn,
       seal: this.seal,
       rules,
     });
