@@ -24,7 +24,8 @@ import type { TaskRouting } from '#src/tasks/services/task-routing/task-routing.
 const storedPreparationStartPropsSchema = z.object({
   holdings: z.custom<MissionObjectives>(),
   chats: z.custom<PreparationChatRepository>(),
-  repositories: z.custom<Pick<WorkRepositories, 'choose' | 'requireCovered'>>(),
+  repositories:
+    z.custom<Pick<WorkRepositories, 'usableOrNull' | 'requireCovered'>>(),
   routing: z.custom<TaskRouting>(),
   queue: z.custom<Pick<TaskQueue, 'create'>>(),
 });
@@ -103,7 +104,7 @@ export class StoredPreparationStart implements PreparationStart {
       throw new MissionScopeUnknownError({ objectiveId });
     }
 
-    const repository = await this.props.repositories.choose({
+    const repository = await this.props.repositories.usableOrNull({
       asker: 'preparation',
       workspaceId,
       objective,

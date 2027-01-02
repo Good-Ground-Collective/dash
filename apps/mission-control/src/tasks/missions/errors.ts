@@ -1,4 +1,7 @@
-import type { RepositoryAsker } from '#src/tasks/missions/contracts/repository-asker.ts';
+import {
+  type RepositoryAsker,
+  repositoryAskerCodes,
+} from '#src/tasks/missions/contracts/repository-asker.ts';
 
 /** The bench's daemon does not report chat support, and a mission is a chat. Fastify answers with `statusCode` and `code`. */
 export class MissionBenchCannotChatError extends Error {
@@ -144,7 +147,7 @@ export class RepositoryRequiredError extends Error {
     super(
       `Pick a repository to ${purpose} objective “${props.objectiveId}” in.`,
     );
-    this.code = `${props.asker === 'mission' ? 'MISSION' : 'PREPARATION'}_REPOSITORY_REQUIRED`;
+    this.code = `${repositoryAskerCodes[props.asker]}_REPOSITORY_REQUIRED`;
   }
 }
 
@@ -160,7 +163,7 @@ export class RepositoryUnavailableError extends Error {
 
   constructor(props: { asker: RepositoryAsker; repository: string }) {
     super(`Repository “${props.repository}” is not available.`);
-    this.code = `${props.asker === 'mission' ? 'MISSION' : 'PREPARATION'}_REPOSITORY_UNAVAILABLE`;
+    this.code = `${repositoryAskerCodes[props.asker]}_REPOSITORY_UNAVAILABLE`;
   }
 }
 
@@ -176,7 +179,7 @@ export class RepositoryNotCoveredError extends Error {
 
   constructor(props: { asker: RepositoryAsker; repository: string }) {
     super(`The agent’s GitHub App is not installed on ${props.repository}.`);
-    this.code = `${props.asker === 'mission' ? 'MISSION' : 'PREPARATION'}_REPOSITORY_NOT_COVERED`;
+    this.code = `${repositoryAskerCodes[props.asker]}_REPOSITORY_NOT_COVERED`;
   }
 }
 

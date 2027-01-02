@@ -57,7 +57,6 @@ export class MissionStartHarness {
     });
   }
 
-  /** Gives the workspace a GitHub connection, as `HarnessGithubConnections.save` does. */
   async connect(connection: HarnessGithubConnection): Promise<void> {
     await HarnessGithubConnections.save(this.harness, connection);
   }

@@ -10,7 +10,7 @@ import {
 import type { AgentGithubGrants } from '#src/agent-profiles/services/agent-github-grants/agent-github-grants.ts';
 import type { MissionObjective } from '#src/tasks/missions/contracts/mission-objective.ts';
 import type { RepositoryAsker } from '#src/tasks/missions/contracts/repository-asker.ts';
-import type { RepositoryPick } from '#src/tasks/missions/contracts/repository-pick.ts';
+import type { ResolvedRepository } from '#src/tasks/missions/contracts/resolved-repository.ts';
 import {
   RepositoryNotCoveredError,
   RepositoryUnavailableError,
@@ -36,12 +36,12 @@ export interface WorkRepositories {
    * not looked at. Otherwise the picked one, spelled as the workspace's GitHub connection lists
    * it.
    */
-  pick(question: RepositoryQuestion): Promise<RepositoryPick>;
+  resolve(question: RepositoryQuestion): Promise<ResolvedRepository>;
   /**
-   * As `pick`, with `null` for none. Rejects with `RepositoryUnavailableError` for a picked
+   * As `resolve`, with `null` for none. Rejects with `RepositoryUnavailableError` for a picked
    * repository the workspace cannot use.
    */
-  choose(
+  usableOrNull(
     question: RepositoryQuestion & { asker: RepositoryAsker },
   ): Promise<string | null>;
   /**
@@ -66,7 +66,7 @@ export class CheckedWorkRepositories implements WorkRepositories {
     this.props = checkedWorkRepositoriesPropsSchema.parse(props);
   }
 
-  async pick(question: RepositoryQuestion): Promise<RepositoryPick> {
+  async resolve(question: RepositoryQuestion): Promise<ResolvedRepository> {
     const { workspaceId, objective, picked } = question;
     const own = objectiveRepositories.choiceFor(objective).repository;
     if (own !== null) {
@@ -85,17 +85,17 @@ export class CheckedWorkRepositories implements WorkRepositories {
       : { kind: 'usable', repository: listed.fullName };
   }
 
-  async choose(
+  async usableOrNull(
     question: RepositoryQuestion & { asker: RepositoryAsker },
   ): Promise<string | null> {
-    const pick = await this.pick(question);
-    if (pick.kind === 'unavailable') {
+    const resolved = await this.resolve(question);
+    if (resolved.kind === 'unavailable') {
       throw new RepositoryUnavailableError({
         asker: question.asker,
-        repository: pick.repository,
+        repository: resolved.repository,
       });
     }
-    return pick.kind === 'usable' ? pick.repository : null;
+    return resolved.kind === 'usable' ? resolved.repository : null;
   }
 
   async requireCovered(props: {

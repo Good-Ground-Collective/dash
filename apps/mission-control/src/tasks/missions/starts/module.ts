@@ -6,16 +6,16 @@ import { DrizzleObjectiveLinkReader } from '#src/objectives/repositories/objecti
 import type { ObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 import { DrizzleMissionTaskRepository } from '#src/tasks/missions/repositories/mission-tasks/mission-task-repository.ts';
-import { StoredMissionCheckouts } from '#src/tasks/missions/services/mission-checkouts/mission-checkouts.ts';
+import { StoredMissionCheckouts } from '#src/tasks/missions/starts/services/mission-checkouts/mission-checkouts.ts';
 import { StoredMissionObjectives } from '#src/tasks/missions/services/mission-objectives/mission-objectives.ts';
 import {
   type MissionStart,
   StoredMissionStart,
-} from '#src/tasks/missions/services/mission-start/mission-start.ts';
+} from '#src/tasks/missions/starts/services/mission-start/mission-start.ts';
 import {
   type PreparationStart,
   StoredPreparationStart,
-} from '#src/tasks/missions/services/preparation-start/preparation-start.ts';
+} from '#src/tasks/missions/starts/services/preparation-start/preparation-start.ts';
 import {
   CheckedWorkRepositories,
   type WorkRepositories,
@@ -36,20 +36,6 @@ import type { BenchSlots } from '#src/tasks/slots/services/bench-slots/bench-slo
  * with readiness.
  */
 export class DrizzleMissionStartsModule {
-  readonly missions: MissionStart;
-  readonly preparations: PreparationStart;
-  readonly repositories: WorkRepositories;
-
-  private constructor(props: {
-    missions: MissionStart;
-    preparations: PreparationStart;
-    repositories: WorkRepositories;
-  }) {
-    this.missions = props.missions;
-    this.preparations = props.preparations;
-    this.repositories = props.repositories;
-  }
-
   /** Wires both starts over `database`. Both route the agent alike. */
   static on(props: {
     database: Database;
@@ -64,7 +50,7 @@ export class DrizzleMissionStartsModule {
     settings: TaskSettingsRepository;
     records: ObjectiveRecordReader;
     announcements: TaskAnnouncements;
-  }): DrizzleMissionStartsModule {
+  }) {
     const { database, agentProfiles, principals, states } = props;
     const routing = new AgentTaskRouting({
       benches: new PrincipalOwnedTaskBenches({
@@ -82,7 +68,7 @@ export class DrizzleMissionStartsModule {
       grants: agentProfiles.githubGrants,
     });
 
-    return new DrizzleMissionStartsModule({
+    return {
       repositories,
       missions: new StoredMissionStart({
         objectives: new StoredObjectiveLinks({
@@ -105,6 +91,10 @@ export class DrizzleMissionStartsModule {
         routing,
         queue: props.tasks.queue,
       }),
-    });
+    } satisfies {
+      missions: MissionStart;
+      preparations: PreparationStart;
+      repositories: WorkRepositories;
+    };
   }
 }

@@ -19,6 +19,35 @@ export const connectedGrant = {
   repositories: ['Acme/App'],
 } satisfies AgentGithubGrant;
 
+/** What a GitHub epic can lack, and how the row names it. */
+export const lackingEpicPermissions = [
+  {
+    name: 'contents only readable',
+    changes: { contents: 'read' },
+    lacking: 'contents: write',
+  },
+  {
+    name: 'no pull requests',
+    changes: { pullRequests: null },
+    lacking: 'pull_requests: write',
+  },
+  {
+    name: 'issues only readable',
+    changes: { issues: 'read' },
+    lacking: 'issues: write',
+  },
+  {
+    name: 'two missing',
+    changes: { contents: null, pullRequests: 'read' },
+    lacking: 'contents: write and pull_requests: write',
+  },
+  {
+    name: 'three missing',
+    changes: { contents: null, pullRequests: null, issues: null },
+    lacking: 'contents: write, pull_requests: write and issues: write',
+  },
+] as const;
+
 /** The check run against a given answer about the agent’s GitHub identity. */
 export class GithubCheckScenario {
   /** The mission's row alone. */

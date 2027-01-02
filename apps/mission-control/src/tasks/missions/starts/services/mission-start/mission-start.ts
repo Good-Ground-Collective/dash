@@ -28,7 +28,7 @@ import type {
 import type {
   MissionCheckout,
   MissionCheckouts,
-} from '#src/tasks/missions/services/mission-checkouts/mission-checkouts.ts';
+} from '#src/tasks/missions/starts/services/mission-checkouts/mission-checkouts.ts';
 import type { MissionObjectives } from '#src/tasks/missions/services/mission-objectives/mission-objectives.ts';
 import { MissionPrompt } from '#src/tasks/missions/services/mission-prompt/mission-prompt.ts';
 import type { WorkRepositories } from '#src/tasks/missions/services/work-repositories/work-repositories.ts';

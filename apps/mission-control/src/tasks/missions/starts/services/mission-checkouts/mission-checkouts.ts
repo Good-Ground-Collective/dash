@@ -12,7 +12,7 @@ import type {
 import type { WorkspaceRepositories } from '#src/tasks/missions/services/workspace-repositories/workspace-repositories.ts';
 
 const storedMissionCheckoutsPropsSchema = z.object({
-  repositories: z.custom<Pick<WorkRepositories, 'choose'>>(),
+  repositories: z.custom<Pick<WorkRepositories, 'usableOrNull'>>(),
   listed: z.custom<WorkspaceRepositories>(),
 });
 
@@ -24,15 +24,14 @@ export interface MissionCheckout {
 
 export interface MissionCheckouts {
   /**
-   * The mission's repository, as `WorkRepositories.choose` picks it, and its base branch: the one
+   * The mission's repository, as `WorkRepositories.usableOrNull` answers it, and its base branch: the one
    * asked for, else the repository's default branch. Rejects with `RepositoryRequiredError` for an
    * objective tracked elsewhere than GitHub with no repository, with `RepositoryUnavailableError`,
    * and with `MissionBaseBranchRequiredError` when no branch is asked for and no usable default
    * branch is known.
    *
-   * A GitHub objective with no repository of its own and none picked gets `null`, because the web
-   * app does not send a picked one yet
-   * (https://github.com/Good-Ground-Collective/dash/issues/1746).
+   * A GitHub objective with no repository of its own and none picked gets `null`, for the sake of
+   * web versions that send no repository.
    */
   of(
     props: RepositoryQuestion & {
@@ -56,7 +55,7 @@ export class StoredMissionCheckouts implements MissionCheckouts {
     },
   ): Promise<MissionCheckout> {
     const { workspaceId, objectiveId, objective, baseBranch } = props;
-    const repository = await this.props.repositories.choose({
+    const repository = await this.props.repositories.usableOrNull({
       ...props,
       asker: 'mission',
     });

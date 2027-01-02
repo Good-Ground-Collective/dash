@@ -4,6 +4,7 @@ import type { AgentGithubGrant } from '#src/agent-profiles/contracts/agent-githu
 import {
   connectedGrant,
   GithubCheckScenario,
+  lackingEpicPermissions,
 } from '#src/tasks/missions/__tests__/support/github-check-scenario.ts';
 import { ProposedMissionFixtures } from '#src/tasks/missions/__tests__/support/proposed-mission-fixtures.ts';
 
@@ -64,33 +65,7 @@ describe('AgentGithubCheck', () => {
 });
 
 describe('AgentGithubCheck permissions', () => {
-  it.each([
-    {
-      name: 'contents only readable',
-      changes: { contents: 'read' },
-      lacking: 'contents: write',
-    },
-    {
-      name: 'no pull requests',
-      changes: { pullRequests: null },
-      lacking: 'pull_requests: write',
-    },
-    {
-      name: 'issues only readable',
-      changes: { issues: 'read' },
-      lacking: 'issues: write',
-    },
-    {
-      name: 'two missing',
-      changes: { contents: null, pullRequests: 'read' },
-      lacking: 'contents: write and pull_requests: write',
-    },
-    {
-      name: 'three missing',
-      changes: { contents: null, pullRequests: null, issues: null },
-      lacking: 'contents: write, pull_requests: write and issues: write',
-    },
-  ] as const)(
+  it.each(lackingEpicPermissions)(
     'fails a GitHub epic with $name',
     async ({ changes, lacking }) => {
       await expect(
@@ -208,6 +183,38 @@ describe('AgentGithubCheck initiative repositories', () => {
       detail: 'The agent’s GitHub App covers no repository.',
     });
   });
+});
+
+describe('AgentGithubCheck over tickets in two covered repositories', () => {
+  it.each([
+    {
+      name: 'warns with none picked',
+      pickedRepository: undefined,
+      row: { status: 'warn', detail: 'No repository is picked yet.' },
+    },
+    {
+      name: 'passes with a covered one picked',
+      pickedRepository: 'acme/web',
+      row: { status: 'pass', detail: null },
+    },
+  ])(
+    '$name for tickets in two covered repositories',
+    async ({ pickedRepository, row }) => {
+      const proposed = GithubCheckScenario.initiative({
+        tickets: [
+          ticket(),
+          ticket({ url: 'https://github.com/acme/web/issues/2' }),
+        ],
+      });
+
+      await expect(
+        GithubCheckScenario.run(
+          { ...connectedGrant, repositories: ['acme/app', 'acme/web'] },
+          { ...proposed, pickedRepository },
+        ),
+      ).resolves.toEqual(row);
+    },
+  );
 });
 
 describe('AgentGithubCheck and a preparation chat', () => {

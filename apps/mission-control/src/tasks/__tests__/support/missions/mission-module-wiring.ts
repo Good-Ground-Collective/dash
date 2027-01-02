@@ -17,12 +17,12 @@ import { MissionRunControlRoutes } from '#src/tasks/missions/exposures/mission-r
 import { MissionStartRoutes } from '#src/tasks/missions/exposures/mission-start-routes/mission-start-routes.ts';
 import { PreparationStartRoutes } from '#src/tasks/missions/exposures/preparation-start-routes/preparation-start-routes.ts';
 import { StoredMissionChats } from '#src/tasks/missions/services/mission-chats/mission-chats.ts';
-import { StoredMissionCheckouts } from '#src/tasks/missions/services/mission-checkouts/mission-checkouts.ts';
+import { StoredMissionCheckouts } from '#src/tasks/missions/starts/services/mission-checkouts/mission-checkouts.ts';
 import { MacHostCheck } from '#src/tasks/missions/services/mission-readiness-checks/host-check.ts';
 import { CheckedMissionReadiness } from '#src/tasks/missions/services/mission-readiness/mission-readiness.ts';
 import { StoredMissionRunControls } from '#src/tasks/missions/services/mission-run-controls/mission-run-controls.ts';
-import { StoredMissionStart } from '#src/tasks/missions/services/mission-start/mission-start.ts';
-import { StoredPreparationStart } from '#src/tasks/missions/services/preparation-start/preparation-start.ts';
+import { StoredMissionStart } from '#src/tasks/missions/starts/services/mission-start/mission-start.ts';
+import { StoredPreparationStart } from '#src/tasks/missions/starts/services/preparation-start/preparation-start.ts';
 import {
   CheckedWorkRepositories,
   type WorkRepositories,

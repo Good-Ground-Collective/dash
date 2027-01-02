@@ -48,8 +48,8 @@ import {
   type MissionRunControls,
   StoredMissionRunControls,
 } from '#src/tasks/missions/services/mission-run-controls/mission-run-controls.ts';
-import type { MissionStart } from '#src/tasks/missions/services/mission-start/mission-start.ts';
-import type { PreparationStart } from '#src/tasks/missions/services/preparation-start/preparation-start.ts';
+import type { MissionStart } from '#src/tasks/missions/starts/services/mission-start/mission-start.ts';
+import type { PreparationStart } from '#src/tasks/missions/starts/services/preparation-start/preparation-start.ts';
 import type { WorkRepositories } from '#src/tasks/missions/services/work-repositories/work-repositories.ts';
 import { DrizzleMissionStartsModule } from '#src/tasks/missions/starts/module.ts';
 import type { TasksModule } from '#src/tasks/module.ts';

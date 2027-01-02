@@ -16,7 +16,7 @@ const permissionList = new Intl.ListFormat('en-GB', { type: 'conjunction' });
 
 const agentGithubCheckPropsSchema = z.object({
   grants: z.custom<AgentGithubGrants>(),
-  repositories: z.custom<Pick<WorkRepositories, 'pick'>>(),
+  repositories: z.custom<Pick<WorkRepositories, 'resolve'>>(),
 });
 
 /**
@@ -58,22 +58,22 @@ export class AgentGithubCheck implements ChatBlockingReadinessCheck {
       };
     }
 
-    const pick = await this.props.repositories.pick({
+    const resolved = await this.props.repositories.resolve({
       workspaceId: mission.workspaceId,
       objective: mission.objective,
       picked: mission.pickedRepository,
     });
-    if (pick.kind === 'unavailable') {
+    if (resolved.kind === 'unavailable') {
       return {
         status: 'fail',
-        detail: `Repository “${pick.repository}” is not available.`,
+        detail: `Repository “${resolved.repository}” is not available.`,
       };
     }
 
     const covered = new Set(
       grant.repositories.map((repository) => repository.toLowerCase()),
     );
-    const repository = pick.kind === 'usable' ? pick.repository : null;
+    const repository = resolved.kind === 'usable' ? resolved.repository : null;
     const targets = GithubCheckTargets.of({
       objective: mission.objective,
       repository,
