@@ -89,12 +89,13 @@ export class FakeJira {
     });
   }
 
-  /** A `fetch` that sends whatever Dash addresses to the site to this server instead. */
+  /** A `fetch` that sends whatever Dash addresses to Jira to this server instead, from `/rest/` on. */
   fetch(): typeof fetch {
     const { port } = fakeJiraAddressSchema.parse(this.server.address());
     return (input, init) => {
       const url = new URL(input instanceof Request ? input.url : input);
-      return fetch(`http://127.0.0.1:${String(port)}${url.pathname}`, init);
+      const path = url.pathname.slice(url.pathname.indexOf('/rest/'));
+      return fetch(`http://127.0.0.1:${String(port)}${path}`, init);
     };
   }
 

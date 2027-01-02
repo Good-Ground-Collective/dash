@@ -95,7 +95,7 @@ export class TrackerProjectUnreadableError extends Error {
   }
 }
 
-/** No site of the provider answers at that address: it doesn't exist, or whatever answers isn't the provider. */
+/** No site of the provider answers at that address: it doesn't exist, whatever answers isn't the provider, or the address is not one of the provider's. */
 export class SiteNotFoundError extends Error {
   override name = 'SiteNotFoundError';
 
@@ -106,7 +106,7 @@ export class SiteNotFoundError extends Error {
   }
 }
 
-/** The site refused the email and API token: wrong, revoked or expired. */
+/** The login can't be used: the site refused it as wrong, revoked or expired, or it is not one that can be sent. */
 export class SiteCredentialsRejectedError extends Error {
   override name = 'SiteCredentialsRejectedError';
 

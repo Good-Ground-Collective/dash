@@ -1,4 +1,7 @@
-import type { FollowedWorkFieldMapping } from '@dash/integrations-core';
+import type {
+  FollowedWorkFieldMapping,
+  SiteLogin,
+} from '@dash/integrations-core';
 import { z } from 'zod';
 
 import { FakeJira } from '#src/__tests__/support/fake-jira.ts';
@@ -6,6 +9,7 @@ import type {
   FakeJiraField,
   FakeJiraIssue,
 } from '#src/__tests__/support/fake-jira-contracts.ts';
+import { jiraLogins } from '#src/__tests__/support/jira-logins.ts';
 import { HttpJiraFieldLookup } from '#src/services/jira-field-lookup/jira-field-lookup.ts';
 import { HttpJiraSearch } from '#src/services/jira-search/jira-search.ts';
 import { JiraTaskTracker } from '#src/services/jira-task-tracker/jira-task-tracker.ts';
@@ -125,31 +129,29 @@ export class TrackerJira {
   tracker(
     followedKeys: string[],
     fieldMapping?: FollowedWorkFieldMapping,
+    login: SiteLogin = jiraLogins[0].login,
   ): JiraTaskTracker {
     return new JiraTaskTracker({
       site: jiraTestSite,
-      email: 'reader@example.com',
-      token: 'synthetic-token',
+      ...login,
       followedKeys,
       fetch: this.jira.fetch(),
       fieldMapping,
     });
   }
 
-  search(): HttpJiraSearch {
+  search(login: SiteLogin = jiraLogins[0].login): HttpJiraSearch {
     return new HttpJiraSearch({
       site: jiraTestSite,
-      email: 'reader@example.com',
-      token: 'synthetic-token',
+      ...login,
       fetch: this.jira.fetch(),
     });
   }
 
-  fieldLookup(): HttpJiraFieldLookup {
+  fieldLookup(login: SiteLogin = jiraLogins[0].login): HttpJiraFieldLookup {
     return new HttpJiraFieldLookup({
       site: jiraTestSite,
-      email: 'reader@example.com',
-      token: 'synthetic-token',
+      ...login,
       fetch: this.jira.fetch(),
     });
   }

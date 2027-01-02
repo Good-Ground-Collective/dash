@@ -52,8 +52,7 @@ export const customFieldsCapability = new Capability<CustomFieldReader>({
 });
 
 /**
- * The mappable fields of a site, read with the email and API token a person gave for it, for
- * `guest` connections.
+ * The mappable fields of a site, read with a login for it, for `guest` connections.
  */
 export const siteFieldsCapability = new Capability<SiteFieldReader>({
   name: 'site-fields',
@@ -100,7 +99,7 @@ export const projectsTokenCapability = new Capability<ProjectsTokenInspector>({
   name: 'projects-token',
 });
 
-/** Checking the email and API token a person gives for one of the provider's sites, for `guest` connections. */
+/** Checking a login for one of the provider's sites, for `guest` connections. */
 export const siteCredentialCapability = new Capability<SiteCredentialInspector>(
   { name: 'site-credential' },
 );
@@ -126,7 +125,7 @@ export const followableWorkCapability = new Capability<FollowableWorkSearch>({
   name: 'followable-work',
 });
 
-/** Initiatives, epics and tickets a person follows on one of the provider's sites, read with the email and API token they gave for it, for `guest` connections. */
+/** Initiatives, epics and tickets a person follows on one of the provider's sites, read with a login for it, for `guest` connections. */
 export const followedWorkTrackerCapability =
   new Capability<FollowedWorkTracker>({ name: 'followed-work-tracker' });
 
@@ -145,7 +144,7 @@ export const guestMentionsCapability = new Capability<GuestMentionReader>({
   name: 'guest-mentions',
 });
 
-/** The comments on a site's recently updated issues that name a person, read with the email and API token they gave for it, for `guest` connections. */
+/** The comments on a site's recently updated issues that name a person, read with a login for the site, for `guest` connections. */
 export const siteMentionsCapability = new Capability<SiteMentionReader>({
   name: 'site-mentions',
 });

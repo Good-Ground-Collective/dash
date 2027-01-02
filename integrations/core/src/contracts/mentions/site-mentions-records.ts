@@ -1,15 +1,14 @@
 import { z } from 'zod';
 
 import { mentionSchema } from '#src/contracts/mentions/mention-records.ts';
+import { siteLoginSchema } from '#src/contracts/site-login/site-login.ts';
 
-export const siteMentionQuerySchema = z.object({
+const siteMentionWindowSchema = z.object({
   site: z.string().min(1).describe('An address already in its proper form.'),
-  email: z.string().min(1),
-  token: z.string().min(1),
   accountId: z
     .string()
     .min(1)
-    .describe('The account the credentials act as, whom the read is for.'),
+    .describe('The account the login acts as, whom the read is for.'),
   since: z.iso
     .datetime({ offset: true })
     .describe(
@@ -22,6 +21,9 @@ export const siteMentionQuerySchema = z.object({
       'Where the search for issues starts when a cut-short read is being continued, instead of `since`.',
     ),
 });
+
+export const siteMentionQuerySchema =
+  siteMentionWindowSchema.and(siteLoginSchema);
 
 export const siteMentionsSchema = z.object({
   mentions: z
