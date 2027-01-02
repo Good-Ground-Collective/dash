@@ -356,6 +356,70 @@ func TestEnvFileVariablesAreNotSetOnTheDaemon(t *testing.T) {
 	}
 }
 
+func TestGHLoginAsFlightRulesSeesIt(t *testing.T) {
+	const name = "FLIGHT_RULES_GH_LOGIN"
+	cases := map[string]struct {
+		daemon  *string
+		content string
+		want    string
+	}{
+		"off when nothing sets it": {
+			want: "off",
+		},
+		"off when the file sets only other variables": {
+			content: "GITHUB_TOKEN=" + githubToken + "\n",
+			want:    "off",
+		},
+		"the file's value replaces the default": {
+			content: name + "=on\n",
+			want:    "on",
+		},
+		"the daemon's own value is kept": {
+			daemon: new("on"),
+			want:   "on",
+		},
+		"the file's value replaces the daemon's own": {
+			daemon:  new("off"),
+			content: name + "=on\n",
+			want:    "on",
+		},
+	}
+
+	for title, tc := range cases {
+		t.Run(title, func(t *testing.T) {
+			t.Setenv(name, "")
+			if tc.daemon == nil {
+				if err := os.Unsetenv(name); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				t.Setenv(name, *tc.daemon)
+			}
+			b := newBench(t)
+			seenFile := filepath.Join(b.programs, "login.seen")
+			b.installFlightRules("printf '%s' \"$" + name + "\" > " + seenFile + ".part\nmv " + seenFile + ".part " + seenFile + "\ncat " + filepath.Join(b.programs, "status.json"))
+			if err := os.WriteFile(filepath.Join(b.programs, "status.json"), []byte(epicStatus(t, "")), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			b.record("s1", "352", "example/widgets")
+			b.working("s1")
+			if tc.content != "" {
+				b.writeEnv(tc.content, 0o600)
+			}
+			b.run(b.envReporter(t, nil))
+
+			waitFor(t, "the report", func() bool { return len(b.server.MissionReports()) >= 1 })
+			seen, err := os.ReadFile(seenFile)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(seen) != tc.want {
+				t.Errorf("flight-rules saw %s=%q with file %q, want %q", name, seen, tc.content, tc.want)
+			}
+		})
+	}
+}
+
 func TestResolveEnvFilePath(t *testing.T) {
 	cases := map[string]struct {
 		xdg  string
