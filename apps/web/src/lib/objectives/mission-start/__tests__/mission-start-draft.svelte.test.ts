@@ -35,6 +35,7 @@ class Drafts {
       benches: { defaultBenchId: 'studio', benches: [] },
       login: null,
       baseBranch: 'main',
+      repositories: [],
     };
     return new MissionStartDraftSvelte({ offer, starts });
   }
