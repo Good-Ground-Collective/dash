@@ -147,6 +147,7 @@ describe('the write routes main.ts serves', () => {
       'POST /api/agents/:reporterName/mailbox/answers/ack': 'machine',
       'PUT /api/agents/:reporterName/presence': 'machine',
       'POST /integrations/github/webhooks': 'machine',
+      'POST /oauth/flight-rules/atlassian/token': 'machine',
       'POST /integrations/jira/webhooks/:hookId': 'machine',
       'POST /api/jira/sites/:id/webhook': 'browser',
       'POST /api/jira/sites/:id/webhook/rotate': 'browser',

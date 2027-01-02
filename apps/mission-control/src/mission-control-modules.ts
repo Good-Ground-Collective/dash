@@ -7,8 +7,10 @@ import type { BenchesModule } from '#src/benches/module.ts';
 import type { BriefingModule } from '#src/briefing/module.ts';
 import type { ConnectionsModule } from '#src/connections/module.ts';
 import type { ConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
+import { FlightRulesSignInModule } from '#src/flight-rules-sign-in/module.ts';
 import type { GithubFeedModule } from '#src/github-feed/module.ts';
 import { HealthModule } from '#src/health/module.ts';
+import type { IntegrationsModule } from '#src/integrations/module.ts';
 import { JiraDueRetirement } from '#src/jira-due/services/jira-due-retirement/jira-due-retirement.ts';
 import { LiveModule } from '#src/live/module.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
@@ -51,6 +53,7 @@ const missionControlModulesPropsSchema = z.object({
   agentProfiles: z.custom<AgentProfilesModule>(),
   benches: z.custom<BenchesModule>(),
   connections: z.custom<ConnectionsModule>(),
+  integrations: z.custom<IntegrationsModule>(),
   githubFeed: z.custom<GithubFeedModule>(),
   objectives: z.custom<ObjectivesModule>(),
   briefing: z.custom<BriefingModule>(),
@@ -104,6 +107,11 @@ export class MissionControlModules {
       props.agents,
       props.benches,
       props.connections,
+      new FlightRulesSignInModule({
+        settings: config.flightRulesSignIn,
+        publicUrl: config.authBaseUrl,
+        integrations: props.integrations,
+      }),
       props.githubFeed,
       props.objectives,
       OnboardingModule.on({
