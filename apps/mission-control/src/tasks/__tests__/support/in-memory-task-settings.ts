@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { TaskSettings } from '#src/tasks/contracts/task.ts';
+import type { TaskSettings } from '#src/tasks/contracts/task-settings/task-settings.ts';
 import { TaskOwnershipError } from '#src/tasks/errors.ts';
 import type { TaskSettingsRepository } from '#src/tasks/repositories/task-settings/task-settings-repository.ts';
 

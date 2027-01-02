@@ -116,6 +116,7 @@ describe('task services with one bench id in two workspaces', () => {
       chat: true,
       agents: true,
       personal: true,
+      chatSettings: false,
       os: 'darwin',
     });
     await expect(
@@ -124,6 +125,7 @@ describe('task services with one bench id in two workspaces', () => {
       chat: false,
       agents: false,
       personal: false,
+      chatSettings: false,
       os: 'darwin',
     });
   });

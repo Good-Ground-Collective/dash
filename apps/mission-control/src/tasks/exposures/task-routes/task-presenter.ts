@@ -92,6 +92,7 @@ export class TaskPresenter {
     openQuestions: TaskOpenQuestion[];
     questions: TaskQuestion[];
     imagesAvailable: boolean;
+    chatSettingsSupported: boolean;
     facts: TaskViewFacts;
   }): ChatTaskView {
     return {
@@ -99,6 +100,9 @@ export class TaskPresenter {
       interruptRequestedAt:
         props.task.interruptRequestedAt?.toISOString() ?? null,
       imagesAvailable: props.imagesAvailable,
+      model: props.task.model,
+      effort: props.task.effort,
+      chatSettingsSupported: props.chatSettingsSupported,
       openQuestions: props.openQuestions,
       questions: props.questions.map((question) => ({
         ...question,
