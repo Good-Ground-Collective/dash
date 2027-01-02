@@ -586,6 +586,13 @@ JIRA_API_TOKEN=<jira-api-token>
 PATH=/home/<user>/.nvm/versions/node/<version>/bin:$PATH
 ```
 
+- **The `gh` login.** The daemon runs `flight-rules mission status` with
+  `FLIGHT_RULES_GH_LOGIN=off`, so it does not start using the `gh` login of the
+  person who owns the computer without anyone choosing that. A value in this
+  file, or a non-empty one in the daemon's own environment, replaces it, and the
+  file wins over the environment. To turn the login on, add a line such as
+  `FLIGHT_RULES_GH_LOGIN=on` to this file. A flight-rules that does not read the
+  variable ignores it.
 - **Format.** `KEY=value` lines, with blank lines and `#` comment lines
   allowed. A value is everything after the first `=`, trimmed, with one pair of
   surrounding quotes removed. Nothing is expanded, except that `$PATH` (or
