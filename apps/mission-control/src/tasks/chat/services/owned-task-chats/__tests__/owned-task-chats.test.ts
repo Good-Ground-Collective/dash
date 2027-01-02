@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import { OwnedChatEditCases } from '#src/tasks/__tests__/support/cases/chat-edit/owned-chat-edit-cases.ts';
+import { OwnedChatSettingsCases } from '#src/tasks/__tests__/support/cases/chat-settings/owned-chat-settings-cases.ts';
 import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
 import {
   taskIds,
@@ -287,3 +288,4 @@ describe('StoredOwnedTaskChats reads', () => {
 });
 
 OwnedChatEditCases.define(() => services);
+OwnedChatSettingsCases.define(() => services);

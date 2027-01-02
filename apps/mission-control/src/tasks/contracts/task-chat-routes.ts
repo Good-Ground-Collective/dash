@@ -7,7 +7,11 @@ import {
   taskParamsSchema,
   taskViewSchema,
 } from '#src/tasks/contracts/task-routes.ts';
-import { taskChatSettingsFields } from '#src/tasks/definitions/task-chat-settings/task-chat-settings.ts';
+import {
+  chatMessageSettingsSchema,
+  heldChatMessageSettingsSchema,
+  taskChatSettingsFields,
+} from '#src/tasks/definitions/task-chat-settings/task-chat-settings.ts';
 import {
   transcriptBatchMax,
   transcriptPageMax,
@@ -39,6 +43,11 @@ export const chatMessageBodySchema = z.object({
     .default(false)
     .describe(
       'Asks the agent to read the message at once, not after its current step.',
+    ),
+  settings: chatMessageSettingsSchema
+    .optional()
+    .describe(
+      "A change of the chat's model and effort that travels with this message. When it names a model or an effort, it is refused with 422 if the chat's bench does not take settings.",
     ),
 });
 
@@ -200,6 +209,11 @@ export const benchChatMessagesSchema = z.object({
       imageIds: z.array(z.string()),
       createdAt: timestampSchema,
       sendNow: z.boolean().describe('Whether to read the message at once.'),
+      settings: heldChatMessageSettingsSchema
+        .optional()
+        .describe(
+          'The change of model and effort to apply with this message, left out when it has none.',
+        ),
     }),
   ),
   interrupt: z

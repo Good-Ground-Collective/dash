@@ -41,7 +41,9 @@ const taskChatRoutesPropsSchema = z.object({
  * the starter left the workspace, and an edit of a message the bench has fetched. An edit of a line
  * that is not the person's own message answers 404. Interrupting a chat one started works from any
  * workspace and with none, so a person can always stop their own work. A message naming more than
- * 4 images, or one not uploaded for the chat, answers 422.
+ * 4 images, or one not uploaded for the chat, answers 422. A message whose settings name a model or
+ * an effort, for a chat whose bench does not take settings, answers 422
+ * `TASK_BENCH_NO_CHAT_SETTINGS`, and nothing is stored.
  */
 export class TaskChatRoutes {
   private readonly chats: OwnedTaskChats;

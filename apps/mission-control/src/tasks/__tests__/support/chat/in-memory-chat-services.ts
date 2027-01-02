@@ -57,6 +57,7 @@ export class InMemoryChatServices {
       }),
       images: parsed.images,
       workspaces: world.workspaces,
+      capabilities: this.capabilities,
     });
     this.benchChat = new FencedBenchTaskChat({
       tasks,

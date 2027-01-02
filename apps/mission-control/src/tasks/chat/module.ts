@@ -66,13 +66,15 @@ export class DrizzleTaskChatModule {
       liveEvents: props.liveEvents,
     });
 
+    const capabilities = new ReportedBenchCapabilities({
+      principals: props.principals,
+      states: new DrizzleBenchStateRepository({ database }),
+    });
+
     return {
       chatTasks,
       messages,
-      capabilities: new ReportedBenchCapabilities({
-        principals: props.principals,
-        states: new DrizzleBenchStateRepository({ database }),
-      }),
+      capabilities,
       chats: new StoredOwnedTaskChats({
         tasks,
         chatTasks,
@@ -85,6 +87,7 @@ export class DrizzleTaskChatModule {
         }),
         images: props.images,
         workspaces: props.workspaces,
+        capabilities,
       }),
       benchChat: new FencedBenchTaskChat({
         tasks,
