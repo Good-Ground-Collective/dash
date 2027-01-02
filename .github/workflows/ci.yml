@@ -24,9 +24,11 @@ jobs:
 
       - run: shellcheck -x infra/hosts/db/*.sh infra/hosts/db/remote/*.sh infra/hosts/db/files/bin/* infra/hosts/app/*.sh infra/hosts/app/remote/*.sh
 
-      - run: shellcheck -x bin/deploy-gate bin/image bin/image-secret-scan bin/kamal bin/test-deploy-gate bin/test-image-secret-scan bin/check-runner-labels bin/__tests__/check-runner-labels.test.sh bin/bench-sandbox-image bin/test-bench-sandbox-image apps/mission-control/bin/dash plugins/dash-heartbeats/scripts/dash-hooks.sh plugins/dash-heartbeats/scripts/dash-mcp.sh plugins/dash-heartbeats/scripts/active-install.sh plugins/dash-heartbeats/scripts/plugin-install.sh plugins/dash-heartbeats/bin/dash-hooks apps/bench-daemon/install.sh apps/bench-daemon/bin/build-release
+      - run: shellcheck -x bin/deploy-gate bin/deploy-jira-app bin/image bin/image-secret-scan bin/kamal bin/test-deploy-gate bin/test-image-secret-scan bin/check-runner-labels bin/__tests__/check-runner-labels.test.sh bin/__tests__/deploy-jira-app.test.sh bin/bench-sandbox-image bin/test-bench-sandbox-image apps/mission-control/bin/dash plugins/dash-heartbeats/scripts/dash-hooks.sh plugins/dash-heartbeats/scripts/dash-mcp.sh plugins/dash-heartbeats/scripts/active-install.sh plugins/dash-heartbeats/scripts/plugin-install.sh plugins/dash-heartbeats/bin/dash-hooks apps/bench-daemon/install.sh apps/bench-daemon/bin/build-release
 
       - run: bin/test-deploy-gate
+
+      - run: bin/__tests__/deploy-jira-app.test.sh
 
       - run: bin/__tests__/check-runner-labels.test.sh
 
@@ -333,7 +335,7 @@ jobs:
         id: changes
         run: |
           all=$(git diff --no-renames --name-only HEAD^1 HEAD)
-          changed=$(grep -vE '^apps/(ios|bench-sandbox)/' <<<"$all" || true)
+          changed=$(grep -vE '^apps/(ios|bench-sandbox|jira-app)/' <<<"$all" || true)
           pattern='^(apps|packages|integrations)/|(^|/)Dockerfile$|^\.dockerignore$|^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|tsconfig\.json)$|^bin/(image|lib/)|^\.github/workflows/ci\.yml$'
           if grep -qE "$pattern" <<<"$changed"; then
             echo "build=true" >> "$GITHUB_OUTPUT"
@@ -803,6 +805,8 @@ jobs:
     permissions:
       contents: read
       packages: read
+    outputs:
+      deployed: ${{ steps.gate.outputs.go }}
     env:
       VERSION: ${{ needs.release.outputs.version }}
       READY: ${{ secrets.TS_OAUTH_CLIENT_ID != '' && secrets.TS_OAUTH_SECRET != '' && secrets.DASH_DEPLOY_SSH_KEY != '' && vars.DASH_APP_SSH_HOST_KEY != '' }}
@@ -939,3 +943,68 @@ jobs:
             curl --fail --silent --show-error --output /dev/null --retry 5 --retry-delay 5 --retry-all-errors --max-time 10 "$url"
             echo "$url ok"
           done
+
+  jira-app:
+    needs: [release, deploy]
+    if: needs.release.outputs.version != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    concurrency:
+      group: jira-app
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check Jira app deploy is current and configured
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          READY: ${{ secrets.FORGE_EMAIL != '' && secrets.FORGE_API_TOKEN != '' }}
+          DEPLOYED: ${{ needs.deploy.outputs.deployed }}
+        run: |
+          if [[ $READY != true ]]; then
+            echo "::notice title=Jira app skipped::The production environment lacks FORGE_EMAIL or FORGE_API_TOKEN. See apps/jira-app/README.md."
+            exit 0
+          elif [[ $DEPLOYED != true ]]; then
+            echo "::notice title=Jira app skipped::Dash itself was not deployed, so the Jira app was not either. The deploy job says why."
+            exit 0
+          fi
+
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v" --jq '.[].ref | ltrimstr("refs/tags/")')
+          status=0
+          latest=$(bin/deploy-gate "$VERSION" <<<"$tags") || status=$?
+          if ((status == 3)); then
+            echo "::notice title=Jira app skipped::$VERSION is not the newest release, $latest is. Deploying it would put an older manifest back; re-run the run for $latest instead."
+          elif ((status != 0)); then
+            echo "::error title=Jira app blocked::Could not tell whether $VERSION is the newest release."
+            exit "$status"
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.gate.outputs.go == 'true'
+        with:
+          node-version-file: .nvmrc
+          check-latest: true
+
+      - name: Install the Forge CLI
+        if: steps.gate.outputs.go == 'true'
+        working-directory: apps/jira-app/forge-cli
+        run: |
+          npm ci --ignore-scripts
+          echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - name: Deploy the Jira app
+        if: steps.gate.outputs.go == 'true'
+        run: bin/deploy-jira-app
+        env:
+          FORGE_EMAIL: ${{ secrets.FORGE_EMAIL }}
+          FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
