@@ -6,6 +6,7 @@ import { benchInfo } from '#src/messages/bench-info.js';
 
 await MessageContract.describe(benchInfo);
 
+const fixtures = await SharedFixtures.load(benchInfo);
 const validateJsonSchema = await SharedFixtures.compileJsonSchema(benchInfo);
 
 const envelope = {
@@ -81,5 +82,16 @@ describe('benchInfo tasks.sandbox', () => {
 
     expect(benchInfo.schema.safeParse(message).success).toBe(true);
     expect(validateJsonSchema(message)).toBe(true);
+  });
+});
+
+describe('benchInfo from a 1.7 sender', () => {
+  it('parses a full message unchanged, in Zod and in the JSON Schema', () => {
+    const full = fixtures.find(({ file }) => file === 'valid/full-1-7.json');
+    const message = structuredClone(full?.message);
+
+    expect(benchInfo.schema.parse(message)).toStrictEqual(full?.message);
+    expect(validateJsonSchema(message)).toBe(true);
+    expect(message).toStrictEqual(full?.message);
   });
 });

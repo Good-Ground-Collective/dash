@@ -1,7 +1,7 @@
 import { ObjectiveMissionScope } from '#src/missions/services/objective-mission-scope/objective-mission-scope.ts';
 import type { HeldEpic } from '#src/objectives/contracts/held-objective.ts';
 import type { MissionObjective } from '#src/tasks/missions/contracts/mission-objective.ts';
-import type { PreparationRepositoryChoice } from '#src/tasks/missions/contracts/preparation-repository-choice.ts';
+import type { RepositoryChoice } from '#src/tasks/missions/contracts/repository-choice.ts';
 import { GithubIssueReference } from '#src/tasks/missions/definitions/github-issue-reference/github-issue-reference.ts';
 
 export interface ObjectiveRepositories {
@@ -10,7 +10,7 @@ export interface ObjectiveRepositories {
    * repository is null and the open epics' repositories are suggested. A Jira objective has
    * neither.
    */
-  forPreparation(objective: MissionObjective): PreparationRepositoryChoice;
+  choiceFor(objective: MissionObjective): RepositoryChoice;
   /** The repository the objective's own URL names, null where it names none. */
   own(objective: MissionObjective): string | null;
   /** The repositories the open ones of `items` live in, distinct and sorted. */
@@ -19,7 +19,7 @@ export interface ObjectiveRepositories {
 
 /** Reads repositories from the URLs the tracker gave the objective and its work. */
 export class UrlObjectiveRepositories implements ObjectiveRepositories {
-  forPreparation(objective: MissionObjective): PreparationRepositoryChoice {
+  choiceFor(objective: MissionObjective): RepositoryChoice {
     if (objective.level === 'epic') {
       return { repository: this.own(objective), suggestedRepositories: [] };
     }

@@ -9,7 +9,7 @@ import {
   preparationChatSchema,
   preparationStartBodySchema,
 } from '#src/tasks/missions/contracts/preparation-start-routes.ts';
-import type { PreparationStart } from '#src/tasks/missions/services/preparation-start/preparation-start.ts';
+import type { PreparationStart } from '#src/tasks/missions/starts/services/preparation-start/preparation-start.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const preparationStartRoutesPropsSchema = z.object({

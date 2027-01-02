@@ -1,19 +1,30 @@
 import type { GithubConnectStatus } from '#lib/api/github-connect/github-connect-contracts.ts';
 
-/** The repositories a picker offers, by full name. GitHub full names ignore case. */
+/** A repository a picker can offer. */
+export type ListedRepository = Pick<
+  GithubConnectStatus['connections'][number]['repositories'][number],
+  'fullName' | 'defaultBranch'
+>;
+
+/** The repositories a picker offers, named by full name. GitHub full names ignore case. */
 export class RepositoryChoices {
   /**
    * Each repository of the workspace's connections once, sorted by name, leaving out archived
    * ones and those of a suspended connection.
    */
-  static listed(connections: GithubConnectStatus['connections']): string[] {
-    const names = connections
+  static listed(
+    connections: GithubConnectStatus['connections'],
+  ): ListedRepository[] {
+    const repositories = connections
       .filter(({ suspended }) => !suspended)
-      .flatMap(({ repositories }) => repositories)
+      .flatMap((connection) => connection.repositories)
       .filter(({ archived }) => !archived)
-      .map(({ fullName }) => [fullName.toLowerCase(), fullName] as const);
-    return [...new Map(names).values()].toSorted((left, right) =>
-      left.localeCompare(right),
+      .map(
+        ({ fullName, defaultBranch }) =>
+          [fullName.toLowerCase(), { fullName, defaultBranch }] as const,
+      );
+    return [...new Map(repositories).values()].toSorted((left, right) =>
+      left.fullName.localeCompare(right.fullName),
     );
   }
 

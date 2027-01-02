@@ -7,6 +7,7 @@ class Drawn {
     repositories: string[] | null;
     suggested?: string[];
     form?: string;
+    workspaceId?: string | null;
   }): string {
     return render(RepositorySelect, {
       props: { id: 'repository', workspaceId: 'workspace-1', ...props },
@@ -35,6 +36,19 @@ describe('RepositorySelect', () => {
     expect(html).not.toContain('disabled');
   });
 
+  it('offers the repositories with no workspace to remember a choice in', () => {
+    const html = Drawn.of({
+      workspaceId: null,
+      repositories: ['orchard/app'],
+    });
+
+    expect(Drawn.optionsOf(html)).toEqual([
+      'Choose a repository',
+      'orchard/app',
+    ]);
+    expect(html).not.toContain('disabled');
+  });
+
   it('posts with a form it sits outside of', () => {
     const html = Drawn.of({ repositories: [], form: 'prepare' });
 
@@ -43,12 +57,16 @@ describe('RepositorySelect', () => {
   });
 
   it.each([
-    { title: 'an empty list', repositories: [] },
-    { title: 'a list that could not be read', repositories: null },
-  ])('is disabled and says so for $title', ({ repositories }) => {
+    { title: 'an empty list', repositories: [], option: 'No repositories' },
+    {
+      title: 'a list that could not be read',
+      repositories: null,
+      option: 'Repositories didn’t load',
+    },
+  ])('is disabled and says so for $title', ({ repositories, option }) => {
     const html = Drawn.of({ repositories });
 
     expect(html).toMatch(/<select[^>]* disabled/u);
-    expect(Drawn.optionsOf(html)).toEqual(['No repositories']);
+    expect(Drawn.optionsOf(html)).toEqual([option]);
   });
 });

@@ -23,11 +23,15 @@ const errorBodySchema = z.object({ code: z.string().optional() });
 
 const skipOverride = Symbol.for('skip-override');
 
-const mappingWrites = {
+/** Routes listed apart from the test that names their kinds. */
+const listedWrites = {
   'PUT /objectives/mappings/:mappingId/stages/:stage': 'browser',
   'PUT /objectives/mappings/:mappingId/priority': 'browser',
   'PUT /objectives/mappings/:mappingId/priority/:priority': 'browser',
   'PUT /objectives/mappings/:mappingId/due-date': 'browser',
+  'POST /integrations/jira/app/events': 'machine',
+  'POST /integrations/jira/app/token': 'machine',
+  'POST /integrations/jira/app/uninstall': 'machine',
 } as const;
 
 const serviceAccountWrites = {
@@ -165,7 +169,7 @@ describe('the write routes main.ts serves', () => {
       'POST /api/tasks/:taskId/cancel': 'browser',
       'POST /api/tasks/:taskId/retry': 'browser',
       'PUT /api/tasks/settings': 'browser',
-      ...mappingWrites,
+      ...listedWrites,
       ...serviceAccountWrites,
     });
   });

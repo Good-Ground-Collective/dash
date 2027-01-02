@@ -9,6 +9,8 @@ import type { ConnectionsModule } from '#src/connections/module.ts';
 import type { ConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
 import type { GithubFeedModule } from '#src/github-feed/module.ts';
 import { HealthModule } from '#src/health/module.ts';
+import type { IntegrationsModule } from '#src/integrations/module.ts';
+import { JiraAppModule } from '#src/jira-app/module.ts';
 import { JiraDueRetirement } from '#src/jira-due/services/jira-due-retirement/jira-due-retirement.ts';
 import { LiveModule } from '#src/live/module.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
@@ -51,6 +53,7 @@ const missionControlModulesPropsSchema = z.object({
   agentProfiles: z.custom<AgentProfilesModule>(),
   benches: z.custom<BenchesModule>(),
   connections: z.custom<ConnectionsModule>(),
+  integrations: z.custom<IntegrationsModule>(),
   githubFeed: z.custom<GithubFeedModule>(),
   objectives: z.custom<ObjectivesModule>(),
   briefing: z.custom<BriefingModule>(),
@@ -77,8 +80,16 @@ export class MissionControlModules {
   constructor(input: z.input<typeof missionControlModulesPropsSchema>) {
     const props = missionControlModulesPropsSchema.parse(input);
     const taskMissions = TaskMissionsModule.on(props);
-    this.httpModules = this.httpModulesOf(props, taskMissions);
-    this.workflowModules = this.workflowModulesOf(props, taskMissions);
+    const jiraApp = new JiraAppModule({
+      settings: props.config.jiraApp,
+      database: props.database,
+      integrations: props.integrations,
+    });
+    this.httpModules = [jiraApp, ...this.httpModulesOf(props, taskMissions)];
+    this.workflowModules = [
+      jiraApp,
+      ...this.workflowModulesOf(props, taskMissions),
+    ];
   }
 
   private httpModulesOf(

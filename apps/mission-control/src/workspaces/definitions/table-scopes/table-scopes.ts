@@ -4,7 +4,8 @@ import type { TableScope } from '#src/workspaces/definitions/table-scopes/table-
 const personal: TableScope = { kind: 'personal' };
 
 /**
- * What the whole deployment shares: workspace bookkeeping, webhook deliveries and shared caches.
+ * What the whole deployment shares: workspace bookkeeping, webhook deliveries, the installs of
+ * the Dash app for Jira, and shared caches.
  */
 const system: TableScope = { kind: 'system' };
 
@@ -77,6 +78,7 @@ export const tableScopes = {
   workspace_member: system,
   setup_token: system,
   webhook_delivery: system,
+  jira_app_install: system,
 
   workspace_invite: { kind: 'workspace' },
   workspace_setting: { kind: 'workspace' },

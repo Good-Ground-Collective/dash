@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { taskNetworkSchema } from '#src/tasks/definitions/task-network/task-network.ts';
+import { pickedRepositorySchema } from '#src/tasks/missions/contracts/picked-repository.ts';
 
 export const preparationStartBodySchema = z.object({
   agentId: z.uuid().describe('The agent profile the chat runs as.'),
@@ -15,10 +16,7 @@ export const preparationStartBodySchema = z.object({
     .describe(
       'What the chat may reach: `local` opens its bench and the local network. When left out: `internet`, the internet alone.',
     ),
-  repository: z
-    .string()
-    .min(1)
-    .max(200)
+  repository: pickedRepositorySchema
     .optional()
     .describe(
       'The repository to work in, as `owner/name`. Needed when the objective has none of its own, and ignored when it has one.',

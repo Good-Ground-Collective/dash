@@ -118,7 +118,7 @@ export class ObjectiveCases {
     return [
       {
         route: 'POST /objectives/:id/mission/start',
-        arrange: (stage) => AgentArrangements.readyBench(stage),
+        arrange: (stage) => AgentArrangements.startingAgent(stage),
         call: (t) => ({
           url: `${ObjectiveCases.epic(t)}/mission/start`,
           payload: {

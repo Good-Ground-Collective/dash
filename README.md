@@ -178,6 +178,20 @@ A person adds an Atlassian site with their account email and an API token, and D
 
 Each site is a `guest` connection of the `jira` provider; its address, email and sealed token live in `connection_jira_credential`, which is deleted with the connection, so removing a site removes its credential and anything read through it. The token is stored sealed with AES-256-GCM under `JIRA_TOKEN_SECRET`, bound to its connection. The routes answer only the site, the account's name, that a token is set, its last four characters and when Atlassian last accepted it, and never log the token. Without `JIRA_TOKEN_SECRET`, outside production, these routes are off. Settings › Jira › Sites adds, lists and removes sites.
 
+#### Dash app for Jira
+
+`src/jira-app` takes the calls of the Dash app for Jira, a Forge app a Jira admin installs on a site. It is on when `JIRA_APP_ID` is set (see [One-time deploy setup](#one-time-deploy-setup)); without it the addresses answer 404. An install belongs to a site, not to a workspace.
+
+The app calls `POST /integrations/jira/app/events`, `/token` and `/uninstall`, under `https://dash.doublel.studio/mc`. Each call is checked against Atlassian's published keys before its body is read: the token in `Authorization: Bearer` must be signed by Atlassian, current, made for this app's id and for the environment `JIRA_APP_ENVIRONMENT` names, and name a site and an address on Atlassian. The body is dropped, because the signature doesn't cover it; everything kept comes from the signed token and the app's login in `x-forge-oauth-system`.
+
+| Status | Meaning                                                            |
+| ------ | ------------------------------------------------------------------ |
+| 204    | The call is verified and what it says is kept.                     |
+| 401    | The call is refused. The reason is in Mission Control's log only.  |
+| 503    | Atlassian's keys could not be had, so Atlassian should call again. |
+
+Each install is a row of `jira_app_install`, with its site, cloud id, the address its login is used at, and the login sealed with AES-256-GCM under `JIRA_TOKEN_SECRET`. A login that says it expires more than five hours ahead is ignored, since Atlassian's last four hours at most and the token's signature doesn't cover the header. A login replaces the stored one only when it expires later, and repeating a call changes nothing. A DBOS workflow then asks Jira which account the app acts as, with the same check (`GET /rest/api/3/myself`) that reads an access token's account elsewhere. An uninstall marks the install removed, and so does a login Jira refuses more than five minutes after the install. A later call with a newer login brings it back.
+
 #### Mentions
 
 `src/mentions` collects the GitHub and Jira text that names a person and judges it with OpenAI's Decisions API (below), so only a mention that asks them something reaches Needs you. GitHub text reaches it two ways. Webhook deliveries of an installation Dash owns are read for issue comments, review comments, reviews and the bodies of issues and pull requests, and credited to the Dash people whose linked GitHub login they name; the App has to be subscribed to `issue_comment` and `pull_request_review_comment` for comments to arrive. Guest organizations are read every 10 minutes with the owner's token, through the guest transport's `get`, which sends only `GET` requests, by searching `mentions:@me` and reading the body, comments and reviews of each item updated since the last read. Each Jira site is read every 10 minutes for comments on issues updated since the last read, matching ADF mention nodes and `[~accountid:…]` text against the Atlassian account the site's credentials act as. A read starts where the last successful one ended, never more than seven days back.
@@ -429,6 +443,12 @@ Pull requests run `image-check` for each app, so a broken image fails before mer
    gh variable set DASH_FLIGHT_RULES_ATLASSIAN_CLIENT_ID --env production
    gh secret set DASH_FLIGHT_RULES_ATLASSIAN_CLIENT_SECRET --env production
    openssl rand -base64 32 | gh secret set DASH_FLIGHT_RULES_LOGIN_SECRET --env production
+   ```
+
+   Mission Control takes the calls of the [Dash app for Jira](#dash-app-for-jira) once it knows the app's id, `ari:cloud:ecosystem::app/<uuid>`, from the app's `manifest.yml`. The id is public, so it is a variable. Without it the service is off. It needs `JIRA_TOKEN_SECRET`, which production already has. `DASH_JIRA_APP_ENVIRONMENT` is `DEVELOPMENT`, `STAGING` or `PRODUCTION`, and unset means `PRODUCTION`. The deploy passes them to Mission Control as `JIRA_APP_ID` and `JIRA_APP_ENVIRONMENT`:
+
+   ```sh
+   gh variable set DASH_JIRA_APP_ID --env production
    ```
 
    Mission Control keeps artifacts in the private `dash-artifacts` bucket (see `infra/tofu/README.md`), and refuses to start in production without it. `deploy/mission-control.yml` sets `ARTIFACT_S3_ENDPOINT`, `ARTIFACT_S3_REGION`, `ARTIFACT_S3_BUCKET` and `ARTIFACT_ORIGIN`, and the read-write key arrives as the `ARTIFACT_S3_ACCESS_KEY_ID` and `ARTIFACT_S3_SECRET_ACCESS_KEY` secrets. All six are set or none are, and outside production none means artifacts have nowhere to be stored.

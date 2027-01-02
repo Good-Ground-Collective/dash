@@ -45,6 +45,8 @@ const systemDatabaseSyntax = [
  *   workspace.
  * - `webhook-delivery-repository.ts`: the deployment receives, dispatches and prunes deliveries
  *   before any workspace is known.
+ * - `jira-app-install-repository.ts`: an install of the Dash app for Jira belongs to a site,
+ *   not to any one workspace.
  * - `jira-site-webhook-repository.ts`: a Jira delivery names only its hook, which is how its
  *   workspace is found.
  * - `rate-limit-pause-repository.ts`: the sync runs that keep a pause name only the connection.
@@ -128,6 +130,7 @@ export const systemDatabaseCallers = [
   'src/connections/repositories/linked-accounts/linked-account-repository.ts',
   'src/connections/repositories/webhook-deliveries/webhook-delivery-repository.ts',
   'src/connections/repositories/jira-site-webhooks/jira-site-webhook-repository.ts',
+  'src/jira-app/repositories/jira-app-installs/jira-app-install-repository.ts',
   'src/connections/repositories/rate-limit-pauses/rate-limit-pause-repository.ts',
   'src/connections/repositories/jira-follows/jira-follow-repository.ts',
   'src/connections/repositories/projects-tokens/projects-token-repository.ts',

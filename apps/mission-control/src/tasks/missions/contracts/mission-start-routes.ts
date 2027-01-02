@@ -1,7 +1,11 @@
 import { z } from 'zod';
 
-import { missionSettingsSchema } from '#src/tasks/contracts/task-mission.ts';
+import {
+  baseBranchSchema,
+  missionSettingsSchema,
+} from '#src/tasks/contracts/task-mission.ts';
 import { taskNetworkSchema } from '#src/tasks/definitions/task-network/task-network.ts';
+import { pickedRepositorySchema } from '#src/tasks/missions/contracts/picked-repository.ts';
 
 export const missionStartParamsSchema = z.object({
   id: z.string().min(1).max(200),
@@ -11,6 +15,16 @@ export const missionStartParamsSchema = z.object({
 const askedSettingsSchema = missionSettingsSchema.omit({ sandbox: true });
 
 export const missionStartBodySchema = askedSettingsSchema.extend({
+  baseBranch: baseBranchSchema
+    .optional()
+    .describe(
+      "The branch the mission branches from and merges into. When left out: the default branch of the mission's repository.",
+    ),
+  repository: pickedRepositorySchema
+    .optional()
+    .describe(
+      'The repository to work in, as `owner/name`. Ignored when the objective has one of its own. Needed when it has none, except for a GitHub objective, which then starts in no repository.',
+    ),
   agentId: z.uuid().describe('The agent profile the mission runs as.'),
   benchId: z
     .uuid()

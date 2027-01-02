@@ -2,6 +2,7 @@
   import '#lib/auth-ui/auth-form.css';
   import AgentTonePill from '#lib/agents-ui/AgentTonePill.svelte';
   import SwitchButton from '#lib/switch-ui/SwitchButton.svelte';
+  import RepositorySelect from '#lib/repository-picker-ui/select/RepositorySelect.svelte';
   import TaskBenchSelect from '#lib/tasks-ui/TaskBenchSelect.svelte';
   import type { MissionReadinessRowState } from '#lib/objectives/mission-start/mission-start-draft.svelte.ts';
   import type { TaskBenchChoices } from '#lib/tasks/task-bench-choices.ts';
@@ -16,6 +17,7 @@
     timeZone,
     host,
     bench,
+    preparation,
   }: {
     row: MissionReadinessRowState;
     fix: ReadinessFix;
@@ -31,6 +33,19 @@
       picked: string;
       pick: (benchId: string) => void;
     };
+    /** The preparation chat to offer in the ticket row, `null` for none. */
+    preparation: {
+      formId: string;
+      disabled: boolean;
+      /** The repository list, `null` when none is to be picked. */
+      picker: {
+        workspaceId: string | null;
+        repositories: string[] | null;
+        suggested: string[];
+        picked: string;
+        pick: (repository: string) => void;
+      } | null;
+    } | null;
   } = $props();
 
   const id = $derived(row.id);
@@ -59,6 +74,18 @@
     <span class="text" id={textId}>
       {MissionStartWording.checkText(check, timeZone)}
     </span>
+  {/if}
+  {#if id === 'breakdown' && preparation?.picker}
+    {@const picker = preparation.picker}
+    <RepositorySelect
+      id="mission-repository"
+      form={preparation.formId}
+      workspaceId={picker.workspaceId}
+      repositories={picker.repositories}
+      suggested={picker.suggested}
+      labelHidden
+      bind:picked={() => picker.picked, (repository) => picker.pick(repository)}
+    />
   {/if}
   <div class="actions">
     {#if check !== null}
@@ -90,6 +117,18 @@
         {#if check?.status === 'fail'}
           {@render fixLink()}
         {/if}
+      </div>
+    {:else if id === 'breakdown' && preparation !== null}
+      <div class="choice presses">
+        {@render fixLink()}
+        <button
+          type="submit"
+          class="auth-button small"
+          form={preparation.formId}
+          disabled={preparation.disabled}
+        >
+          {MissionStartWording.PREPARE}
+        </button>
       </div>
     {:else if check?.status === 'fail'}
       {@render fixLink()}
@@ -149,6 +188,15 @@
     flex: 1;
     min-width: 0;
     max-width: 18rem;
+  }
+
+  .presses {
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
   }
 
   .confirm {

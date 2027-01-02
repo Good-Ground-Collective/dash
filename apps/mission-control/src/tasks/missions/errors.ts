@@ -1,3 +1,8 @@
+import {
+  type RepositoryAsker,
+  repositoryAskerCodes,
+} from '#src/tasks/missions/contracts/repository-asker.ts';
+
 /** The bench's daemon does not report chat support, and a mission is a chat. Fastify answers with `statusCode` and `code`. */
 export class MissionBenchCannotChatError extends Error {
   override name = 'MissionBenchCannotChatError';
@@ -127,38 +132,64 @@ export class PreparationNeedsGithubError extends Error {
   }
 }
 
-/** The objective has no repository of its own and the request chose none. Fastify answers with `statusCode` and `code`. */
-export class PreparationRepositoryRequiredError extends Error {
-  override name = 'PreparationRepositoryRequiredError';
+/**
+ * There is no repository: the objective has none of its own and the request picked none. The code
+ * is `MISSION_REPOSITORY_REQUIRED` or `PREPARATION_REPOSITORY_REQUIRED`, and Fastify answers with
+ * `statusCode` and `code`.
+ */
+export class RepositoryRequiredError extends Error {
+  override name = 'RepositoryRequiredError';
   readonly statusCode = 422;
-  readonly code = 'PREPARATION_REPOSITORY_REQUIRED';
+  readonly code: `${Uppercase<RepositoryAsker>}_REPOSITORY_REQUIRED`;
 
-  constructor(props: { objectiveId: string }) {
-    super(`Pick a repository to prepare objective “${props.objectiveId}” in.`);
+  constructor(props: { asker: RepositoryAsker; objectiveId: string }) {
+    const purpose = props.asker === 'mission' ? 'run' : 'prepare';
+    super(
+      `Pick a repository to ${purpose} objective “${props.objectiveId}” in.`,
+    );
+    this.code = `${repositoryAskerCodes[props.asker]}_REPOSITORY_REQUIRED`;
   }
 }
 
 /**
- * The chosen repository is not one the workspace's own GitHub connections list, or is archived, or
- * its connection is suspended. Fastify answers with `statusCode` and `code`.
+ * The picked repository is not one the workspace's own GitHub connections list, or is archived, or
+ * its connection is suspended. The code is `MISSION_REPOSITORY_UNAVAILABLE` or
+ * `PREPARATION_REPOSITORY_UNAVAILABLE`, and Fastify answers with `statusCode` and `code`.
  */
-export class PreparationRepositoryUnavailableError extends Error {
-  override name = 'PreparationRepositoryUnavailableError';
+export class RepositoryUnavailableError extends Error {
+  override name = 'RepositoryUnavailableError';
   readonly statusCode = 422;
-  readonly code = 'PREPARATION_REPOSITORY_UNAVAILABLE';
+  readonly code: `${Uppercase<RepositoryAsker>}_REPOSITORY_UNAVAILABLE`;
 
-  constructor(props: { repository: string }) {
+  constructor(props: { asker: RepositoryAsker; repository: string }) {
     super(`Repository “${props.repository}” is not available.`);
+    this.code = `${repositoryAskerCodes[props.asker]}_REPOSITORY_UNAVAILABLE`;
   }
 }
 
-/** The agent's GitHub App does not cover the repository the chat would work in. Fastify answers with `statusCode` and `code`. */
-export class PreparationRepositoryNotCoveredError extends Error {
-  override name = 'PreparationRepositoryNotCoveredError';
+/**
+ * The agent's GitHub App does not cover the repository the work would go in. The code is
+ * `MISSION_REPOSITORY_NOT_COVERED` or `PREPARATION_REPOSITORY_NOT_COVERED`, and Fastify answers
+ * with `statusCode` and `code`.
+ */
+export class RepositoryNotCoveredError extends Error {
+  override name = 'RepositoryNotCoveredError';
   readonly statusCode = 409;
-  readonly code = 'PREPARATION_REPOSITORY_NOT_COVERED';
+  readonly code: `${Uppercase<RepositoryAsker>}_REPOSITORY_NOT_COVERED`;
 
-  constructor(props: { repository: string }) {
+  constructor(props: { asker: RepositoryAsker; repository: string }) {
     super(`The agent’s GitHub App is not installed on ${props.repository}.`);
+    this.code = `${repositoryAskerCodes[props.asker]}_REPOSITORY_NOT_COVERED`;
+  }
+}
+
+/** A mission named no base branch and no usable default branch is known. Fastify answers with `statusCode` and `code`. */
+export class MissionBaseBranchRequiredError extends Error {
+  override name = 'MissionBaseBranchRequiredError';
+  readonly statusCode = 422;
+  readonly code = 'MISSION_BASE_BRANCH_REQUIRED';
+
+  constructor() {
+    super('Name a base branch: no default branch is known for this mission.');
   }
 }
