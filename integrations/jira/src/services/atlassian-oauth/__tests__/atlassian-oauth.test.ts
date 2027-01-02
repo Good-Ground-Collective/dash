@@ -126,6 +126,14 @@ describe('AtlassianOauth exchangeCode', () => {
     expect(atlassian.sentBody).not.toHaveProperty('code_verifier');
   });
 
+  it('sends an empty code on for Atlassian to judge', async () => {
+    const atlassian = FakeAtlassian.answering(answer);
+
+    await atlassian.oauth.exchangeCode({ code: '' });
+
+    expect(atlassian.sentBody).toHaveProperty('code', '');
+  });
+
   it('gives a grant without a refresh token when none comes', async () => {
     const atlassian = FakeAtlassian.answering({
       ...answer,
@@ -201,6 +209,11 @@ describe.each(requests)('AtlassianOauth refused $request', ({ send }) => {
       name: 'JSON that is not a grant',
       status: 200,
       body: JSON.stringify({ echo: secrets }),
+    },
+    {
+      name: 'a lifetime too long to give an expiry date',
+      status: 200,
+      body: JSON.stringify({ ...answer, expires_in: 9e12 }),
     },
   ])('reports $name as unexpected', async ({ status, body }) => {
     const atlassian = new FakeAtlassian({

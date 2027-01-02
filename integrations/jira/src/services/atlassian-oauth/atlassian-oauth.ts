@@ -12,6 +12,10 @@ import {
   atlassianRefusedLoginSchema,
   atlassianTokenAnswerSchema,
 } from '#src/contracts/atlassian-oauth/atlassian-token-answer.ts';
+import {
+  type AtlassianGrantRequest,
+  atlassianTokenRequestSchema,
+} from '#src/contracts/atlassian-oauth/atlassian-token-request.ts';
 import { jiraFetchSchema } from '#src/contracts/jira-connection.ts';
 
 const provider = 'jira';
@@ -69,18 +73,18 @@ export class AtlassianOauth implements OauthSignIn {
     codeVerifier?: string;
   }): Promise<ScopedUserGrant> {
     return this.requestGrant({
-      grant_type: 'authorization_code',
+      grantType: 'authorization_code',
       code: props.code,
-      redirect_uri: this.props.redirectUri,
-      code_verifier: props.codeVerifier,
+      redirectUri: this.props.redirectUri,
+      codeVerifier: props.codeVerifier,
     });
   }
 
   /** Atlassian disables the old refresh token, so an answer without a new one is unexpected. */
   async renewGrant(props: { refreshToken: string }): Promise<ScopedUserGrant> {
     const grant = await this.requestGrant({
-      grant_type: 'refresh_token',
-      refresh_token: props.refreshToken,
+      grantType: 'refresh_token',
+      refreshToken: props.refreshToken,
     });
     if (grant.refreshToken === null) {
       throw new SignInAnswerUnexpectedError({ provider, status: 200 });
@@ -89,10 +93,10 @@ export class AtlassianOauth implements OauthSignIn {
   }
 
   private async requestGrant(
-    parameters: Readonly<Record<string, string | undefined>>,
+    request: AtlassianGrantRequest,
   ): Promise<ScopedUserGrant> {
     const issuedAt = Date.now();
-    const { status, text } = await this.post(parameters);
+    const { status, text } = await this.post(request);
 
     if (atlassianRefusedLoginSchema.safeParse(text).success) {
       throw new GrantRevokedError({ provider });
@@ -114,7 +118,7 @@ export class AtlassianOauth implements OauthSignIn {
 
   /** The timeout covers reading the body as well as waiting for the answer to start. */
   private async post(
-    parameters: Readonly<Record<string, string | undefined>>,
+    grant: AtlassianGrantRequest,
   ): Promise<{ status: number; text: string }> {
     const signal = AbortSignal.timeout(this.props.timeoutMs);
     try {
@@ -124,11 +128,13 @@ export class AtlassianOauth implements OauthSignIn {
           accept: 'application/json',
           'content-type': 'application/json',
         },
-        body: JSON.stringify({
-          client_id: this.props.clientId,
-          client_secret: this.props.clientSecret,
-          ...parameters,
-        }),
+        body: JSON.stringify(
+          atlassianTokenRequestSchema.parse({
+            clientId: this.props.clientId,
+            clientSecret: this.props.clientSecret,
+            grant,
+          }),
+        ),
         redirect: 'manual',
         signal,
       });

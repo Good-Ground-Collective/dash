@@ -23,7 +23,11 @@ export interface OauthSignIn {
     scopes: readonly string[];
     codeChallenge?: string;
   }): string;
-  /** A code works once, so a failed exchange is never retried. The refresh token is null when the scopes asked for none. */
+  /**
+   * A failed exchange is not retried. A refused one may also come from a redirect address or
+   * PKCE verifier that does not match the authorization request, so limit how often a person
+   * is sent to authorize again. The refresh token is null when the scopes asked for none.
+   */
   exchangeCode(props: {
     code: string;
     codeVerifier?: string;
