@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BenchNotFoundError } from '#src/benches/errors.ts';
 import { ObjectiveNotFoundError } from '#src/objectives/errors.ts';
+import { PreparationRetryCases } from '#src/tasks/__tests__/support/cases/preparation-chats/preparation-retry-cases.ts';
 import { taskObjectives } from '#src/tasks/__tests__/support/in-memory-objective-links.ts';
 import { MissionFixtures } from '#src/tasks/__tests__/support/missions/mission-fixtures.ts';
 import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
@@ -170,6 +171,10 @@ describe('OwnedTaskQueue retries', () => {
 
     expect(retried.origin).toBe('retry');
   });
+});
+
+describe('OwnedTaskQueue preparation chat retries', () => {
+  PreparationRetryCases.define(() => services);
 });
 
 describe('OwnedTaskQueue missions', () => {

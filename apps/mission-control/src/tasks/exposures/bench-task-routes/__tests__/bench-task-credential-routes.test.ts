@@ -6,6 +6,7 @@ import {
   type PairedBench,
 } from '#src/tasks/__tests__/support/bench/bench-tasks-harness.ts';
 import { PersonalRunCredentialCases } from '#src/tasks/__tests__/support/cases/run-credentials/personal-run-credential-cases.ts';
+import { PreparationRunCredentialCases } from '#src/tasks/__tests__/support/cases/run-credentials/preparation-run-credential-cases.ts';
 import { RunCredentialRefusalCases } from '#src/tasks/__tests__/support/cases/run-credentials/run-credential-refusal-cases.ts';
 import { CredentialRuns } from '#src/tasks/__tests__/support/run-credential-release/credential-runs.ts';
 import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
@@ -212,4 +213,5 @@ describe('POST …/run-credentials refusals', () => {
 });
 
 PersonalRunCredentialCases.define(() => ({ harness, runs }));
+PreparationRunCredentialCases.define(() => ({ harness, runs }));
 RunCredentialRefusalCases.define(() => ({ harness, runs, spare }));

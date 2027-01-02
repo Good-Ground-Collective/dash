@@ -29,6 +29,7 @@ export class CredentialRuns {
   /**
    * A task of an agent's, or of no agent's, that the bench claimed at `claimedAt`. The bench's
    * pairer starts it and asks for it unless `starterUserId` or `authorUserId` say otherwise.
+   * `plugins` are the agent profile's, and `changes` what else the task is.
    */
   async claimed(
     props: {
@@ -37,6 +38,8 @@ export class CredentialRuns {
       claimedAt?: Date;
       starterUserId?: string;
       authorUserId?: string;
+      plugins?: string[];
+      changes?: Partial<NewTask>;
     } = {},
   ) {
     const { world } = this.harness;
@@ -44,17 +47,26 @@ export class CredentialRuns {
     const benchId = this.bench.principalId;
     let agentId: string | null = null;
     if (props.agent ?? true) {
-      agentId = await this.harness.agentRuns.agent({
+      const agent: Parameters<typeof this.harness.agentRuns.agent>[0] = {
         ownerUserId,
         identity: props.identity ?? true,
-      });
+      };
+      if (props.plugins !== undefined) {
+        agent.plugins = props.plugins;
+      }
+      agentId = await this.harness.agentRuns.agent(agent);
       await this.harness.agentRuns.claudeTokens.lend({
         agentId,
         ownerUserId,
       });
     }
 
-    const changes: Partial<NewTask> = { benchId, ownerUserId, agentId };
+    const changes: Partial<NewTask> = {
+      ...props.changes,
+      benchId,
+      ownerUserId,
+      agentId,
+    };
     if (props.authorUserId !== undefined) {
       changes.authorUserId = props.authorUserId;
     }
@@ -69,6 +81,7 @@ export class CredentialRuns {
 
     return {
       taskId: task.id,
+      agentId,
       claimId: TaskQueueing.claimIdOf(task),
       claudeTokenId: task.claudeTokenId,
     };
