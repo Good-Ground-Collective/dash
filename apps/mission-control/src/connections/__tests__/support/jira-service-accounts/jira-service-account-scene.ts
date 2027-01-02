@@ -26,7 +26,6 @@ const jiraServiceAccountScenePropsSchema = z.object({
 /** Ada's workspace with the fake site connected, where every access token the fake grants signs in as one bot. */
 export class JiraServiceAccountScene {
   readonly harness: ConnectionsHarness;
-  /** Logins over the harness's fakes. */
   readonly logins: RenewingJiraServiceAccountLogins;
 
   constructor(props: z.input<typeof jiraServiceAccountScenePropsSchema>) {
@@ -92,12 +91,14 @@ export class JiraServiceAccountScene {
         token: fakeJiraToken,
       },
     });
+
     for (let grant = 1; grant <= 20; grant += 1) {
       harness.siteCredentialInspector.accounts.set(
         `synthetic-access-token-${grant}`,
         { ...fakeJiraAccount, accountId: 'bot', accountName: 'Dash Bot' },
       );
     }
+
     return new JiraServiceAccountScene({ harness });
   }
 }

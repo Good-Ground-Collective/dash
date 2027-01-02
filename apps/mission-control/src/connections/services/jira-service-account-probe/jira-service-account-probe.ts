@@ -172,6 +172,7 @@ export class AtlassianJiraServiceAccountProbe implements JiraServiceAccountProbe
       .find(({ integration }) => integration.provider === provider);
     const inspector = jira?.integration.capability(siteCredentialCapability);
     const permissions = jira?.integration.capability(sitePermissionsCapability);
+
     if (
       jira === undefined ||
       inspector === undefined ||

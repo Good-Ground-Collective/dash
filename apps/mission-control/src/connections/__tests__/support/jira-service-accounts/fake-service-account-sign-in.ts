@@ -9,10 +9,11 @@ import {
 /** A secret no real service account has. */
 export const fakeClientSecret = 'synthetic-client-secret-wxyz';
 export const fakeClientId = 'synthetic-client-id';
+const tokenLifetimeMs = 60 * 60 * 1000;
 
 /**
- * Grants each secret in `secrets` a numbered access token lasting `lifetimeMs`, and refuses
- * any other. `failure` is thrown instead while set. `held` keeps an answer back until it
+ * Grants each secret in `secrets` a numbered access token lasting an hour, and refuses any
+ * other. `failure` is thrown instead while set. `held` keeps an answer back until it
  * resolves.
  */
 export class FakeServiceAccountSignIn implements ServiceAccountSignIn {
@@ -22,7 +23,6 @@ export class FakeServiceAccountSignIn implements ServiceAccountSignIn {
   failure: Error | null = null;
   locateFailure: Error | null = null;
   held: Promise<void> | null = null;
-  lifetimeMs = 60 * 60 * 1000;
 
   async locate(): Promise<SiteCloud> {
     if (this.locateFailure !== null) {
@@ -50,7 +50,7 @@ export class FakeServiceAccountSignIn implements ServiceAccountSignIn {
     this.granted.push(accessToken);
     return {
       accessToken,
-      expiresAt: new Date(Date.now() + this.lifetimeMs).toISOString(),
+      expiresAt: new Date(Date.now() + tokenLifetimeMs).toISOString(),
     };
   }
 }

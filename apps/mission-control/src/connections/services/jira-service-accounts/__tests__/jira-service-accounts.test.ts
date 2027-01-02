@@ -106,12 +106,13 @@ describe('VaultedJiraServiceAccounts checking', () => {
       provider: 'jira',
       site: 'x',
     });
+    const { rows } = scene.harness.serviceAccounts.rows;
+    const before = [...rows.values()].map((row) => ({ ...row }));
 
     const response = await scene.check();
-    const read = await scene.call({ method: 'GET' });
 
     expect(response.statusCode).toBe(502);
-    expect(read.json()).toMatchObject({ account: { broken: null } });
+    expect([...rows.values()]).toEqual(before);
   });
 });
 

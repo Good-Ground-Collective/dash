@@ -125,9 +125,18 @@ describe('RenewingJiraServiceAccountLogins', () => {
     );
     expect(await Scenes.broken(scene)).toBe(false);
   });
+
+  it('is what the connections module offers', async () => {
+    const scene = await Scenes.added();
+
+    const login =
+      await scene.harness.module.jiraServiceAccountLogins?.login(owner);
+
+    expect(login?.site).toBe(fakeJiraSite);
+  });
 });
 
-describe('RenewingJiraServiceAccountLogins when no login can be given', () => {
+describe('RenewingJiraServiceAccountLogins with an account that was refused', () => {
   it('marks a refused account broken, and unmarks it when a renewal works again', async () => {
     const scene = await Scenes.added();
     const { secrets } = scene.harness.serviceAccounts.signIn;
@@ -146,6 +155,18 @@ describe('RenewingJiraServiceAccountLogins when no login can be given', () => {
     expect(await Scenes.broken(scene)).toBe(false);
   });
 
+  it('gives a login again once the account can reach the site', async () => {
+    const scene = await Scenes.unreachableSite();
+    scene.harness.serviceAccounts.permissions.failure = null;
+
+    const login = await scene.logins.login(owner);
+
+    expect(login.accessToken).toBe('synthetic-access-token-3');
+    expect(await Scenes.broken(scene)).toBe(false);
+  });
+});
+
+describe('RenewingJiraServiceAccountLogins when no login can be given', () => {
   it('keeps broken an account that signs in but cannot reach the site', async () => {
     const scene = await Scenes.unreachableSite();
 
@@ -156,25 +177,6 @@ describe('RenewingJiraServiceAccountLogins when no login can be given', () => {
 
     expect(scene.harness.serviceAccounts.signIn.signedIn).toHaveLength(3);
     expect(await Scenes.broken(scene)).toBe(true);
-  });
-
-  it('gives a login again once the account can reach the site', async () => {
-    const scene = await Scenes.unreachableSite();
-    scene.harness.serviceAccounts.permissions.failure = null;
-
-    const login = await scene.logins.login(owner);
-
-    expect(login.accessToken).toBe('synthetic-access-token-3');
-    expect(await Scenes.broken(scene)).toBe(false);
-  });
-
-  it('is what the connections module offers', async () => {
-    const scene = await Scenes.added();
-
-    const login =
-      await scene.harness.module.jiraServiceAccountLogins?.login(owner);
-
-    expect(login?.site).toBe(fakeJiraSite);
   });
 
   it('says there is no account', async () => {

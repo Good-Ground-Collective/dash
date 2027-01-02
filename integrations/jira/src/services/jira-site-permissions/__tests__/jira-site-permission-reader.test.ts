@@ -6,6 +6,7 @@ import {
   SiteUnavailableError,
 } from '@dash/integrations-core';
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import { JiraSitePermissionReader } from '#src/services/jira-site-permissions/jira-site-permission-reader.ts';
 
@@ -25,11 +26,16 @@ const keys = [
   'MODIFY_REPORTER',
 ];
 
+const jiraPropsSchema = z.object({
+  reply: z.custom<() => Promise<Response>>(),
+});
+
 class Jira {
   readonly requests: { address: string; init: RequestInit }[] = [];
   readonly reader: JiraSitePermissionReader;
 
-  constructor(reply: () => Promise<Response>) {
+  constructor(props: z.input<typeof jiraPropsSchema>) {
+    const { reply } = jiraPropsSchema.parse(props);
     this.reader = new JiraSitePermissionReader({
       fetch: async (address, init = {}) => {
         this.requests.push({ address: String(address), init });
@@ -39,17 +45,20 @@ class Jira {
   }
 
   static holding(held: readonly string[]): Jira {
-    return new Jira(async () =>
-      Response.json({
-        permissions: Object.fromEntries(
-          keys.map((key) => [key, { havePermission: held.includes(key) }]),
-        ),
-      }),
-    );
+    return new Jira({
+      reply: async () =>
+        Response.json({
+          permissions: Object.fromEntries(
+            keys.map((key) => [key, { havePermission: held.includes(key) }]),
+          ),
+        }),
+    });
   }
 
   static answering(status: number, body: { permissions?: object } = {}): Jira {
-    return new Jira(async () => Response.json(body, { status }));
+    return new Jira({
+      reply: async () => Response.json(body, { status }),
+    });
   }
 }
 
@@ -103,17 +112,16 @@ describe('JiraSitePermissionReader', () => {
   });
 
   it('refuses an answer that leaves a permission out', async () => {
-    const jira = Jira.answering(200, { permissions: {} });
-
-    await expect(jira.reader.missing(appLogin)).rejects.toBeInstanceOf(
-      SiteUnavailableError,
-    );
+    await expect(
+      Jira.answering(200, { permissions: {} }).reader.missing(appLogin),
+    ).rejects.toBeInstanceOf(SiteUnavailableError);
   });
 
   it('keeps the token out of the error for a request that fails', async () => {
-    const jira = new Jira(async () =>
-      Promise.reject(new TypeError('fetch failed: Bearer the-access-token')),
-    );
+    const jira = new Jira({
+      reply: async () =>
+        Promise.reject(new TypeError('fetch failed: Bearer the-access-token')),
+    });
 
     const error = await jira.reader.missing(appLogin).then(
       () => expect.fail('Expected a rejection'),
