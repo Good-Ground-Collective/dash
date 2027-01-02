@@ -214,12 +214,12 @@ test('an ask withdrawn with no reason reads Expired', async () => {
   await expect(stack.allowOnce()).toHaveCount(0);
 });
 
-test('an ask closed because I’m away was switched off keeps that line', async () => {
+test('an ask closed as away-off keeps that line', async () => {
   await stack.open('ok', 'permission');
 
   await stack.close('outcome=withdrawn&reason=away-off', askId);
 
-  await expect(stack.status()).toContainText('you switched "I\'m away" off');
+  await expect(stack.status()).toContainText('Back to the terminal.');
   await expect(stack.status()).not.toContainText('Expired');
 });
 

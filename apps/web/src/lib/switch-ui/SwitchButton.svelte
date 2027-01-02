@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { HTMLButtonAttributes } from 'svelte/elements';
-  import AwayTrack from '#lib/presence-ui/AwayTrack.svelte';
+  import SwitchTrack from '#lib/switch-ui/SwitchTrack.svelte';
 
   /** A switch with a touch-sized target. Its name, and what flipping it does, come from the attributes passed on. */
   let {
@@ -11,7 +11,7 @@
 </script>
 
 <button {...attributes} role="switch" aria-checked={on}>
-  <AwayTrack {on} />
+  <SwitchTrack {on} />
 </button>
 
 <style>

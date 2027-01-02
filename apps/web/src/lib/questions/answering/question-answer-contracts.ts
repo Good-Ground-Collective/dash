@@ -86,7 +86,7 @@ export const questionClosedEventSchema = questionClosedStateSchema.extend({
     .enum(['away-off', 'agent'])
     .nullable()
     .describe(
-      '`away-off` when "I’m away" was switched off, so the question went back to the terminal.',
+      '`away-off` when an older hook sent the question back to the terminal.',
     ),
 });
 

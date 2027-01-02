@@ -1,6 +1,6 @@
 <script lang="ts">
   import { enhance, type SubmitFunction } from '$app/forms';
-  import SwitchButton from '#lib/presence-ui/SwitchButton.svelte';
+  import SwitchButton from '#lib/switch-ui/SwitchButton.svelte';
 
   /** A switch that saves as it is flipped: it posts `fields` with the state being asked for under `name`. */
   let {
