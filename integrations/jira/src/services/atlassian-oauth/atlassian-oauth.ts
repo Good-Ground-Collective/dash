@@ -120,7 +120,15 @@ export class AtlassianOauth implements OauthSignIn {
   private async post(
     grant: AtlassianGrantRequest,
   ): Promise<{ status: number; text: string }> {
+    const body = JSON.stringify(
+      atlassianTokenRequestSchema.parse({
+        clientId: this.props.clientId,
+        clientSecret: this.props.clientSecret,
+        grant,
+      }),
+    );
     const signal = AbortSignal.timeout(this.props.timeoutMs);
+
     try {
       const response = await this.props.fetch(tokenAddress, {
         method: 'POST',
@@ -128,13 +136,7 @@ export class AtlassianOauth implements OauthSignIn {
           accept: 'application/json',
           'content-type': 'application/json',
         },
-        body: JSON.stringify(
-          atlassianTokenRequestSchema.parse({
-            clientId: this.props.clientId,
-            clientSecret: this.props.clientSecret,
-            grant,
-          }),
-        ),
+        body,
         redirect: 'manual',
         signal,
       });

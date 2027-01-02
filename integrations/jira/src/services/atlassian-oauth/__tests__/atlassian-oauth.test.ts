@@ -1,6 +1,7 @@
 import { inspect } from 'node:util';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 
 import {
   GrantRevokedError,
@@ -173,6 +174,36 @@ describe('AtlassianOauth renewGrant', () => {
     );
 
     expect(error).toBeInstanceOf(SignInAnswerUnexpectedError);
+    Rejection.expectNoSecrets(error);
+  });
+});
+
+describe('AtlassianOauth request that cannot be built', () => {
+  it.each([
+    {
+      request: 'an exchange',
+      send: (oauth: AtlassianOauth) =>
+        oauth.exchangeCode({
+          // @ts-expect-error -- a code that is not text breaks the request schema
+          code: ['the-code'],
+          codeVerifier: 'the-verifier',
+        }),
+    },
+    {
+      request: 'a renewal',
+      send: (oauth: AtlassianOauth) =>
+        oauth.renewGrant({
+          // @ts-expect-error -- a token that is not text breaks the request schema
+          refreshToken: ['the-old-refresh-token'],
+        }),
+    },
+  ])('fails $request with its own error, sending nothing', async ({ send }) => {
+    const atlassian = FakeAtlassian.answering(answer);
+
+    const error = await Rejection.of(send(atlassian.oauth));
+
+    expect(error).toBeInstanceOf(z.ZodError);
+    expect(atlassian.requests).toHaveLength(0);
     Rejection.expectNoSecrets(error);
   });
 });

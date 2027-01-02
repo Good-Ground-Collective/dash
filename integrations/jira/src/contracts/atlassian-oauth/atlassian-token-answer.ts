@@ -15,12 +15,17 @@ export const atlassianRefusedLoginSchema = jsonTextSchema.pipe(
   z.object({ error: z.literal('invalid_grant') }),
 );
 
-/** An access token said to last over a year is not taken as a grant, so every expiry is a valid date. */
 export const atlassianTokenAnswerSchema = jsonTextSchema.pipe(
   z
     .object({
       access_token: z.string().min(1),
-      expires_in: z.int().positive().max(secondsInAYear),
+      expires_in: z
+        .int()
+        .positive()
+        .max(secondsInAYear)
+        .describe(
+          'An access token said to last over a year is not taken as a grant, so every expiry is a valid date.',
+        ),
       refresh_token: z.string().min(1).optional(),
       scope: z.string(),
     })
