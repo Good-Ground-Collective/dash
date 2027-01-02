@@ -12,6 +12,7 @@ import type { Task } from '#src/tasks/contracts/task.ts';
 import type { ChatMessageSettings } from '#src/tasks/definitions/task-chat-settings/task-chat-settings.ts';
 import { InMemoryTaskTranscript } from '#src/tasks/__tests__/support/chat/in-memory-task-transcript.ts';
 import { TaskStoreWriteError } from '#src/tasks/errors.ts';
+import { ChatMessageRows } from '#src/tasks/repositories/task-chat-messages/chat-message-rows.ts';
 import type { TaskChatMessageRepository } from '#src/tasks/repositories/task-chat-messages/task-chat-message-repository.ts';
 
 const inMemoryTaskChatMessagesPropsSchema = z.object({
@@ -169,7 +170,7 @@ export class InMemoryTaskChatMessages implements TaskChatMessageRepository {
 
   private overtake(served: readonly ChatMessage[]): void {
     for (const later of served) {
-      const named = new Set(Object.keys(later.settings ?? {}));
+      const named = new Set(ChatMessageRows.namedFields(later.settings));
       const earlier = this.unacknowledged(later.taskId).filter(
         (message) => message.seq < later.seq,
       );

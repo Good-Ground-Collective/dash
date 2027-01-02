@@ -153,7 +153,7 @@ export class StoredOwnedTaskChats implements OwnedTaskChats {
     });
     if (
       props.settings !== undefined &&
-      !(await this.chatSettings.takenBy(task))
+      !(await this.chatSettings.supportedByBenchOf(task))
     ) {
       throw new TaskBenchNoChatSettingsError();
     }

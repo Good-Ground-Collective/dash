@@ -17,6 +17,7 @@ export class ChatMessageSettingsDatabaseCases {
   static define(database: () => TasksDatabase): void {
     ChatMessageSettingsDatabaseCases.rollsBack(database);
     ChatMessageSettingsDatabaseCases.readsBadValues(database);
+    ChatMessageSettingsDatabaseCases.overtakesUsableFieldsOnly(database);
   }
 
   private static rollsBack(database: () => TasksDatabase): void {
@@ -81,6 +82,48 @@ export class ChatMessageSettingsDatabaseCases {
       });
 
       expect(served.map((message) => message.settings)).toEqual([read]);
+    });
+  }
+
+  private static overtakesUsableFieldsOnly(
+    database: () => TasksDatabase,
+  ): void {
+    it('keeps an earlier message’s model when a later urgent message’s stored model is unusable', async () => {
+      const { id: taskId } = await TaskQueueing.queue(database(), {
+        kind: 'chat',
+      });
+      const said = {
+        ...founding,
+        taskId,
+        authorUserId: taskIds.ada,
+        text: 'Hello',
+        imageIds: [],
+        now: TaskFixtures.after(1),
+      };
+      await database().chatMessages.recordMessage({
+        ...said,
+        sendNow: false,
+        settings: { model: 'opus' },
+      });
+      const { message } = await database().chatMessages.recordMessage({
+        ...said,
+        sendNow: true,
+      });
+      await database()
+        .database.system.update(taskChatMessageTable)
+        .set({ settings: JSON.parse('{"model":"-x"}') })
+        .where(eq(taskChatMessageTable.id, message.id));
+      const serve = (take: 'urgent' | 'all') =>
+        database().chatMessages.serve({
+          ...founding,
+          taskId,
+          take,
+          now: TaskFixtures.after(2),
+        });
+
+      await serve('urgent');
+
+      expect((await serve('all'))[0]?.settings).toEqual({ model: 'opus' });
     });
   }
 }

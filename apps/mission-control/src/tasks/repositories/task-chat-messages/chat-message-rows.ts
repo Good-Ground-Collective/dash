@@ -4,6 +4,7 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { ChatMessage } from '#src/tasks/contracts/task-transcript.ts';
 import {
   type ChatMessageSettings,
+  type HeldChatMessageSettings,
   storedChatMessageSettingsSchema,
 } from '#src/tasks/definitions/task-chat-settings/task-chat-settings.ts';
 import { taskChatMessageTable } from '#src/tasks/repositories/task-chat-messages/task-chat-messages-table.ts';
@@ -102,13 +103,20 @@ export class ChatMessageRows {
       .for('update');
   }
 
+  /** The fields the settings give a value, `null` included. One that a stored value's refusal left `undefined` is not among them. */
+  static namedFields(settings: HeldChatMessageSettings | null): string[] {
+    return Object.entries(storedChatMessageSettingsSchema.parse(settings) ?? {})
+      .filter(([, value]) => value !== undefined)
+      .map(([field]) => field);
+  }
+
   /** Takes the fields each of `served` names out of the settings of every earlier unacknowledged message of its task, fetched or not, leaving `null` where no field is left. */
   static async overtake(
     transaction: TaskTransaction,
     served: readonly ChatMessageRow[],
   ): Promise<void> {
     for (const message of served) {
-      for (const field of Object.keys(message.settings ?? {})) {
+      for (const field of ChatMessageRows.namedFields(message.settings)) {
         await transaction
           .update(taskChatMessageTable)
           .set({

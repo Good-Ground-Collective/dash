@@ -51,7 +51,7 @@ export class CombinedTaskViewFactsLookup implements TaskViewFactsLookup {
   }
 
   async takesChatSettings(props: { task: Task }): Promise<boolean> {
-    return this.chatSettings.takenBy(props.task);
+    return this.chatSettings.supportedByBenchOf(props.task);
   }
 
   private async waitingForBench(

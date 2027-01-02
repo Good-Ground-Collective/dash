@@ -9,7 +9,7 @@ const reportedChatSettingsSupportPropsSchema = z.object({
 
 export interface ChatSettingsSupport {
   /** Whether the task's bench said in its latest `bench.info` that it takes chat settings. `false` once the bench was removed. */
-  takenBy(task: Task): Promise<boolean>;
+  supportedByBenchOf(task: Task): Promise<boolean>;
 }
 
 export class ReportedChatSettingsSupport implements ChatSettingsSupport {
@@ -20,7 +20,7 @@ export class ReportedChatSettingsSupport implements ChatSettingsSupport {
       reportedChatSettingsSupportPropsSchema.parse(props).capabilities;
   }
 
-  async takenBy(task: Task): Promise<boolean> {
+  async supportedByBenchOf(task: Task): Promise<boolean> {
     const { benchId } = task;
     return (
       benchId !== null && (await this.capabilities.of({ benchId })).chatSettings
