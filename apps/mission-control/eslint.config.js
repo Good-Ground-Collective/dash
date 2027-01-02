@@ -102,7 +102,6 @@ const systemDatabaseSyntax = [
  *   only the owner may, and membership is kept outside row-level security.
  * - `briefing-repository.ts`: briefings belong to a person, and their workflow works across people.
  * - `person-time-zone-reader.ts`: a person's time zone belongs to the person.
- * - `user-presence-repository.ts`: presence belongs to a person, not to any one workspace.
  * - `apns-registration-repository.ts`: an APNs registration belongs to a person's device.
  * - `push-subscription-repository.ts`: a push subscription belongs to a person's browser.
  * - `review-pick-sets-repository.ts`: a background run stores each set, naming its workspace
@@ -166,7 +165,6 @@ export const systemDatabaseCallers = [
   'src/workspaces/repositories/workspace-administration/workspace-administration-repository.ts',
   'src/briefing/repositories/briefings/briefing-repository.ts',
   'src/briefing/repositories/people-time-zones/person-time-zone-reader.ts',
-  'src/presence/repositories/user-presence/user-presence-repository.ts',
   'src/push/repositories/apns-registrations/apns-registration-repository.ts',
   'src/push/repositories/push-subscriptions/push-subscription-repository.ts',
   'src/review-picks/repositories/review-pick-sets/review-pick-sets-repository.ts',
