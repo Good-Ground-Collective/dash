@@ -50,6 +50,7 @@ import {
 } from '#src/tasks/services/run-credential-release/run-credential-release.ts';
 import { StoredObjectiveLinks } from '#src/tasks/services/objective-links/objective-links.ts';
 import type { BenchCapabilities } from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
+import type { ChatSessionOptions } from '#src/tasks/chat/services/chat-session-options/chat-session-options.ts';
 import type { OwnedTaskChats } from '#src/tasks/chat/services/owned-task-chats/owned-task-chats.ts';
 import {
   DrizzleTaskChatModule,
@@ -102,6 +103,7 @@ const tasksModulePropsSchema = z.object({
   identity: z.custom<Pick<Identity, 'session'>>(),
   workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
   liveEvents: z.custom<LiveEvents>(),
+  chatOptions: z.custom<ChatSessionOptions>(),
   chats: z.custom<OwnedTaskChats>(),
   benchChat: z.custom<BenchTaskChat>(),
   questionWatch: z.custom<TaskQuestionWatch>(),

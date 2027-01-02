@@ -33,7 +33,10 @@ const { COMMAND: command, MODEL: model, REPORT: report } = SessionOptionReports;
 
 class Reported {
   static stored(taskId: string) {
-    return harness.world.sessionOptions.find({ ...founding, taskId });
+    return SessionOptionReports.offered(harness.world.sessionOptions, {
+      ...founding,
+      taskId,
+    });
   }
 }
 
@@ -136,7 +139,9 @@ describe('PUT …/session-options limits', () => {
     });
 
     expect(answer.statusCode).toBe(400);
-    await expect(Reported.stored(task.id)).resolves.toBeNull();
+    await expect(Reported.stored(task.id)).resolves.toEqual(
+      SessionOptionReports.NOTHING,
+    );
   });
 
   it('refuses a body over 512 KiB whose lists are each within their limits', async () => {
@@ -158,6 +163,8 @@ describe('PUT …/session-options limits', () => {
     });
 
     expect(answer.statusCode).toBe(413);
-    await expect(Reported.stored(task.id)).resolves.toBeNull();
+    await expect(Reported.stored(task.id)).resolves.toEqual(
+      SessionOptionReports.NOTHING,
+    );
   });
 });

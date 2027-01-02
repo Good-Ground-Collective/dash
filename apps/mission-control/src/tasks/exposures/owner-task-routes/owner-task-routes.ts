@@ -5,6 +5,7 @@ import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import type { ClaudeTokenWaits } from '#src/tasks/services/claude-token-waits/claude-token-waits.ts';
 import type { BenchCapabilities } from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
+import type { ChatSessionOptions } from '#src/tasks/chat/services/chat-session-options/chat-session-options.ts';
 import type { OwnedTaskChats } from '#src/tasks/chat/services/owned-task-chats/owned-task-chats.ts';
 import { ObjectiveTaskRoutes } from '#src/tasks/exposures/objective-task-routes/objective-task-routes.ts';
 import { TaskChatRoutes } from '#src/tasks/exposures/task-routes/task-chat-routes.ts';
@@ -26,6 +27,7 @@ const ownerTaskRoutesPropsSchema = z.object({
   settings: z.custom<OwnedTaskSettings>(),
   benchPicker: z.custom<TaskBenchPicker>(),
   chats: z.custom<OwnedTaskChats>(),
+  chatOptions: z.custom<ChatSessionOptions>(),
   images: z.custom<OwnedTaskImages>(),
   agents: z.custom<AgentProfileLookup>(),
   capabilities: z.custom<BenchCapabilities>(),
@@ -58,6 +60,7 @@ export class OwnerTaskRoutes {
       }),
       new TaskChatRoutes({
         chats: parsed.chats,
+        chatOptions: parsed.chatOptions,
         images,
         identity,
         workspaces,

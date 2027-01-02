@@ -104,13 +104,63 @@ export const sessionOptionsSchema = z.object({
 
 export type SessionOptions = z.infer<typeof sessionOptionsSchema>;
 
-/** A chat's stored report, as it is read back. */
-export const chatSessionOptionsViewSchema = sessionOptionsSchema.extend({
-  reportedAt: z.iso
-    .datetime({ offset: true })
-    .describe('When the bench sent this report.'),
-});
+const comparableChat =
+  'A comparable chat is one of the same workspace and bench, with the same agent or, when this chat has none, also with none and with the same starter. No chat is comparable once the bench of this one was removed.';
 
-export type ChatSessionOptionsView = z.infer<
-  typeof chatSessionOptionsViewSchema
->;
+/**
+ * A reported model as it is read back. A stored report is answered as it is, so these carry none of
+ * the limits or the cleaning of a new one.
+ */
+const sessionModelViewSchema = z.object({
+  id: z.string().describe('The name a chat asks for the model by.'),
+  resolvedModel: z
+    .string()
+    .optional()
+    .describe(
+      'The full id of the model that `id` runs. Absent when Claude Code gave none.',
+    ),
+  name: z.string().describe('What a person reads, or empty.'),
+  effortLevels: z
+    .array(z.string())
+    .describe(
+      'The effort levels the model takes, known or newer, and empty when it takes none.',
+    ),
+} satisfies Record<keyof z.infer<typeof sessionModelSchema>, z.ZodType>);
+
+/** A reported command as it is read back, with none of the limits or the cleaning of a new one. */
+const sessionCommandViewSchema = z.object({
+  name: z.string().describe('The command without its leading slash.'),
+  description: z.string().describe('What the command does.'),
+  argumentHint: z
+    .string()
+    .describe('What to type after the command, or empty.'),
+  aliases: z.array(z.string()).describe('Other names of the command.'),
+} satisfies Record<keyof z.infer<typeof sessionCommandSchema>, z.ZodType>);
+
+/** The fields of the models a chat offers, and of the one its own session is using. */
+export const chatModelsFields = {
+  models: z
+    .array(sessionModelViewSchema)
+    .describe(
+      `The models the chat's own session reported. When it has reported nothing, those of the newest report of a comparable chat in the same repository, or else of one in any repository. ${comparableChat} Empty when there is no such report, and for a task that is not a chat.`,
+    ),
+  currentModel: z
+    .string()
+    .nullable()
+    .describe(
+      "The model the chat's session reported it is using, or `null` when the chat itself has not reported one. It matches the `resolvedModel` of a model, not its `id`, and need not match any.",
+    ),
+};
+
+const chatModelsSchema = z.object(chatModelsFields);
+
+export type ChatModels = z.infer<typeof chatModelsSchema>;
+
+/** The commands a chat offers. */
+export const chatCommandsSchema = z.object({
+  commands: z
+    .array(sessionCommandViewSchema)
+    .describe(
+      `The commands the chat's own session reported. When it has reported nothing, those of the newest report of a comparable chat in the same repository. ${comparableChat} Empty when there is no such report, and for a task that is not a chat.`,
+    ),
+});
