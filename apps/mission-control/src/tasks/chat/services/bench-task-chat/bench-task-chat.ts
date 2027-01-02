@@ -156,12 +156,16 @@ export class FencedBenchTaskChat implements BenchTaskChat {
   ): Promise<void> {
     const task = await this.holding(props);
 
-    await this.sessionOptions.store({
+    const stored = await this.sessionOptions.store({
       workspaceId: task.workspaceId,
       taskId: task.id,
+      claimId: props.claimId,
       options: props.options,
       now: new Date(),
     });
+    if (!stored) {
+      throw new TaskLeaseLostError({ taskId: task.id });
+    }
     this.events.sessionOptionsUpdated({ task });
   }
 

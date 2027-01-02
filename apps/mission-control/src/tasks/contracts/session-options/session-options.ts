@@ -1,6 +1,7 @@
 import {
   taskEffortSchema,
   taskModelSchema,
+  taskOpenStringMax,
 } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
@@ -41,13 +42,14 @@ export const sessionModelSchema = z.object({
     .max(sessionNameMax)
     .describe('What a person reads, or empty. At most 200 characters.'),
   effortLevels: z
-    .array(
-      taskEffortSchema.overwrite((level) => reportedTextSchema.parse(level)),
-    )
+    .array(reportedTextSchema.max(taskOpenStringMax))
     .max(sessionEffortLevelsMax)
+    .overwrite((levels) =>
+      levels.filter((level) => taskEffortSchema.safeParse(level).success),
+    )
     .default([])
     .describe(
-      'The effort levels the model takes, known or newer. At most 20, and empty when it takes none.',
+      'The effort levels the model takes, known or newer. At most 20, and empty when it takes none. A level with no text left once cleaned is dropped.',
     ),
 });
 
@@ -101,3 +103,14 @@ export const sessionOptionsSchema = z.object({
 });
 
 export type SessionOptions = z.infer<typeof sessionOptionsSchema>;
+
+/** A chat's stored report, as it is read back. */
+export const chatSessionOptionsViewSchema = sessionOptionsSchema.extend({
+  reportedAt: z.iso
+    .datetime({ offset: true })
+    .describe('When the bench sent this report.'),
+});
+
+export type ChatSessionOptionsView = z.infer<
+  typeof chatSessionOptionsViewSchema
+>;

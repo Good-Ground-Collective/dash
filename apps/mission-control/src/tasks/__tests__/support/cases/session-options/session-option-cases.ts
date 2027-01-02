@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { expect, it } from 'vitest';
 
 import {
@@ -7,6 +9,7 @@ import {
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
 import type { SessionOptions } from '#src/tasks/contracts/session-options/session-options.ts';
+import { sessionCommandsMax } from '#src/tasks/definitions/session-options/session-option-limits.ts';
 
 const first: SessionOptions = {
   models: [
@@ -38,11 +41,10 @@ const second: SessionOptions = {
 export class SessionOptionCases {
   static define(world: () => TaskWorld): void {
     it('keeps only the latest report of a chat', async () => {
-      const task = await TaskQueueing.queue(world(), { kind: 'chat' });
-      const chat = { ...founding, taskId: task.id };
+      const { chat, claim } = await SessionOptionCases.claimedChat(world());
 
       await world().sessionOptions.store({
-        ...chat,
+        ...claim,
         options: first,
         now: new Date('2027-01-01T10:00:00.000Z'),
       });
@@ -52,7 +54,7 @@ export class SessionOptionCases {
       });
 
       await world().sessionOptions.store({
-        ...chat,
+        ...claim,
         options: second,
         now: new Date('2027-01-01T11:00:00.000Z'),
       });
@@ -63,12 +65,11 @@ export class SessionOptionCases {
     });
 
     it('answers nothing for a chat with no report, or from another workspace', async () => {
-      const task = await TaskQueueing.queue(world(), { kind: 'chat' });
-      const chat = { ...founding, taskId: task.id };
+      const { chat, claim } = await SessionOptionCases.claimedChat(world());
       await expect(world().sessionOptions.find(chat)).resolves.toBeNull();
 
       await world().sessionOptions.store({
-        ...chat,
+        ...claim,
         options: first,
         now: new Date(),
       });
@@ -76,9 +77,79 @@ export class SessionOptionCases {
       await expect(
         world().sessionOptions.find({
           workspaceId: taskIds.otherWorkspace,
-          taskId: task.id,
+          taskId: chat.taskId,
         }),
       ).resolves.toBeNull();
     });
+
+    SessionOptionCases.defineClaims(world);
+  }
+
+  private static defineClaims(world: () => TaskWorld): void {
+    it('takes no report under a claim that does not hold the chat', async () => {
+      const { chat, claim } = await SessionOptionCases.claimedChat(world());
+      const now = new Date('2027-01-01T10:00:00.000Z');
+      await world().sessionOptions.store({ ...claim, options: first, now });
+
+      await expect(
+        world().sessionOptions.store({
+          ...claim,
+          claimId: randomUUID(),
+          options: second,
+          now: new Date(),
+        }),
+      ).resolves.toBe(false);
+      await world().tasks.applyUpdate({
+        ...claim,
+        state: 'resumable',
+        sessionId: 'session',
+        now: new Date(),
+      });
+      await expect(
+        world().sessionOptions.store({
+          ...claim,
+          options: second,
+          now: new Date(),
+        }),
+      ).resolves.toBe(false);
+
+      await expect(world().sessionOptions.find(chat)).resolves.toEqual({
+        ...first,
+        reportedAt: now.toISOString(),
+      });
+    });
+
+    it('reads back a stored report that is over the limits of a new one', async () => {
+      const { chat, claim } = await SessionOptionCases.claimedChat(world());
+      const options: SessionOptions = {
+        ...second,
+        commands: Array.from(
+          { length: sessionCommandsMax + 1 },
+          (_, index) => ({
+            name: `c${index}`,
+            description: '',
+            argumentHint: '',
+            aliases: [],
+          }),
+        ),
+      };
+      const now = new Date('2027-01-01T10:00:00.000Z');
+
+      await world().sessionOptions.store({ ...claim, options, now });
+
+      await expect(world().sessionOptions.find(chat)).resolves.toEqual({
+        ...options,
+        reportedAt: now.toISOString(),
+      });
+    });
+  }
+
+  private static async claimedChat(world: TaskWorld) {
+    const task = await TaskQueueing.claimed(world, {
+      now: new Date(),
+      kind: 'chat',
+    });
+    const chat = { ...founding, taskId: task.id };
+    return { chat, claim: { ...chat, claimId: TaskQueueing.claimIdOf(task) } };
   }
 }

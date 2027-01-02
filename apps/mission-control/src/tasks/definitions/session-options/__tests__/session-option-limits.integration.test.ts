@@ -143,7 +143,10 @@ describe('PUT …/session-options limits', () => {
     const { task, claimId } = await harness.chat.claimed({ bench: desk });
     const description = 'a'.repeat(sessionDescriptionMax);
     const commands = Array.from(
-      { length: sessionOptionsBodyLimitBytes / sessionDescriptionMax },
+      {
+        length:
+          Math.ceil(sessionOptionsBodyLimitBytes / sessionDescriptionMax) + 1,
+      },
       (_, index) => ({ ...command, name: `c${index}`, description }),
     );
 

@@ -184,6 +184,25 @@ describe('PUT …/session-options, how it cleans a report', () => {
       commands: [{ description: 'ab\ufffd' }],
     });
   });
+
+  it('drops an effort level that has no text left, and keeps the rest', async () => {
+    const { task, claimId } = await harness.chat.claimed({ bench: desk });
+
+    const answer = await harness.chat.reportSessionOptions({
+      bench: desk,
+      taskId: task.id,
+      claimId,
+      options: {
+        ...report,
+        models: [{ ...model, effortLevels: ['\u0000', 'high'] }],
+      },
+    });
+
+    expect(answer.statusCode).toBe(204);
+    await expect(Reported.stored(task.id)).resolves.toMatchObject({
+      models: [{ effortLevels: ['high'] }],
+    });
+  });
 });
 
 describe('PUT …/session-options refusals', () => {

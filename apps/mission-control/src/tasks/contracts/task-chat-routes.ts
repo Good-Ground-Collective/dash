@@ -240,11 +240,3 @@ export const benchChatDeltaBodySchema = z.object({
 export const benchChatSessionOptionsBodySchema = sessionOptionsSchema.extend({
   claimId: z.uuid(),
 });
-
-export const chatSessionOptionsViewSchema = sessionOptionsSchema.extend({
-  reportedAt: timestampSchema.describe('When the bench sent this report.'),
-});
-
-export type ChatSessionOptionsView = z.infer<
-  typeof chatSessionOptionsViewSchema
->;

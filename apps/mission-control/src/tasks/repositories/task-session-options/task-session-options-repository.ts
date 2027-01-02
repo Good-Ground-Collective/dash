@@ -1,26 +1,32 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { Database } from '#src/platform/services/database/database.ts';
-import {
-  type ChatSessionOptionsView,
-  chatSessionOptionsViewSchema,
-} from '#src/tasks/contracts/task-chat-routes.ts';
-import type { SessionOptions } from '#src/tasks/contracts/session-options/session-options.ts';
+import type {
+  ChatSessionOptionsView,
+  SessionOptions,
+} from '#src/tasks/contracts/session-options/session-options.ts';
+import { heldTaskStates } from '#src/tasks/definitions/task-states/task-states.ts';
 import { taskSessionOptionsTable } from '#src/tasks/repositories/task-session-options/task-session-options-table.ts';
+import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 
 const drizzleTaskSessionOptionsRepositoryPropsSchema = z.object({
   database: z.custom<Database>(),
 });
 
 export interface TaskSessionOptionsRepository {
-  /** Stores what the chat's session reported at `now`, replacing the report before. `workspaceId` is the task's. */
+  /**
+   * Stores what the chat's session reported at `now`, replacing the report before, and answers
+   * `true`. Answers `false` and changes nothing unless the task is held under `claimId`.
+   * `workspaceId` is the task's.
+   */
   store(props: {
     workspaceId: string;
     taskId: string;
+    claimId: string;
     options: SessionOptions;
     now: Date;
-  }): Promise<void>;
+  }): Promise<boolean>;
   /** The chat's latest report, or `null` when it has none in the workspace. */
   find(props: {
     workspaceId: string;
@@ -41,13 +47,29 @@ export class DrizzleTaskSessionOptionsRepository implements TaskSessionOptionsRe
   async store(props: {
     workspaceId: string;
     taskId: string;
+    claimId: string;
     options: SessionOptions;
     now: Date;
-  }): Promise<void> {
+  }): Promise<boolean> {
     const report = { ...props.options, reportedAt: props.now };
 
-    await this.database.inWorkspace(props.workspaceId, (tx) =>
-      tx
+    return this.database.inWorkspace(props.workspaceId, async (transaction) => {
+      const [held] = await transaction
+        .select({ id: taskTable.id })
+        .from(taskTable)
+        .where(
+          and(
+            eq(taskTable.id, props.taskId),
+            eq(taskTable.claimId, props.claimId),
+            inArray(taskTable.state, heldTaskStates),
+          ),
+        )
+        .for('update');
+      if (held === undefined) {
+        return false;
+      }
+
+      await transaction
         .insert(taskSessionOptionsTable)
         .values({
           taskId: props.taskId,
@@ -57,8 +79,9 @@ export class DrizzleTaskSessionOptionsRepository implements TaskSessionOptionsRe
         .onConflictDoUpdate({
           target: taskSessionOptionsTable.taskId,
           set: report,
-        }),
-    );
+        });
+      return true;
+    });
   }
 
   async find(props: {
@@ -73,9 +96,11 @@ export class DrizzleTaskSessionOptionsRepository implements TaskSessionOptionsRe
     );
     return row === undefined
       ? null
-      : chatSessionOptionsViewSchema.parse({
-          ...row,
+      : {
+          models: row.models,
+          commands: row.commands,
+          currentModel: row.currentModel,
           reportedAt: row.reportedAt.toISOString(),
-        });
+        };
   }
 }
