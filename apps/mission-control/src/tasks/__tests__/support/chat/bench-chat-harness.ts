@@ -160,7 +160,20 @@ export class BenchChatHarness {
     });
   }
 
-  /** The status each chat route answers when called as `props`, in the order messages, ack, transcript, deltas. */
+  /** The bench reports the chat's models, commands and current model. */
+  async reportSessionOptions(
+    props: ChatCall & { options: RequestBody },
+  ): Promise<BenchTasksResponse> {
+    const benchId = props.benchId ?? props.bench.principalId;
+    return this.send({
+      method: 'PUT',
+      url: `/api/benches/${benchId}/tasks/${props.taskId}/session-options`,
+      props,
+      body: { claimId: props.claimId, ...props.options },
+    });
+  }
+
+  /** The status each chat route answers when called as `props`, in the order messages, ack, transcript, deltas, session options. */
   async statusesOfEveryRoute(props: ChatCall): Promise<number[]> {
     return [
       (await this.messages(props)).statusCode,
@@ -177,6 +190,12 @@ export class BenchChatHarness {
         })
       ).statusCode,
       (await this.delta({ ...props, text: 'Hello' })).statusCode,
+      (
+        await this.reportSessionOptions({
+          ...props,
+          options: { models: [], commands: [], currentModel: null },
+        })
+      ).statusCode,
     ];
   }
 
@@ -195,7 +214,7 @@ export class BenchChatHarness {
   }
 
   private async send(request: {
-    method: 'GET' | 'POST';
+    method: 'GET' | 'POST' | 'PUT';
     url: string;
     props: ChatCall;
     body?: RequestBody;

@@ -170,6 +170,7 @@ export const tableScopes = {
   task_transcript_entry: { kind: 'workspace' },
   task_chat_message: throughTask,
   task_image: throughTask,
+  task_session_options: { kind: 'workspace' },
 
   task_settings: { kind: 'workspace' },
   task_bench_settings: {

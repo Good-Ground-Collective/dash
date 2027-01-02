@@ -4,6 +4,7 @@ import type { BenchSlotRepository } from '#src/tasks/slots/repositories/bench-sl
 import type { PreparationChatRepository } from '#src/tasks/repositories/preparation-chats/preparation-chat-repository.ts';
 import type { ResearchThreadRepository } from '#src/tasks/repositories/research-threads/research-thread-repository.ts';
 import type { TaskChatMessageRepository } from '#src/tasks/repositories/task-chat-messages/task-chat-message-repository.ts';
+import type { TaskSessionOptionsRepository } from '#src/tasks/repositories/task-session-options/task-session-options-repository.ts';
 import type { TaskImageRepository } from '#src/tasks/repositories/task-images/task-image-repository.ts';
 import type { TaskTranscriptRepository } from '#src/tasks/repositories/task-transcript/task-transcript-repository.ts';
 import type { TaskBenchSettingsRepository } from '#src/tasks/repositories/task-bench-settings/task-bench-settings-repository.ts';
@@ -23,6 +24,7 @@ export interface TaskWorld {
   transcript: TaskTranscriptRepository;
   chatMessages: TaskChatMessageRepository;
   images: TaskImageRepository;
+  sessionOptions: TaskSessionOptionsRepository;
   benchSettings: TaskBenchSettingsRepository;
   benchSlots: BenchSlotRepository;
   claudeTokens: TaskClaudeTokens;

@@ -83,6 +83,19 @@ export type TaskMessageEditedEvent = z.infer<
   typeof taskMessageEditedEventSchema
 >;
 
+/** Sent to the chat's workspace when its bench reports the models and commands it can use, so an open page reads them again. It carries ids only. */
+export const taskSessionOptionsUpdatedEventType =
+  'task.session-options-updated';
+
+export const taskSessionOptionsUpdatedEventSchema = z.object({
+  taskId: z.uuid(),
+  threadId: z.uuid(),
+});
+
+export type TaskSessionOptionsUpdatedEvent = z.infer<
+  typeof taskSessionOptionsUpdatedEventSchema
+>;
+
 /** Sent to the chat's workspace as the agent writes, so the page shows text before the agent has finished it. The one task event that carries content: it goes to the workspace's members alone and is never stored, so a page that opens late reads the finished text from the transcript instead. */
 export const taskTextDeltaEventType = 'task.text-delta';
 

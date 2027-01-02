@@ -245,3 +245,51 @@ describe('FencedBenchTaskChat deltas', () => {
     ).toEqual([]);
   });
 });
+
+describe('FencedBenchTaskChat session options', () => {
+  it('keeps the report once the chat has paused, and takes no other', async () => {
+    const { task, claimId } = await services.chatClaimed();
+    const claim = { ...foundingDesk, taskId: task.id, claimId };
+    const options = { models: [], commands: [], currentModel: 'opus' };
+    await services.benchChat.reportSessionOptions({ ...claim, options });
+    await services.benchQueue.update({
+      ...claim,
+      state: 'resumable',
+      sessionId: 'session',
+    });
+
+    await expect(
+      services.benchChat.reportSessionOptions({
+        ...claim,
+        options: { ...options, currentModel: null },
+      }),
+    ).rejects.toThrow(TaskLeaseLostError);
+    await expect(
+      services.world.sessionOptions.find({ ...founding, taskId: task.id }),
+    ).resolves.toMatchObject(options);
+    expect(services.chatEvents.sessionOptionUpdates).toEqual([
+      { taskId: task.id },
+    ]);
+  });
+
+  it('publishes nothing when the claim is lost between the check and the write', async () => {
+    const { task, claimId } = await services.chatClaimed();
+    const claim = { ...foundingDesk, taskId: task.id, claimId };
+    const options = { models: [], commands: [], currentModel: 'opus' };
+    const held = structuredClone(await services.world.tasks.held(foundingDesk));
+    await services.benchQueue.update({
+      ...claim,
+      state: 'resumable',
+      sessionId: 'session',
+    });
+    vi.spyOn(services.world.tasks, 'held').mockResolvedValueOnce(held);
+
+    await expect(
+      services.benchChat.reportSessionOptions({ ...claim, options }),
+    ).rejects.toThrow(TaskLeaseLostError);
+    await expect(
+      services.world.sessionOptions.find({ ...founding, taskId: task.id }),
+    ).resolves.toBeNull();
+    expect(services.chatEvents.sessionOptionUpdates).toEqual([]);
+  });
+});
