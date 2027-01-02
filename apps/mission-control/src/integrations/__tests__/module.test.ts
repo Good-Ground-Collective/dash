@@ -144,7 +144,12 @@ describe('IntegrationsModule agent GitHub App grants', () => {
 
     await expect(grantOf()).resolves.toEqual({
       suspended: false,
-      permissions: { contents: 'write', pullRequests: 'write' },
+      permissions: {
+        contents: 'write',
+        pullRequests: 'write',
+        issues: 'write',
+        organizationProjects: 'write',
+      },
       repositories: ['acme/app', 'acme/site'],
     });
   });
@@ -155,7 +160,12 @@ describe('IntegrationsModule agent GitHub App grants', () => {
     });
 
     await expect(grantOf()).resolves.toMatchObject({
-      permissions: { contents: 'write', pullRequests: null },
+      permissions: {
+        contents: 'write',
+        pullRequests: null,
+        issues: null,
+        organizationProjects: null,
+      },
     });
   });
 
