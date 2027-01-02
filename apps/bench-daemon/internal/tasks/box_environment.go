@@ -14,12 +14,13 @@ const (
 	boxClaudeConfig = sandbox.HooksMount + "/claude"
 	boxGHConfig     = sandbox.HooksMount + "/gh"
 	boxTokenFile    = sandbox.TokenMount + "/" + tokenFileName
+	boxJiraToken    = sandbox.TokenMount + "/" + jiraTokenFileName
 )
 
 // boxEnvironment is every variable a boxed runner is given besides the image's
 // own. Nothing of the daemon's environment is in it, and every path is one of
 // the container.
-func boxEnvironment(taskID string, identity *runIdentity, mission *missionRun) []string {
+func boxEnvironment(taskID string, identity *runIdentity, rules *flightRulesRun) []string {
 	env := []string{
 		"HOME=" + boxHome,
 		"CLAUDE_CONFIG_DIR=" + boxClaudeConfig,
@@ -31,8 +32,8 @@ func boxEnvironment(taskID string, identity *runIdentity, mission *missionRun) [
 		"npm_config_store_dir=" + sandbox.StoreMount,
 		"pnpm_config_store_dir=" + sandbox.StoreMount,
 	}
-	if mission != nil {
-		env = append(env, flightRulesConfig+"="+path.Join(sandbox.MissionMount, missionConfigName))
+	if rules != nil {
+		env = append(env, flightRulesConfig+"="+path.Join(sandbox.MissionMount, flightRulesConfigName))
 	}
-	return append(env, identity.environmentAt(boxGHConfig, boxTokenFile)...)
+	return append(env, identity.environmentAt(boxGHConfig, boxTokenFile, boxJiraToken)...)
 }

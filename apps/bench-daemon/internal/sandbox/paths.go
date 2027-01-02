@@ -13,10 +13,10 @@ const (
 	// MailboxMount and HooksMount are the run's own two state folders.
 	MailboxMount = "/run/dash/agentic"
 	HooksMount   = "/run/dash/state"
-	// TokenMount is the folder of the run's GitHub token. The folder is mounted
+	// TokenMount is the folder of the run's token files. The folder is mounted
 	// and not the file, since a refresh renames a new file into it.
 	TokenMount = "/run/dash/token"
-	// MissionMount holds a mission's flight-rules settings.
+	// MissionMount holds a run's flight-rules settings.
 	MissionMount = "/run/dash/mission"
 	// RunnerMount holds the daemon's runner program.
 	RunnerMount = "/opt/dash/runner"

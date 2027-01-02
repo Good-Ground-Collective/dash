@@ -216,7 +216,7 @@ func noCloneMessage(repository *string) string {
 // place. A run whose state is marked boxed also inherits no telemetry setting,
 // so nothing leads it to the bench's metrics tee, which forwards with the
 // bench's key whatever session an export names.
-func (s *Supervisor) runnerEnvironment(environment Environment, taskID string, identity *runIdentity, mission *missionRun) []string {
+func (s *Supervisor) runnerEnvironment(environment Environment, taskID string, identity *runIdentity, rules *flightRulesRun) []string {
 	inherited := s.environ()
 
 	env := make([]string, 0, len(inherited))
@@ -228,28 +228,29 @@ func (s *Supervisor) runnerEnvironment(environment Environment, taskID string, i
 	}
 
 	env = append(env,
-		"PATH="+runnerPath(environment.ToolDirs, mission, inherited),
+		"PATH="+runnerPath(environment.ToolDirs, rules, inherited),
 		"AGENTIC_STATE_DIR="+environment.AgenticStateDir,
 		"DASH_STATE_DIR="+environment.DashStateDir,
 		"DASH_TASK_ID="+taskID,
 		sandboxVariable+"="+sandboxHost,
 		"DASH_CLAUDE_PATH="+environment.ClaudePath,
 	)
-	env = append(env, mission.environment()...)
+	env = append(env, rules.environment()...)
 	return append(env, identity.environment()...)
 }
 
-// runnerPath is the PATH of a runner: the toolchain's directories, for a
-// mission the one of flight-rules too, and then the daemon's own. An entry that
-// is not absolute is left out, since it would name a folder of the task.
-func runnerPath(toolDirs []string, mission *missionRun, inherited []string) string {
+// runnerPath is the PATH of a runner: the toolchain's directories, for a run
+// with a flight-rules config the one of flight-rules too, and then the daemon's
+// own. An entry that is not absolute is left out, since it would name a folder
+// of the task.
+func runnerPath(toolDirs []string, rules *flightRulesRun, inherited []string) string {
 	var own string
 	for _, entry := range inherited {
 		if name, value, _ := strings.Cut(entry, "="); name == "PATH" {
 			own = value
 		}
 	}
-	dirs := append(mission.toolDirs(toolDirs), filepath.SplitList(own)...)
+	dirs := append(rules.toolDirs(toolDirs), filepath.SplitList(own)...)
 	dirs = slices.DeleteFunc(dirs, func(dir string) bool { return !filepath.IsAbs(dir) })
 	return strings.Join(dirs, string(filepath.ListSeparator))
 }
@@ -278,7 +279,8 @@ func isDropped(name string) bool {
 		"GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS", "GIT_ASKPASS", "SSH_ASKPASS":
 		return true
 	}
-	return strings.HasPrefix(name, "GIT_CONFIG_KEY_") || strings.HasPrefix(name, "GIT_CONFIG_VALUE_")
+	return strings.HasPrefix(name, "GIT_CONFIG_KEY_") || strings.HasPrefix(name, "GIT_CONFIG_VALUE_") ||
+		isAtlassian(name)
 }
 
 // startLine is the first line of a runner working in dir.

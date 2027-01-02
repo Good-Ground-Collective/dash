@@ -85,11 +85,13 @@ describe('benchInfo tasks.sandbox', () => {
   });
 });
 
-describe('benchInfo from a 1.7 sender', () => {
+describe.each(['1.7', '1.8'])('benchInfo from a %s sender', (version) => {
   it('parses a full message unchanged, in Zod and in the JSON Schema', () => {
-    const full = fixtures.find(({ file }) => file === 'valid/full-1-7.json');
+    const name = `valid/full-${version.replace('.', '-')}.json`;
+    const full = fixtures.find(({ file }) => file === name);
     const message = structuredClone(full?.message);
 
+    expect(full).toBeDefined();
     expect(benchInfo.schema.parse(message)).toStrictEqual(full?.message);
     expect(validateJsonSchema(message)).toBe(true);
     expect(message).toStrictEqual(full?.message);

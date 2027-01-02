@@ -778,7 +778,9 @@ and, when the agent has a GitHub identity, a token of its GitHub App. A task
 with no agent is a personal run: it runs as the person who started it, with
 their Claude token and, when Dash serves it, a token of their linked GitHub
 account. A personal run with no GitHub goes on without it, and the daemon logs
-that it has no GitHub access.
+that it has no GitHub access. A mission or a preparation chat on a Jira
+objective is also given the agents' [Jira login](#a-runs-jira-login) when Dash
+serves one.
 
 The daemon fetches the credentials before it makes the task's folder or runs git
 for it, including each time a chat is resumed. While Dash cannot be reached,
@@ -791,7 +793,7 @@ runner starts.
 Mission Control can revoke a run's credentials while the run lasts. The bench
 hears of it in the answer to its next lease renewal or update, about every 30
 seconds, or when it asks for credentials and is refused. It removes the run's
-token file at once, asks the runner to stop, kills the runner's process group if
+token files at once, asks the runner to stop, kills the runner's process group if
 it has not stopped after the grace, and reports the task failed with
 `credentials_revoked`. A revocation heard while the task is being prepared ends
 it the same way, and no runner starts. An owner's cancel wins over a
@@ -1048,13 +1050,14 @@ Some things are lost with no note:
 - What is in a folder named `.git` that is no repository, when no other file is
   beside it.
 
-The credentials reach the runner through its environment, and the GitHub token
-also through the token file described below. They are not written to the ledger
-or the start line, and the daemon masks them in everything it relays from the
-runner: the chat's text, deltas and tool lines, the models and slash commands
-its session offers, the model it runs on, the answer and the errors. It masks
-every token it has fetched since it started, so a resumed chat does not repeat
-one that an earlier runner held.
+The Claude and GitHub tokens reach the runner through its environment. The
+GitHub token also goes in a token file, and a Jira token only in one, both
+described below. None of them is written to the ledger or the start line, and
+the daemon masks them in everything it relays from the runner: the chat's text,
+deltas and tool lines, the models and slash commands its session offers, the
+model it runs on, the answer and the errors. It masks every token it has fetched
+since it started, so a resumed chat does not repeat one that an earlier runner
+held.
 
 A run also writes to its mailbox and heartbeat outbox: its answer document,
 permission prompts, questions, artifacts and notes. The daemon masks the same
@@ -1093,7 +1096,8 @@ it, and nothing else, to `github-token` in the run's folder, and gives the path
 to that run's runner as `FLIGHT_RULES_GITHUB_APP_TOKEN_FILE`, which flight-rules
 and the git helper read each time they need a token. When less than ten minutes
 of an agent's token remain, or fifteen of a person's, the daemon fetches a new
-one, renames it over the old file and masks the new value as it does the first.
+one, masks the new value as it does the first and renames it over the old file.
+One fetch answers all of a run's logins, and each is taken on its own.
 `GH_TOKEN` keeps the token the run started with, so a plain `gh` call outside
 flight-rules may lose access once that token expires. A fix is tracked in
 [#1289](https://github.com/Good-Ground-Collective/dash/issues/1289).
@@ -1101,12 +1105,34 @@ flight-rules may lose access once that token expires. A fix is tracked in
 GitHub revokes a person's old token when it is refreshed for another of their
 runs. A run can then hold a dead token until its next check, about 30 seconds
 later, or a minute after a failed or unhelpful one. If the person's GitHub access
-is gone by then, the daemon removes the token file, logs it and lets the run go
-on. It keeps asking, and writes the file again if access comes back.
+is gone by then, the daemon removes the GitHub token file, logs it and lets the
+run go on. It keeps asking, and writes the file again if access comes back.
+
+### A run's Jira login
+
+The daemon writes a Jira token to `jira-token` in the run's folder, readable by
+the bench's account alone. Every run, with a Jira login or without one, is given
+that path as `JIRA_OAUTH_TOKEN_FILE`. flight-rules reads the file each time it
+calls Jira and looks for no other login. Without the file, flight-rules fails
+instead of using a Jira login saved on the bench. A run with a login also gets
+`JIRA_CLOUD_ID` and `JIRA_HOST`, and `JIRA_REPORTER_ACCOUNT_ID` when Dash knows
+the account of the person who started it. The token is never put in a variable.
+
+A run with a Jira login also gets a
+[flight-rules config](#running-a-mission) that names Jira as its tracker.
+
+When less than ten minutes of the token remain, the daemon fetches a new one,
+whether or not the run has GitHub. When the answer holds no login, the earlier
+file stays until its token has expired and is then removed. The daemon keeps
+asking, and writes the file again if a login comes back. A run that started with
+no Jira login gets none for the rest of that runner's life. When Dash said why,
+the daemon logs it once at the start. A Jira answer the bench cannot use counts
+as no login, and leaves the run's other logins as they are.
 
 No run inherits the daemon's Claude, Anthropic or GitHub credential variables,
-`ANTHROPIC_BASE_URL`, the `CLAUDE_CODE_USE_*` model provider switches, or the
-variables that point `gh` or git at another login or config.
+`ANTHROPIC_BASE_URL`, the `CLAUDE_CODE_USE_*` model provider switches, the
+variables that point `gh` or git at another login or config, or a variable whose
+name starts with `JIRA_`, `ATLASSIAN_` or `CONFLUENCE_`.
 
 The daemon cannot override what Claude Code reads from its own settings. So it
 takes no tasks while the Claude user settings, `settings.json` in
@@ -1134,7 +1160,8 @@ helpers leaves the rest of the bench's git config in place, so an
 `http.<url>.extraHeader` or `http.cookieFile` setting, or a login written into a
 clone's remote URL, is still sent. A login or a token that the owner's shell
 startup files export, such as `~/.zshenv`, may reach the commands a run starts
-through that shell.
+through that shell. A Jira login saved on the bench is kept from flight-rules by
+`JIRA_OAUTH_TOKEN_FILE`, not from a run that reads it itself.
 
 Two of the bench's Claude logins also stay in reach. Claude Code does not pass
 `CLAUDE_CODE_OAUTH_TOKEN` to
@@ -1204,8 +1231,8 @@ bench-daemon/runs/<task id>/state/dash      the run's DASH_STATE_DIR
 ```
 
 Interactive sessions keep using the bench-wide roots. So do the token folder of a
-run on the host and a mission's config, which the daemon writes, and the daemon's
-own files.
+run on the host and a run's flight-rules config, which the daemon writes, and the
+daemon's own files.
 
 The daemon sends what each run leaves in its roots as it sends the bench-wide
 mailbox and outbox, while it holds the single-sender claim, and writes the run's
@@ -1307,6 +1334,12 @@ points at it, so it takes the place of a repository's `flight-rules.local.md`.
 The daemon looks for `flight-rules` beside Node, claude and git, on its `PATH`
 and in the usual user install directories, and fails a mission on a bench that
 has none.
+
+Each life of a run with a Jira login gets such a config too, a preparation
+chat's as well as a mission's. It sets `tracker: jira`, `jiraHost` and
+`jiraCloudId`, and `jiraProject`, `jpdProject` and `repo` when Dash names them.
+`maxTicketsInFlight` is set for a mission alone. A chat with Jira does not fail
+on a bench that has no `flight-rules`.
 
 A mission that is paused, or waiting on background work, writes nothing for as
 long as that lasts, so its runner has no silence limit.
@@ -1461,8 +1494,8 @@ built `FROM` the Dash sandbox image. These are all that is mounted:
 | `/workspace`           | the task's own clone, or an empty folder    | read-write |
 | `/run/dash/agentic`    | the run's own mailbox                       | read-write |
 | `/run/dash/state`      | the run's own hooks state and Claude config | read-write |
-| `/run/dash/token`      | the folder of the run's GitHub token        | read-only  |
-| `/run/dash/mission`    | a mission's flight-rules settings           | read-only  |
+| `/run/dash/token`      | the folder of the run's token files         | read-only  |
+| `/run/dash/mission`    | a run's flight-rules settings               | read-only  |
 | `/opt/dash/runner`     | the daemon's runner                         | read-only  |
 | `/opt/dash/pnpm-store` | the repository's pnpm store volume          | read-write |
 
@@ -1484,8 +1517,9 @@ time between runs, and the next run makes it again.
 The runner's environment is the image's own and a fixed list: `HOME`,
 `CLAUDE_CONFIG_DIR`, `AGENTIC_STATE_DIR`, `DASH_STATE_DIR`, `DASH_TASK_ID`,
 `DASH_TASK_SANDBOX`, `DASH_CLAUDE_PATH`, the two pnpm store settings,
-`FLIGHT_RULES_CONFIG` for a mission, and the run's credentials and the `GH_*`,
-`GIT_*`, `FLIGHT_RULES_GITHUB_APP_*` and `OTEL_RESOURCE_ATTRIBUTES` variables
+`FLIGHT_RULES_CONFIG` for a mission or a run with a Jira login,
+`JIRA_OAUTH_TOKEN_FILE`, and the run's credentials and the `GH_*`, `GIT_*`,
+`JIRA_*`, `FLIGHT_RULES_GITHUB_APP_*` and `OTEL_RESOURCE_ATTRIBUTES` variables
 that go with them. Nothing of the daemon's environment is in it. Anyone who can
 use the engine on the machine can read the environment, tokens included, with
 `docker inspect`. The engine keeps no log of what the runner prints.
@@ -1507,9 +1541,9 @@ repository's or an agent's own author still wins. No git config file of yours is
 mounted.
 
 The plugins loaded are the image's: `dash-heartbeats` always, and `flight-rules`
-for a personal run, a mission and an agent that has it. An agent's other plugins
-are not there. A restricted run loads only the image's `dash-heartbeats` MCP
-server.
+for a personal run, a mission, a run with a Jira login and an agent that has it.
+An agent's other plugins are not there. A restricted run loads only the image's
+`dash-heartbeats` MCP server.
 
 ### The network block
 
@@ -1733,7 +1767,7 @@ runner starts.
 Done, failed, cancelled, the time limit, the silence limit, a lost lease and a
 stopping daemon all remove the runner's container, the services, the network,
 the anonymous volumes of those containers, the run's token folder, its state
-folders and the mission's settings. The task's folder, a clone or a worktree, is
+folders and its flight-rules settings. The task's folder, a clone or a worktree, is
 removed too.
 
 A chat is different while it can still be resumed. It keeps its folder, its

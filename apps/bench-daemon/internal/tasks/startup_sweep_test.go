@@ -55,7 +55,7 @@ func TestSupervisorReportsHeldTasksAndClearsTheLedgerBeforeItClaimsAnything(t *t
 	}
 }
 
-func TestSupervisorRemovesLeftoverMissionConfigsWhenItStarts(t *testing.T) {
+func TestSupervisorRemovesLeftoverFlightRulesConfigsWhenItStarts(t *testing.T) {
 	b, stateDir := newMissionBench(t, "done")
 	configs := filepath.Join(stateDir, "mission-config")
 	leftover := filepath.Join(configs, "task-1-leftover")
@@ -71,6 +71,6 @@ func TestSupervisorRemovesLeftoverMissionConfigsWhenItStarts(t *testing.T) {
 	b.waitForResult()
 
 	if _, err := os.Stat(configs); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("Stat(%s) = %v, want the mission configs left by the last run removed", configs, err)
+		t.Errorf("Stat(%s) = %v, want the flight-rules configs left by the last run removed", configs, err)
 	}
 }

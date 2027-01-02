@@ -34,7 +34,7 @@ func writtenRunFolder(t *testing.T, stateDir, taskID string) runFolder {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := file.WriteToken("first-fake-token"); err != nil {
+	if err := file.WriteToken(tokenFileName, "first-fake-token"); err != nil {
 		t.Fatal(err)
 	}
 	return file
@@ -189,7 +189,7 @@ func TestRunFolderWriteRefusesALinkInPlaceOfAFolder(t *testing.T) {
 			target, kept := keptFolder(t)
 			putLink(t, tc.replaced(file), target)
 
-			err := file.WriteToken("second-fake-token")
+			err := file.WriteToken(tokenFileName, "second-fake-token")
 
 			if !errors.Is(err, errNotAFolder) {
 				t.Errorf("Write() through a link = %v, want errNotAFolder", err)
@@ -213,13 +213,13 @@ func TestBoxedRunFolderRefusesALinkInPlaceOfAFolder(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := folder.WriteToken("first-fake-token"); err != nil {
+			if err := folder.WriteToken(tokenFileName, "first-fake-token"); err != nil {
 				t.Fatal(err)
 			}
 			target, kept := keptFolder(t)
 			putLink(t, tc.replaced(folder), target)
 
-			for _, write := range []func() error{folder.Make, func() error { return folder.WriteToken("second-fake-token") }} {
+			for _, write := range []func() error{folder.Make, func() error { return folder.WriteToken(tokenFileName, "second-fake-token") }} {
 				err := write()
 
 				if !errors.Is(err, errNotAFolder) || strings.Contains(err.Error(), filepath.Dir(folder.TokenPath())) {
@@ -268,7 +268,7 @@ func TestRunFolderRemoveTokenKeepsTheFolder(t *testing.T) {
 	folder := writtenRunFolder(t, newStateDir(t), "task-1")
 
 	for range 2 {
-		if err := folder.RemoveToken(); err != nil {
+		if err := folder.RemoveToken(tokenFileName); err != nil {
 			t.Fatalf("RemoveToken() failed: %v", err)
 		}
 	}
@@ -284,7 +284,7 @@ func TestRunFolderHoldsOnlyTheTokenForItsOwnerAlone(t *testing.T) {
 	}
 
 	for _, token := range []string{"first-fake-token", "second-fake-token"} {
-		if err := file.WriteToken(token); err != nil {
+		if err := file.WriteToken(tokenFileName, token); err != nil {
 			t.Fatalf("Write(%q) failed: %v", token, err)
 		}
 		raw, err := os.ReadFile(file.TokenPath())
@@ -313,7 +313,7 @@ func TestRunFolderWriteRenamesANewFileOverTheOldOne(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := file.WriteToken("first-fake-token"); err != nil {
+	if err := file.WriteToken(tokenFileName, "first-fake-token"); err != nil {
 		t.Fatal(err)
 	}
 	reader, err := os.Open(file.TokenPath())
@@ -322,7 +322,7 @@ func TestRunFolderWriteRenamesANewFileOverTheOldOne(t *testing.T) {
 	}
 	defer func() { _ = reader.Close() }()
 
-	if err := file.WriteToken("second-fake-token"); err != nil {
+	if err := file.WriteToken(tokenFileName, "second-fake-token"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -425,7 +425,7 @@ func TestRunFolderErrorsDoNotNameItsFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err := file.WriteToken("second-fake-token")
+	err := file.WriteToken(tokenFileName, "second-fake-token")
 
 	if err == nil || strings.Contains(err.Error(), filepath.Base(filepath.Dir(file.TokenPath()))) {
 		t.Errorf("Write() over a folder = %v, want an error that does not name the run folder", err)
@@ -529,7 +529,7 @@ func TestRunFoldersOfRunsAtOnceDoNotDisturbEachOther(t *testing.T) {
 					return
 				}
 				for _, token := range []string{"first-fake-token", "second-fake-token"} {
-					if err := file.WriteToken(token); err != nil {
+					if err := file.WriteToken(tokenFileName, token); err != nil {
 						t.Errorf("run %d life %d: Write() failed: %v", i, life, err)
 					}
 				}

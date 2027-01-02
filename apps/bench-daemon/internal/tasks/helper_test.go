@@ -46,6 +46,8 @@ var credentialVariables = []string{
 	"GH_CONFIG_DIR", "GH_HOST", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN",
 	"GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0", "GIT_CONFIG_KEY_1", "GIT_CONFIG_VALUE_1",
 	"GIT_CONFIG_KEY_7", "GIT_CONFIG_VALUE_7", "GIT_CONFIG_PARAMETERS", "GIT_ASKPASS", "SSH_ASKPASS",
+	"JIRA_OAUTH_TOKEN_FILE", "JIRA_OAUTH_TOKEN", "JIRA_TOKEN", "JIRA_API_TOKEN", "JIRA_API_KEY", "JIRA_EMAIL",
+	"JIRA_CLOUD_ID", "JIRA_HOST", "JIRA_REPORTER_ACCOUNT_ID", "ATLASSIAN_API_TOKEN", "CONFLUENCE_API_TOKEN",
 }
 
 // runHelper is the fake runner: the test binary started again with the name of
@@ -209,6 +211,10 @@ func runHelper(behaviour string) int {
 		leakEarlierLife(out, taskID)
 	case "leak-to-mailbox":
 		return leakToMailbox()
+	case "leak-jira":
+		return leakJira()
+	case "ignore-cancel":
+		return ignoreCancelUntilTokensGone(stdin)
 	case "leak-refreshed-in-delta":
 		leakRefreshedInDelta()
 		return waitForCancel(stdin, out, taskID)

@@ -103,13 +103,13 @@ func (s *Supervisor) forgetInterrupted(ctx context.Context, held []dash.HeldTask
 	}
 }
 
-// removeLeftoverRunFiles deletes the run folders and mission configs of runs an
+// removeLeftoverRunFiles deletes the run folders and flight-rules configs of runs an
 // earlier daemon did not see end. No run of this daemon has started yet, so
 // every one is stale. The environment's error is ignored, as the state folders
 // are answered with it.
 func (s *Supervisor) removeLeftoverRunFiles(ctx context.Context) {
 	environment, _ := s.Env.Environment(ctx)
-	err := errors.Join(removeRunFolders(hostRunFolders(environment.AgenticStateDir)), removeMissionConfigs(environment.DashStateDir))
+	err := errors.Join(removeRunFolders(hostRunFolders(environment.AgenticStateDir)), removeFlightRulesConfigs(environment.DashStateDir))
 	if s.Boxing != nil {
 		err = errors.Join(err, removeRunFolders(boxedRunFolders(s.Boxing.StateDir)))
 	}

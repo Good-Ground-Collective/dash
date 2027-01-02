@@ -10,17 +10,17 @@ import (
 
 // startBoxedRunner creates the runner's container on the task's stack and
 // starts it. own holds the run's own state folders.
-func (t *taskRun) startBoxedRunner(ctx context.Context, prepared preparation, own Environment, mission *missionRun) (runnerProcess, error) {
+func (t *taskRun) startBoxedRunner(ctx context.Context, prepared preparation, own Environment, rules *flightRulesRun) (runnerProcess, error) {
 	spec := sandbox.RunnerSpec{
-		Env:     boxEnvironment(t.assigned.TaskID, prepared.identity, mission),
+		Env:     boxEnvironment(t.assigned.TaskID, prepared.identity, rules),
 		Script:  prepared.script,
 		Task:    prepared.dir,
 		Mailbox: own.AgenticStateDir,
 		Hooks:   own.DashStateDir,
 		Token:   prepared.identity.folder.dir,
 	}
-	if mission != nil {
-		spec.Mission = filepath.Dir(mission.configPath)
+	if rules != nil {
+		spec.Mission = filepath.Dir(rules.configPath)
 	}
 
 	container, err := prepared.stack.CreateRunner(ctx, spec)

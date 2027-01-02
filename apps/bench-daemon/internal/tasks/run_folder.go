@@ -18,11 +18,12 @@ const (
 	// taskStateFolder holds the folders of runs on this machine, under the
 	// mailbox root. No session's folder can take its name, since a session stem
 	// has no dot.
-	taskStateFolder = ".tasks"
-	tokenFileName   = "github-token"
-	ghConfigName    = "gh"
-	tokenFileMode   = 0o600
-	runFolderMode   = 0o700
+	taskStateFolder   = ".tasks"
+	tokenFileName     = "github-token"
+	jiraTokenFileName = "jira-token"
+	ghConfigName      = "gh"
+	tokenFileMode     = 0o600
+	runFolderMode     = 0o700
 	// taskStateMode lets the bench's account enter the state folder and change
 	// what it holds but not list it, so one run cannot find another's folder.
 	taskStateMode = 0o300
@@ -49,7 +50,7 @@ func SharedFolders(tasksDir, runsDir string, runner sandbox.SharedFolder, stateD
 		{MakeTestFolder: sandbox.FolderIn(runsDir, 0o700)},
 		runner,
 		{MakeTestFolder: testRunFolder(stateDir), ReadOnly: true},
-		{MakeTestFolder: sandbox.FolderIn(filepath.Join(hooksRoot, missionConfigFolder), 0o700), ReadOnly: true},
+		{MakeTestFolder: sandbox.FolderIn(filepath.Join(hooksRoot, flightRulesConfigFolder), 0o700), ReadOnly: true},
 	}
 }
 
@@ -98,9 +99,9 @@ func boxedRunFolders(stateDir string) runFolders {
 	return runFolders{dir: BoxedTokenFolders(stateDir), mode: runFolderMode}
 }
 
-// runFolder is the folder of one run. It holds the run's gh config folder and,
-// for a run with GitHub, the file of its token. Its errors never name the
-// folder, since only the run's runner is told where it is.
+// runFolder is the folder of one run. It holds the run's gh config folder and
+// the token files of the logins the run has. Its errors never name the folder,
+// since only the run's runner is told where it is.
 type runFolder struct {
 	dir string
 	// parentMode is the mode of the folder that holds dir.
@@ -122,7 +123,12 @@ func newRunFolder(parent runFolders, taskID string, random io.Reader) (runFolder
 }
 
 // TokenPath is where the run's GitHub token is read from.
-func (f runFolder) TokenPath() string { return filepath.Join(f.dir, tokenFileName) }
+func (f runFolder) TokenPath() string { return f.file(tokenFileName) }
+
+// JiraTokenPath is where the run's Jira token is read from.
+func (f runFolder) JiraTokenPath() string { return f.file(jiraTokenFileName) }
+
+func (f runFolder) file(name string) string { return filepath.Join(f.dir, name) }
 
 // GHConfigDir is where the run's gh keeps its config.
 func (f runFolder) GHConfigDir() string { return filepath.Join(f.dir, ghConfigName) }
@@ -142,22 +148,23 @@ func (f runFolder) Make() error {
 	return nil
 }
 
-// WriteToken replaces the token, so that a reader finds either the old one or
-// the new one, readable by the bench's account alone.
-func (f runFolder) WriteToken(token string) error {
+// WriteToken replaces the token in the file of this name, so that a reader
+// finds either the old one or the new one, readable by the bench's account
+// alone.
+func (f runFolder) WriteToken(name, token string) error {
 	if err := f.makeFolder(); err != nil {
 		return fmt.Errorf("make the folder of the token file: %w", withoutPath(err))
 	}
-	if err := atomicfile.Write(f.TokenPath(), []byte(token), tokenFileMode); err != nil {
+	if err := atomicfile.Write(f.file(name), []byte(token), tokenFileMode); err != nil {
 		return fmt.Errorf("write the token file: %w", withoutPath(err))
 	}
 	return nil
 }
 
-// RemoveToken deletes the token file and leaves the folder. A file already gone
-// is not an error.
-func (f runFolder) RemoveToken() error {
-	if err := os.Remove(f.TokenPath()); err != nil && !errors.Is(err, fs.ErrNotExist) {
+// RemoveToken deletes the token file of this name and leaves the folder. A file
+// already gone is not an error.
+func (f runFolder) RemoveToken(name string) error {
+	if err := os.Remove(f.file(name)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("remove the token file: %w", withoutPath(err))
 	}
 	return nil

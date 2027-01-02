@@ -64,8 +64,8 @@ type taskRun struct {
 	// streamed does the same for the text that arrives in deltas.
 	secrets  redact.Replacer
 	streamed redact.Stream
-	// folder keeps the run's folder, and the GitHub token in it current, and
-	// masks each new token.
+	// folder keeps the run's folder, and the tokens in it current, and masks
+	// each new token.
 	folder *folderKeeper
 
 	// stateRoots are the run's own state folders, nil while it uses the
@@ -222,13 +222,13 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 	run.folder = folder
 	defer run.folder.release()
 
-	mission, err := newMissionRun(run.assigned, environment)
+	rules, err := newFlightRulesRun(run.assigned, identity.credentials.JiraLogin(), environment)
 	if err != nil {
 		run.folder.release()
 		run.fail(ctx, codeRunnerError, err.Error())
 		return
 	}
-	defer s.releaseMission(run.assigned.TaskID, mission)
+	defer s.releaseFlightRules(run.assigned.TaskID, rules)
 
 	own, err := run.openStateRoots(ctx, environment)
 	if err != nil {
@@ -238,7 +238,7 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 	}
 	requests := run.serveServiceRequests(ctx, own.AgenticStateDir, prepared.stack)
 	defer requests.Close()
-	runner, line, err := run.startRunner(ctx, prepared, own, mission, renewal, limit)
+	runner, line, err := run.startRunner(ctx, prepared, own, rules, renewal, limit)
 	if run.stoppedBeforeStart() {
 		if runner != nil {
 			run.discardRunner(runner)
@@ -367,23 +367,23 @@ func (t *taskRun) endHostWork(ctx context.Context, work HostWork) {
 // this machine, and answers the start line it is to be sent. A container is
 // created and started while the lease is renewed, as a slow engine takes long
 // over it.
-func (t *taskRun) startRunner(ctx context.Context, prepared preparation, own Environment, mission *missionRun, renewal *time.Ticker, limit *time.Timer) (runnerProcess, startLine, error) {
+func (t *taskRun) startRunner(ctx context.Context, prepared preparation, own Environment, rules *flightRulesRun, renewal *time.Ticker, limit *time.Timer) (runnerProcess, startLine, error) {
 	identity := prepared.identity
 	if t.boxed {
 		var runner runnerProcess
 		var err error
 		t.whileRenewing(ctx, renewal, limit, func(work context.Context) {
-			runner, err = t.startBoxedRunner(work, prepared, own, mission)
+			runner, err = t.startBoxedRunner(work, prepared, own, rules)
 		})
 		line := t.startLine(sandbox.TaskMount, boxClaude, identity.agent)
-		line.Boxed = boxedPlugins(identity, mission != nil)
+		line.Boxed = boxedPlugins(identity, t.assigned.Mission != nil)
 		if prepared.author != (GitAuthor{}) {
 			line.Boxed.GitAuthor = &prepared.author
 		}
 		return runner, line, err
 	}
 
-	env := t.supervisor.runnerEnvironment(own, t.assigned.TaskID, identity, mission)
+	env := t.supervisor.runnerEnvironment(own, t.assigned.TaskID, identity, rules)
 	runner, err := startChild(ctx, prepared.node, prepared.script, prepared.dir, env, t.secrets)
 	if err != nil {
 		return nil, startLine{}, err
