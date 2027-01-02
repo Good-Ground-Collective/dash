@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { z } from 'zod';
+import { TapTargets } from './support/layout/tap-targets.ts';
 import { movedSettingsPages } from './support/settings/moved-settings-pages.ts';
 import { settingsSections } from './support/settings/settings-section-links.ts';
 import { PhoneLayout } from './support/shell/phone-layout.ts';
@@ -50,6 +51,8 @@ test('the account menu names the viewer and shows the build', async () => {
   for (const name of ['Settings', 'Service accounts', 'Sign out']) {
     await expect(menu.getByRole('menuitem', { name })).toBeVisible();
   }
+  await expect(menu.getByRole('menuitemcheckbox')).toHaveCount(0);
+  await expect(menu.getByRole('separator')).toHaveCount(2);
   await expect(
     menu.getByRole('menuitem', { name: 'Release v1.1.1' }),
   ).toHaveAttribute(
@@ -70,10 +73,6 @@ test('the keyboard reaches settings from the menu', async () => {
   await page
     .getByRole('button', { name: 'Account, signed in as Ada Lovelace' })
     .press('Enter');
-  await expect(
-    page.getByRole('menuitemcheckbox', { name: /I'm away/u }),
-  ).toBeFocused();
-  await page.keyboard.press('ArrowDown');
   await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeFocused();
   await page.keyboard.press('Enter');
 
@@ -229,7 +228,7 @@ test('on a phone every settings section link in the picker sheet is a 44px tap t
   await expect(sheet).toBeHidden();
 });
 
-test('on a phone the open account menu sits above the top bar', async () => {
+test('on a phone the account menu is a bottom sheet above the top bar, with rows big enough to tap', async () => {
   await page.setViewportSize(phone);
   await page.goto('/');
   await page
@@ -240,6 +239,19 @@ test('on a phone the open account menu sits above the top bar', async () => {
   await expect(heading).toBeVisible();
 
   await expect.poll(async () => PhoneLayout.isCovered(heading)).toBe(false);
+
+  const box = await sheet.boundingBox();
+  expect(box?.width).toBe(phone.width);
+  expect((box?.y ?? 0) + (box?.height ?? 0)).toBe(phone.height);
+  await expect(sheet.getByRole('switch')).toHaveCount(0);
+  for (const row of [
+    sheet.getByRole('link', { name: 'Settings', exact: true }),
+    sheet.getByRole('link', { name: 'Service accounts' }),
+    sheet.getByRole('button', { name: 'Sign out' }),
+  ]) {
+    await TapTargets.expectTallEnough(row);
+  }
+  expect(await ShellParts.scrollsSideways(page)).toBe(false);
 
   const monoLoaded = await page.evaluate(async () => {
     await document.fonts.ready;

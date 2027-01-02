@@ -9,9 +9,6 @@
   import { ReturnTo } from '#lib/auth/return-to.ts';
   import type { BuildStamp } from '#lib/build/build-stamp.ts';
   import PersonAvatar from '#lib/people-ui/PersonAvatar.svelte';
-  import AwayTrack from '#lib/presence-ui/AwayTrack.svelte';
-  import { getAwayPreference } from '#lib/presence/away-preference.ts';
-  import { AwayWording } from '#lib/presence/away-wording.ts';
   import {
     serviceAccountsSection,
     settingsSection,
@@ -23,7 +20,6 @@
   let { viewer, build }: { viewer: Viewer | null; build: BuildStamp } =
     $props();
 
-  const preference = getAwayPreference();
   const phone = new MediaQuery('width < 40rem');
   let sheetOpen = $state(false);
 
@@ -93,29 +89,6 @@
               </Dialog.Title>
               <span class="detail">{viewer.email}</span>
             </header>
-            <button
-              class="sheet-row switch-row"
-              type="button"
-              role="switch"
-              aria-checked={preference.away}
-              aria-labelledby="sheet-away-label"
-              aria-describedby="sheet-away-explanation"
-              onclick={() => preference.choose(!preference.away)}
-            >
-              <span class="switch-text">
-                <span id="sheet-away-label" class="switch-label">
-                  {AwayWording.LABEL}
-                </span>
-                <span id="sheet-away-explanation" class="switch-hint">
-                  {AwayWording.EXPLANATION}
-                </span>
-              </span>
-              <AwayTrack on={preference.away} />
-            </button>
-            {#if preference.failure !== null}
-              <p class="failure" role="alert">{preference.failure}</p>
-            {/if}
-            <p class="sheet-note">{AwayWording.SWITCH_OFF_NOTE}</p>
             <a
               class="sheet-row"
               href={settingsSection.href}
@@ -190,36 +163,6 @@
                     </div>
                   {/snippet}
                 </DropdownMenu.GroupHeading>
-                <DropdownMenu.Separator class="separator" />
-                <DropdownMenu.CheckboxItem
-                  checked={preference.away}
-                  onCheckedChange={(checked) => preference.choose(checked)}
-                  closeOnSelect={false}
-                >
-                  {#snippet child({ props: itemProps, checked })}
-                    <div {...itemProps} class="item check-item">
-                      <span class="box" class:checked aria-hidden="true">
-                        {#if checked}
-                          <svg viewBox="0 0 24 24" width="12" height="12">
-                            <path
-                              d="M20 6 9 17l-5-5"
-                              fill="none"
-                              stroke="currentColor"
-                              stroke-width="3.5"
-                            />
-                          </svg>
-                        {/if}
-                      </span>
-                      <span class="check-text">
-                        <span class="check-label">{AwayWording.LABEL}</span>
-                        <span class="check-hint">{AwayWording.HINT}</span>
-                      </span>
-                    </div>
-                  {/snippet}
-                </DropdownMenu.CheckboxItem>
-                {#if preference.failure !== null}
-                  <p class="failure" role="alert">{preference.failure}</p>
-                {/if}
                 <DropdownMenu.Separator class="separator" />
                 <DropdownMenu.Item>
                   {#snippet child({ props: itemProps })}
@@ -431,54 +374,6 @@
     box-shadow: inset 0 0 0 var(--border-hairline) var(--ink-muted);
   }
 
-  .check-item {
-    gap: var(--space-3);
-    padding-block: var(--space-2);
-  }
-
-  .box {
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 1.25rem;
-    height: 1.25rem;
-    border: var(--border-hairline) solid var(--line);
-    border-radius: 0.3125rem;
-    background: var(--surface);
-    color: var(--bg);
-  }
-
-  .box.checked {
-    background: var(--ink);
-  }
-
-  .check-text,
-  .switch-text {
-    display: flex;
-    flex: 1;
-    min-width: 0;
-    flex-direction: column;
-    gap: 0.125rem;
-  }
-
-  .check-label,
-  .switch-label {
-    font-weight: var(--font-weight-semibold);
-  }
-
-  .check-hint,
-  .switch-hint {
-    font-size: var(--font-size-xs);
-    color: var(--ink-muted);
-  }
-
-  .failure {
-    padding: var(--space-1) var(--space-3);
-    font-size: var(--font-size-xs);
-    color: var(--bad);
-  }
-
   :global(.account-scrim) {
     position: fixed;
     inset: 0;
@@ -525,7 +420,6 @@
   .sheet-row {
     display: flex;
     align-items: center;
-    gap: var(--space-3);
     width: 100%;
     min-height: var(--touch-target);
     padding: var(--space-2) var(--space-3);
@@ -543,16 +437,6 @@
   .sheet-row[aria-current='page'] {
     font-weight: var(--font-weight-semibold);
     box-shadow: inset 0 0 0 var(--border-hairline) var(--ink-muted);
-  }
-
-  .switch-row {
-    background: var(--faint);
-  }
-
-  .sheet-note {
-    padding: var(--space-1) var(--space-3) var(--space-2);
-    font-size: var(--font-size-sm);
-    color: var(--ink-muted);
   }
 
   .build {

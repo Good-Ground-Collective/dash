@@ -46,10 +46,6 @@ export class ShellParts {
     return page.getByRole('button', { name: /^Needs you, /u });
   }
 
-  static pill(page: Page): Locator {
-    return page.getByRole('status').filter({ hasText: /^\s*Away\s*$/u });
-  }
-
   /** The regions Tab passes through from the workspace menu to the end of the page, in turn. */
   static async tabbedRegions(page: Page): Promise<string[]> {
     await ShellParts.workspace(page).focus();

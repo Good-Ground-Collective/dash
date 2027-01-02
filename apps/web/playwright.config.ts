@@ -118,7 +118,6 @@ const suite = defineConfig({
         '**/github-ci-failures.e2e.test.ts',
         '**/notifications.e2e.test.ts',
         '**/summaries.e2e.test.ts',
-        '**/away.e2e.test.ts',
         '**/mentions.e2e.test.ts',
         '**/needs-you-diagnostics.e2e.test.ts',
         '**/agent-sprites.e2e.test.ts',
