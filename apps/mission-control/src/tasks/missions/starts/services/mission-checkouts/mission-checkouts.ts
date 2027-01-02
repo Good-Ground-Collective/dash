@@ -24,11 +24,11 @@ export interface MissionCheckout {
 
 export interface MissionCheckouts {
   /**
-   * The mission's repository, as `WorkRepositories.usableOrNull` answers it, and its base branch: the one
-   * asked for, else the repository's default branch. Rejects with `RepositoryRequiredError` for an
-   * objective tracked elsewhere than GitHub with no repository, with `RepositoryUnavailableError`,
-   * and with `MissionBaseBranchRequiredError` when no branch is asked for and no usable default
-   * branch is known.
+   * The mission's repository, as `WorkRepositories.usableOrNull` answers it, and its base branch:
+   * the one asked for, else the repository's default branch. Rejects with `RepositoryRequiredError`
+   * for an objective tracked elsewhere than GitHub with no repository, with
+   * `RepositoryUnavailableError`, and with `MissionBaseBranchRequiredError` when no branch is asked
+   * for and no usable default branch is known.
    *
    * A GitHub objective with no repository of its own and none picked gets `null`, for the sake of
    * web versions that send no repository.

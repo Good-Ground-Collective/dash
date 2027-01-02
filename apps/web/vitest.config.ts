@@ -26,6 +26,8 @@ export default defineConfig({
       ),
     },
   },
+  /** Gives tests that run under jsdom Svelte's browser build, where effects run. */
+  environments: { client: { resolve: { conditions: ['browser'] } } },
   test: {
     include: ['src/**/__tests__/*.test.ts'],
     exclude: ['src/**/__tests__/*.e2e.test.ts'],

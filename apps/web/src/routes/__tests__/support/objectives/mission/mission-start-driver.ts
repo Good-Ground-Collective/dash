@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   missionThreadId,
   type ReadinessScenario,
+  type StartScenario,
 } from './objectives-mission-start-stub.ts';
 
 const receivedSchema = z.object({
@@ -107,9 +108,7 @@ export class MissionStartDriver {
     };
   }
 
-  async answerStart(
-    name: 'ok' | 'running' | 'refused' | 'needs-mac',
-  ): Promise<void> {
+  async answerStart(name: StartScenario): Promise<void> {
     await this.post(`/objectives/__stub/mission-start?name=${name}`);
   }
 

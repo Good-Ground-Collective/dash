@@ -53,3 +53,34 @@ describe('HttpObjectiveMissionStarts.prepare', () => {
     });
   });
 });
+
+describe('HttpObjectiveMissionStarts.missionReadiness', () => {
+  it.each([
+    {
+      title: 'with the picked repository',
+      repository: 'orchard/sync',
+      search: '?agentId=goodie&repository=orchard%2Fsync&ticketsInFlight=2',
+    },
+    {
+      title: 'with no repository picked',
+      repository: undefined,
+      search: '?agentId=goodie&ticketsInFlight=2',
+    },
+  ])('asks $title', async ({ repository, search }) => {
+    const asked: string[] = [];
+    const starts = new HttpObjectiveMissionStarts({
+      baseUrl: 'https://api.example.test',
+      fetch: async (input) => {
+        asked.push(new URL(String(input)).search);
+        return Response.json({ ready: true, checks: [] });
+      },
+    });
+
+    await starts.missionReadiness({
+      id: 'E_1',
+      query: { agentId: 'goodie', repository, ticketsInFlight: 2 },
+    });
+
+    expect(asked).toEqual([search]);
+  });
+});

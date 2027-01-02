@@ -37,6 +37,8 @@ export interface AgentRequest {
 export class StubMessagesApi {
   /** The agent's requests so far, oldest first; those without tools are not the agent's. */
   readonly requests: AgentRequest[] = [];
+  /** The content of the last user message of each of the agent's requests, in the same order. */
+  readonly userContents: unknown[] = [];
   private readonly props: z.output<typeof stubMessagesApiPropsSchema>;
   private readonly server = createServer((request, response) => {
     void this.answer(request, response);
@@ -83,6 +85,9 @@ export class StubMessagesApi {
         model: asked.model,
         effort: asked.effort,
       });
+      this.userContents.push(
+        asked.messages.findLast(({ role }) => role === 'user')?.content,
+      );
     }
     if (asked.stream !== true) {
       this.check(response, asked);

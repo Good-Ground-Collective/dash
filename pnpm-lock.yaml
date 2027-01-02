@@ -763,6 +763,9 @@ importers:
       eslint:
         specifier: 'catalog:'
         version: 10.15.0(supports-color@7.2.0)
+      jsdom:
+        specifier: 'catalog:'
+        version: 31.0.1(@noble/hashes@2.4.0)
       mermaid:
         specifier: 'catalog:'
         version: 12.3.0

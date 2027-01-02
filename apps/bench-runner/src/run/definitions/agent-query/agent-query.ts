@@ -8,7 +8,7 @@ import type {
 /** What the runner uses of the object `query()` returns. */
 export type AgentQueryHandle = Pick<
   Query,
-  'interrupt' | 'setModel' | 'applyFlagSettings'
+  'interrupt' | 'setModel' | 'applyFlagSettings' | 'initializationResult'
 > &
   AsyncIterable<SDKMessage>;
 

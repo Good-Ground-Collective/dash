@@ -78,15 +78,16 @@ export interface TaskQueue {
     agentId?: string | null | undefined;
   }): Promise<Task>;
   /**
-   * Queues the question of a `failed` or `cancelled` task again in its thread, with the same
-   * parent, to `benchId`, else the task's bench, else the person's default bench. The task's starter
-   * stays its owner and the person asking is the new one's author. It keeps the task's agent when
-   * `agentId` is left out. An `agentId`, or `null` to run as the starter, replaces the agent and is
-   * routed as a new task is. A retried preparation chat that runs as an agent still prepares its
-   * objective, and is refused with `PreparationChatAlreadyOpenError` while another chat prepares it.
-   * One retried with no agent is an ordinary chat. Rejects with `TaskNotFoundError` for a task that is not of the
-   * workspace, with `TaskNotRetryableError` for any other state, with `TaskIsMissionError` for a
-   * mission, and with `TaskStarterLeftError` when someone else asks after the starter left.
+   * Queues the question of a `failed` or `cancelled` task again in its thread, with the same parent,
+   * to `benchId`, else the task's bench, else the person's default bench. The task's starter stays
+   * its owner and the person asking is the new one's author. It keeps the task's agent when
+   * `agentId` is left out, and always keeps its model and effort. An `agentId`, or `null` to run as
+   * the starter, replaces the agent and is routed as a new task is. A retried preparation chat that
+   * runs as an agent still prepares its objective, and is refused with
+   * `PreparationChatAlreadyOpenError` while another chat prepares it. One retried with no agent is
+   * an ordinary chat. Rejects with `TaskNotFoundError` for a task that is not of the workspace, with
+   * `TaskNotRetryableError` for any other state, with `TaskIsMissionError` for a mission, and with
+   * `TaskStarterLeftError` when someone else asks after the starter left.
    */
   retry(props: {
     userId: string;
@@ -288,6 +289,8 @@ export class OwnedTaskQueue implements TaskQueue {
       links: failed.links,
       preparationObjectiveId: next.preparationObjectiveId,
       queuedAt: now,
+      model: failed.model,
+      effort: failed.effort,
     });
     await this.announcements.announce({ task, now });
     return task;

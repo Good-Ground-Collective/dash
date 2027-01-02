@@ -17,7 +17,8 @@ import {
 } from '#lib/repository-picker/repository-choices.ts';
 import type { TaskBenchChoices } from '#lib/tasks/task-bench-choices.ts';
 
-const fallbackBranch = 'main';
+/** The base branch where no default branch is known. */
+export const fallbackBranch = 'main';
 
 /** What the Start mission sheet is filled from. A part that could not be read is `null`. */
 export interface MissionStartOffer {

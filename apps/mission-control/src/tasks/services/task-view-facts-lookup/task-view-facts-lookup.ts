@@ -17,6 +17,9 @@ const combinedTaskViewFactsLookupPropsSchema = z.object({
 export interface TaskViewFactsLookup {
   /** What the tasks' views say beyond their rows. Agents are named from each task's workspace. */
   of(props: { tasks: readonly (Task | null)[] }): Promise<TaskViewFacts>;
+
+  /** Whether the task's bench said in its latest `bench.info` that it takes chat settings. `false` once the bench was removed. */
+  takesChatSettings(props: { task: Task }): Promise<boolean>;
 }
 
 export class CombinedTaskViewFactsLookup implements TaskViewFactsLookup {
@@ -39,6 +42,13 @@ export class CombinedTaskViewFactsLookup implements TaskViewFactsLookup {
         this.tokenWaits.among(props.tasks),
       ]);
     return { agentNames, waitingForBench, waitingForClaudeToken };
+  }
+
+  async takesChatSettings(props: { task: Task }): Promise<boolean> {
+    const { benchId } = props.task;
+    return (
+      benchId !== null && (await this.capabilities.of({ benchId })).chatSettings
+    );
   }
 
   private async waitingForBench(

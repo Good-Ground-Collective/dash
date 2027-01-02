@@ -1,4 +1,5 @@
 import { MissionControlError } from '#lib/api/mission-control-error.ts';
+import { RepositoryRefusals } from '#lib/server/tasks/refusals/repository-refusals.ts';
 
 const refusals = new Map<string, string>([
   ['SIGN_IN_REQUIRED', 'Sign in again to ask or change a task.'],
@@ -39,17 +40,14 @@ const refusals = new Map<string, string>([
     'That agent isn’t in this workspace or was archived.',
   ],
   ['BENCH_NOT_ASSIGNED', 'That bench isn’t assigned to this agent.'],
-  ['AGENT_GITHUB_APP_NOT_CONNECTED', 'That agent has no GitHub identity.'],
-  ['AGENT_GITHUB_APP_REFUSED', 'GitHub refused the agent’s identity.'],
-  ['GITHUB_UNREACHABLE', 'GitHub didn’t answer. Try again.'],
+  ['AGENT_GITHUB_APP_NOT_CONNECTED', RepositoryRefusals.NO_IDENTITY],
+  ['AGENT_GITHUB_APP_REFUSED', RepositoryRefusals.IDENTITY_REFUSED],
+  ['GITHUB_UNREACHABLE', RepositoryRefusals.GITHUB_SILENT],
   ['OBJECTIVE_HAS_NO_MISSION_SCOPE', 'This objective can’t be prepared.'],
   ['PREPARATION_NEEDS_GITHUB', 'Only GitHub work can be prepared in chat.'],
-  ['PREPARATION_REPOSITORY_REQUIRED', 'Choose a repository.'],
-  ['PREPARATION_REPOSITORY_UNAVAILABLE', 'That repository isn’t available.'],
-  [
-    'PREPARATION_REPOSITORY_NOT_COVERED',
-    'The agent’s GitHub identity doesn’t cover that repository.',
-  ],
+  ['PREPARATION_REPOSITORY_REQUIRED', RepositoryRefusals.REQUIRED],
+  ['PREPARATION_REPOSITORY_UNAVAILABLE', RepositoryRefusals.UNAVAILABLE],
+  ['PREPARATION_REPOSITORY_NOT_COVERED', RepositoryRefusals.NOT_COVERED],
 ]);
 
 export interface TaskRefusal {

@@ -36,6 +36,7 @@
     "@types/node": "catalog:",
     "@types/sanitize-html": "catalog:",
     "eslint": "catalog:",
+    "jsdom": "catalog:",
     "mermaid": "catalog:",
     "stylelint": "catalog:",
     "svelte": "catalog:",

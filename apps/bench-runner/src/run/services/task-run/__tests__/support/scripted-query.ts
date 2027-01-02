@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type {
   Options,
   PermissionResult,
+  SDKControlInitializeResponse,
   SDKMessage,
   SDKUserMessage,
 } from '@anthropic-ai/claude-agent-sdk/core';
@@ -42,6 +43,10 @@ const scriptedQueryPropsSchema = z.object({
     .custom<(call: SettingsCall) => Promise<void>>()
     .default(() => () => Promise.resolve())
     .describe('How the session answers a change; by default at once.'),
+  initialization: z
+    .custom<() => Promise<SDKControlInitializeResponse>>()
+    .default(() => () => new Promise<SDKControlInitializeResponse>(() => {}))
+    .describe('What answers for the lists of the session; by default never.'),
 });
 
 /** A stand-in for the SDK's `query()` that plays a script and honours the abort controller. */
@@ -64,9 +69,12 @@ export class ScriptedQuery {
   private readonly interruptError: string | undefined;
   private readonly onSettings: (call: SettingsCall) => Promise<void>;
 
+  private readonly initialization: () => Promise<SDKControlInitializeResponse>;
+
   constructor(props: z.input<typeof scriptedQueryPropsSchema>) {
-    const { steps, interruptError, onSettings } =
+    const { steps, interruptError, onSettings, initialization } =
       scriptedQueryPropsSchema.parse(props);
+    this.initialization = initialization;
     this.steps = steps;
     this.interruptError = interruptError;
     this.onSettings = onSettings;
@@ -106,6 +114,7 @@ export class ScriptedQuery {
       setModel: (model) => this.settingsCall({ model }),
       applyFlagSettings: ({ effortLevel }) =>
         this.settingsCall({ effortLevel }),
+      initializationResult: () => this.initialization(),
     };
   };
 

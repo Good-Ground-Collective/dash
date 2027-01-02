@@ -6,6 +6,7 @@ import {
   taskParamsSchema,
   taskViewSchema,
 } from '#src/tasks/contracts/task-routes.ts';
+import { taskChatSettingsFields } from '#src/tasks/definitions/task-chat-settings/task-chat-settings.ts';
 import {
   transcriptBatchMax,
   transcriptPageMax,
@@ -152,6 +153,12 @@ export const chatTaskViewSchema = taskViewSchema.extend({
     .boolean()
     .describe(
       'Whether images can be sent to the chat: true when artifact storage is configured. When false, the upload route answers 503.',
+    ),
+  ...taskChatSettingsFields,
+  chatSettingsSupported: z
+    .boolean()
+    .describe(
+      "Whether the chat's bench can run it with a chosen model and effort, as its latest `bench.info` says. `false` from a bench that does not say, and once the bench was removed.",
     ),
   openQuestions: z
     .array(

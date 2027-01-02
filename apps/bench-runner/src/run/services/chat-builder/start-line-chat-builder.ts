@@ -13,11 +13,16 @@ import type { ChatInputQueue } from '#src/run/services/chat-input-queue/chat-inp
 import type { ChatMessageTranslator } from '#src/run/services/chat-message-translator/chat-message-translator.ts';
 import { AgentChatSession } from '#src/run/services/chat-session/agent-chat-session.ts';
 import type { ChatSession } from '#src/run/services/chat-session/chat-session.ts';
+import { OptionsReportingChatSession } from '#src/run/services/chat-session/options-reporting-chat-session.ts';
 import { TrackedChatSettings } from '#src/run/services/chat-settings/tracked-chat-settings.ts';
 import type { CommandRunner } from '#src/run/services/command-runner/command-runner.ts';
 import { FlightRulesMissionControls } from '#src/run/services/mission-controls/flight-rules-mission-controls.ts';
 import { FlightRulesMissionKeeper } from '#src/run/services/mission-keeper/flight-rules-mission-keeper.ts';
 import type { MissionKeeper } from '#src/run/services/mission-keeper/mission-keeper.ts';
+import type { SdkMessageTranslator } from '#src/run/services/sdk-message-translator/sdk-message-translator.ts';
+import { LimitedSessionOptionsLineBuilder } from '#src/run/services/session-options/limited-session-options-line-builder.ts';
+import { LineSessionOptionsReporter } from '#src/run/services/session-options/line-session-options-reporter.ts';
+import type { SessionOptionsReporter } from '#src/run/services/session-options/session-options-reporter.ts';
 import type { StepMessages } from '#src/run/services/step-messages/step-messages.ts';
 import type { TaskPrompt } from '#src/run/services/task-prompt/task-prompt.ts';
 
@@ -26,6 +31,9 @@ const startLineChatBuilderPropsSchema = z.object({
   translator: z
     .custom<ChatMessageTranslator>()
     .describe('Turns SDK messages into chat lines.'),
+  sdkTranslator: z
+    .custom<SdkMessageTranslator>()
+    .describe('Reads what SDK messages say about the commands.'),
   commands: z.custom<CommandRunner>().describe('Runs flight-rules.'),
   prompts: z
     .custom<TaskPrompt>()
@@ -45,7 +53,10 @@ export class StartLineChatBuilder implements ChatBuilder {
   build(start: StartLine, facts: SessionFacts): BuiltChat {
     const queue = new AsyncChatInputQueue();
     const keeper = this.missionKeeper(start, queue);
-    const chat = this.chatSession(start, queue, keeper);
+    const chat = new OptionsReportingChatSession({
+      chat: this.chatSession(start, queue, keeper),
+      sessionOptions: this.sessionOptions(),
+    });
     if (keeper === null || start.mission === undefined) {
       return { chat, controls: null };
     }
@@ -83,6 +94,17 @@ export class StartLineChatBuilder implements ChatBuilder {
         start.resumeSessionId === undefined
           ? { text: start.question, images: [] }
           : null,
+    });
+  }
+
+  private sessionOptions(): SessionOptionsReporter {
+    return new LineSessionOptionsReporter({
+      writer: this.props.writer,
+      translator: this.props.sdkTranslator,
+      builder: new LimitedSessionOptionsLineBuilder({
+        ...runnerConfig.sessionOptionsLimits,
+        lineLimitBytes: runnerConfig.stdoutLineLimitBytes,
+      }),
     });
   }
 
