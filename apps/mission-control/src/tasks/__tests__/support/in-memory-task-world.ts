@@ -144,6 +144,7 @@ export class InMemoryTaskWorld implements TaskWorld {
     this.chatMessages = new InMemoryTaskChatMessages({
       stored: this.messageRows,
       transcript: this.transcript,
+      tasks: this.taskRows,
     });
     this.images = new InMemoryTaskImages({ stored: this.imageRows });
     this.starters = new InMemorySessionStarters({ stored: this.taskRows });

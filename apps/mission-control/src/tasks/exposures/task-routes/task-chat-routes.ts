@@ -22,11 +22,13 @@ import { TaskPresenter } from '#src/tasks/exposures/task-routes/task-presenter.t
 import { TaskViewer } from '#src/tasks/exposures/task-routes/task-viewer.ts';
 import type { OwnedTaskImages } from '#src/tasks/images/services/owned-task-images/owned-task-images.ts';
 import type { TaskViewFactsLookup } from '#src/tasks/services/task-view-facts-lookup/task-view-facts-lookup.ts';
+import type { ChatSessionOptions } from '#src/tasks/chat/services/chat-session-options/chat-session-options.ts';
 import type { OwnedTaskChats } from '#src/tasks/chat/services/owned-task-chats/owned-task-chats.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const taskChatRoutesPropsSchema = z.object({
   chats: z.custom<OwnedTaskChats>(),
+  chatOptions: z.custom<ChatSessionOptions>(),
   images: z.custom<Pick<OwnedTaskImages, 'available'>>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
   workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
@@ -43,10 +45,13 @@ const taskChatRoutesPropsSchema = z.object({
  * the starter left the workspace, and an edit of a message the bench has fetched. An edit of a line
  * that is not the person's own message answers 404. Interrupting a chat one started works from any
  * workspace and with none, so a person can always stop their own work. A message naming more than
- * 4 images, or one not uploaded for the chat, answers 422.
+ * 4 images, or one not uploaded for the chat, answers 422. A message whose settings name a model or
+ * an effort, for a chat whose bench does not take settings, answers 422
+ * `TASK_BENCH_NO_CHAT_SETTINGS`, and nothing is stored.
  */
 export class TaskChatRoutes {
   private readonly chats: OwnedTaskChats;
+  private readonly chatOptions: ChatSessionOptions;
   private readonly images: Pick<OwnedTaskImages, 'available'>;
   private readonly viewer: TaskViewer;
   private readonly member: TaskMember;
@@ -55,6 +60,7 @@ export class TaskChatRoutes {
   constructor(props: z.input<typeof taskChatRoutesPropsSchema>) {
     const parsed = taskChatRoutesPropsSchema.parse(props);
     this.chats = parsed.chats;
+    this.chatOptions = parsed.chatOptions;
     this.images = parsed.images;
     this.viewer = new TaskViewer(parsed);
     this.member = new TaskMember({
@@ -84,12 +90,14 @@ export class TaskChatRoutes {
           ...(await this.member.of(request)),
           taskId: request.params.taskId,
         });
-        const [facts, chatSettingsSupported] = await Promise.all([
+        const [facts, chatSettingsSupported, models] = await Promise.all([
           this.factsLookup.of({ tasks: [chat.task] }),
           this.factsLookup.takesChatSettings({ task: chat.task }),
+          this.chatOptions.models({ task: chat.task }),
         ]);
         return TaskPresenter.chatTask({
           ...chat,
+          ...models,
           imagesAvailable: this.images.available,
           chatSettingsSupported,
           facts,
@@ -133,7 +141,7 @@ export class TaskChatRoutes {
         },
       },
       async (request) => ({
-        commands: await this.chats.commands({
+        commands: await this.chatOptions.commands({
           ...(await this.member.of(request)),
           taskId: request.params.taskId,
         }),

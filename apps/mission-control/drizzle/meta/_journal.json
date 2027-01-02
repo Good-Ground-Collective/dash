@@ -1107,6 +1107,13 @@
       "when": 1798897372150,
       "tag": "0162_task_session_options",
       "breakpoints": true
+    },
+    {
+      "idx": 163,
+      "version": "7",
+      "when": 1798898450735,
+      "tag": "0163_task_chat_message_settings",
+      "breakpoints": true
     }
   ]
 }

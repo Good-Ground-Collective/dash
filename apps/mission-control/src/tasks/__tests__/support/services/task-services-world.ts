@@ -88,7 +88,8 @@ export class TaskServicesWorld {
   readonly agents = new InMemoryTaskAgents();
   /** The images Ada sends, and the object store that keeps them. */
   readonly images = new InMemoryTaskImageServices({ world: this.world });
-  private readonly objectiveLinks = new StoredObjectiveLinks({
+
+  private readonly objectives = new StoredObjectiveLinks({
     objectives: new InMemoryObjectiveLinks({
       visibleTo: () => foundingWorkspaceId,
     }),
@@ -116,7 +117,7 @@ export class TaskServicesWorld {
       threads,
       tasks,
       announcements,
-      objectives: this.objectiveLinks,
+      objectives: this.objectives,
       capabilities: this.capableBenches,
       agents: this.agents,
       workspaces: this.world.workspaces,
@@ -129,10 +130,10 @@ export class TaskServicesWorld {
       messages: this.world.chatMessages,
       announcements,
       events: this.chatEvents,
-      sessionOptions: this.world.sessionOptions,
       questions: new SessionTaskQuestions({ questions: this.questions }),
       images: this.images.owned,
       workspaces: this.world.workspaces,
+      capabilities: this.capableBenches,
     });
     this.benchChat = new FencedBenchTaskChat({
       tasks,

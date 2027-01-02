@@ -70,6 +70,7 @@ export class BenchTaskChatRoutes {
             imageIds: message.imageIds,
             createdAt: message.createdAt.toISOString(),
             sendNow: message.sendNow,
+            settings: message.settings ?? undefined,
           })),
           interrupt,
           control,

@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
-import { SessionOptionReports } from '#src/tasks/__tests__/support/chat/session-option-reports.ts';
 import { OwnedChatEditCases } from '#src/tasks/__tests__/support/cases/chat-edit/owned-chat-edit-cases.ts';
+import { OwnedChatSettingsCases } from '#src/tasks/__tests__/support/cases/chat-settings/owned-chat-settings-cases.ts';
 import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
 import {
   taskIds,
@@ -287,51 +287,5 @@ describe('StoredOwnedTaskChats reads', () => {
   });
 });
 
-describe('StoredOwnedTaskChats session options', () => {
-  const { REPORT: report } = SessionOptionReports;
-
-  const reported = async () => {
-    const { task, claimId } = await services.chatClaimed();
-    await services.benchChat.reportSessionOptions({
-      ...foundingDesk,
-      taskId: task.id,
-      claimId,
-      options: report,
-    });
-    return task;
-  };
-
-  it('shows a chat its models and current model, and answers its commands', async () => {
-    const { id: taskId } = await reported();
-
-    const view = await services.chats.view({ ...asAda, taskId });
-    const commands = await services.chats.commands({ ...asAda, taskId });
-
-    expect(view).toMatchObject({
-      models: report.models,
-      currentModel: report.currentModel,
-    });
-    expect(commands).toEqual(report.commands);
-  });
-
-  it('offers a task that is not a chat nothing, whatever a comparable chat reported', async () => {
-    await reported();
-    const { id: taskId } = await services.asked();
-
-    const view = await services.chats.view({ ...asAda, taskId });
-    const commands = await services.chats.commands({ ...asAda, taskId });
-
-    expect(view).toMatchObject({ models: [], currentModel: null });
-    expect(commands).toEqual([]);
-  });
-
-  it('refuses the commands of a task of another workspace', async () => {
-    const { id: taskId } = await reported();
-
-    await expect(
-      services.chats.commands({ ...elsewhere, taskId }),
-    ).rejects.toThrow(TaskNotFoundError);
-  });
-});
-
 OwnedChatEditCases.define(() => services);
+OwnedChatSettingsCases.define(() => services);

@@ -7,6 +7,7 @@ import type { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in
 import { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
 import { ReportedBenchCapabilities } from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
 import { FencedBenchTaskChat } from '#src/tasks/chat/services/bench-task-chat/bench-task-chat.ts';
+import { ReportedChatSessionOptions } from '#src/tasks/chat/services/chat-session-options/chat-session-options.ts';
 import { StoredOwnedTaskChats } from '#src/tasks/chat/services/owned-task-chats/owned-task-chats.ts';
 import type { OwnedTaskImages } from '#src/tasks/images/services/owned-task-images/owned-task-images.ts';
 import type { TaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
@@ -27,6 +28,7 @@ const inMemoryChatServicesPropsSchema = z.object({
 /** The chat services over the in-memory task world, as the harnesses wire them. */
 export class InMemoryChatServices {
   readonly capabilities: ReportedBenchCapabilities;
+  readonly chatOptions: ReportedChatSessionOptions;
   readonly chats: StoredOwnedTaskChats;
   readonly benchChat: FencedBenchTaskChat;
   readonly questionWatch: LiveTaskQuestionWatch;
@@ -42,6 +44,10 @@ export class InMemoryChatServices {
       principals: parsed.principals,
       states: parsed.states,
     });
+    this.chatOptions = new ReportedChatSessionOptions({
+      tasks,
+      sessionOptions: world.sessionOptions,
+    });
     this.chats = new StoredOwnedTaskChats({
       tasks,
       chatTasks,
@@ -49,7 +55,6 @@ export class InMemoryChatServices {
       messages,
       announcements,
       events,
-      sessionOptions: world.sessionOptions,
       questions: new SessionTaskQuestions({
         questions: parsed.questions ?? {
           listOpenForSession: async () => [],
@@ -58,6 +63,7 @@ export class InMemoryChatServices {
       }),
       images: parsed.images,
       workspaces: world.workspaces,
+      capabilities: this.capabilities,
     });
     this.benchChat = new FencedBenchTaskChat({
       tasks,

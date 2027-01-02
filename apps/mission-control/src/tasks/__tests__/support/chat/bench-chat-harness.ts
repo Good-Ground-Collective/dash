@@ -11,6 +11,7 @@ import { TaskImageFixtures } from '#src/tasks/__tests__/support/images/task-imag
 import { TranscriptLines } from '#src/tasks/__tests__/support/chat/transcript-lines.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
+import type { ChatMessageSettings } from '#src/tasks/definitions/task-chat-settings/task-chat-settings.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const benchChatHarnessPropsSchema = z.object({
@@ -64,6 +65,7 @@ export class BenchChatHarness {
     taskId: string;
     text: string;
     sendNow?: boolean;
+    settings?: ChatMessageSettings;
   }): Promise<void> {
     await this.harness.world.chatMessages.recordMessage({
       workspaceId: foundingWorkspaceId,
@@ -72,6 +74,7 @@ export class BenchChatHarness {
       text: props.text,
       imageIds: [],
       sendNow: props.sendNow ?? false,
+      settings: props.settings,
       now: new Date(),
     });
   }
