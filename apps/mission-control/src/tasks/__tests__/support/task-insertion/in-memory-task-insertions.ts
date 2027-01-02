@@ -7,12 +7,12 @@ import type {
   ResearchThread,
   Task,
 } from '#src/tasks/contracts/task.ts';
-import { openTaskStates } from '#src/tasks/definitions/task-states/task-states.ts';
 import {
   PreparationChatAlreadyOpenError,
   TaskOwnershipError,
 } from '#src/tasks/errors.ts';
 import { InMemoryResearchThreads } from '#src/tasks/__tests__/support/in-memory-research-threads.ts';
+import { InMemoryPreparationChats } from '#src/tasks/__tests__/support/preparation-chats/in-memory-preparation-chats.ts';
 import { TaskLeases } from '#src/tasks/__tests__/support/task-leases.ts';
 import type {
   NewThreadTask,
@@ -82,27 +82,30 @@ export class InMemoryTaskInsertions implements TaskInsertionRepository {
       thread: { ...props.thread, workspaceId: props.task.workspaceId },
       now: props.task.queuedAt,
     });
-    return {
-      thread,
-      task: await this.insert({ ...props.task, threadId: thread.id }),
-    };
+    try {
+      return {
+        thread,
+        task: await this.insert({ ...props.task, threadId: thread.id }),
+      };
+    } catch (error) {
+      this.threads.delete(thread.id);
+      throw error;
+    }
   }
 
   private requireNoOpenPreparation(
     task: Pick<NewTask, 'preparationObjectiveId' | 'workspaceId'>,
   ): void {
-    const open = [...this.stored.values()].find(
-      (stored) =>
-        stored.workspaceId === task.workspaceId &&
-        stored.preparationObjectiveId !== null &&
-        stored.preparationObjectiveId === task.preparationObjectiveId &&
-        openTaskStates.some((state) => state === stored.state),
-    );
-    if (open !== undefined) {
-      throw new PreparationChatAlreadyOpenError({
-        threadId: open.threadId,
-        taskId: open.id,
-      });
+    const { workspaceId, preparationObjectiveId } = task;
+    if (preparationObjectiveId === undefined) {
+      return;
+    }
+    const open = InMemoryPreparationChats.openIn(this.stored, {
+      workspaceId,
+      objectiveId: preparationObjectiveId,
+    });
+    if (open !== null) {
+      throw new PreparationChatAlreadyOpenError(open);
     }
   }
 

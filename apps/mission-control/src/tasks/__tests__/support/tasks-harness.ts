@@ -13,6 +13,8 @@ import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
 import { createdTaskSchema } from '#src/tasks/contracts/task-routes.ts';
+import { InMemoryAgentGithubGrants } from '#src/tasks/__tests__/support/agents/in-memory-agent-github-grants.ts';
+import { InMemoryConnectionRepository } from '#src/connections/__tests__/support/in-memory-connections.ts';
 import { InMemoryTaskAgents } from '#src/tasks/__tests__/support/agents/in-memory-task-agents.ts';
 import { InMemoryMissionObjectives } from '#src/tasks/__tests__/support/missions/in-memory-mission-objectives.ts';
 import { MissionModuleWiring } from '#src/tasks/__tests__/support/missions/mission-module-wiring.ts';
@@ -39,6 +41,8 @@ const tasksHarnessPropsSchema = z.object({
   images: z.instanceof(InMemoryTaskImageServices),
   records: z.instanceof(InMemoryBenchRecords),
   holdings: z.instanceof(InMemoryMissionObjectives),
+  connections: z.instanceof(InMemoryConnectionRepository),
+  grants: z.instanceof(InMemoryAgentGithubGrants),
   questions: z.instanceof(InMemoryAgentQuestions),
   benchOwners: z.custom<Map<string, string>>((value) => value instanceof Map),
   published: z.custom<LiveEvent[]>((value) => Array.isArray(value)),
@@ -58,6 +62,10 @@ export class TasksHarness {
   readonly records: InMemoryBenchRecords;
   /** What the objectives hold, as a mission start reads it. */
   readonly holdings: InMemoryMissionObjectives;
+  /** The workspaces’ connections, as a preparation chat’s repository is checked against them. */
+  readonly connections: InMemoryConnectionRepository;
+  /** What every agent’s GitHub App may do. */
+  readonly grants: InMemoryAgentGithubGrants;
   /** The questions agents asked, as the chat view reads them. */
   readonly questions: InMemoryAgentQuestions;
   readonly published: LiveEvent[];
@@ -75,6 +83,8 @@ export class TasksHarness {
     this.images = parsed.images;
     this.records = parsed.records;
     this.holdings = parsed.holdings;
+    this.connections = parsed.connections;
+    this.grants = parsed.grants;
     this.questions = parsed.questions;
     this.benchOwners = parsed.benchOwners;
     this.published = parsed.published;
@@ -284,6 +294,7 @@ export class TasksHarness {
       configured: props.imagesConfigured ?? true,
     });
     const parts = {
+      ...TasksHarness.preparationSources(),
       accounts,
       world,
       images,
@@ -291,9 +302,10 @@ export class TasksHarness {
       questions,
       liveEvents,
       agents,
+      holdings,
     };
     const tasksModule = TasksModuleWiring.over(parts);
-    const { changes } = tasksModule;
+    const { changes, queue } = tasksModule;
 
     const app = await new HttpServer({
       config: {
@@ -304,25 +316,25 @@ export class TasksHarness {
       modules: [
         accounts.auth,
         tasksModule,
-        MissionModuleWiring.over({ ...parts, changes, holdings }),
+        MissionModuleWiring.over({ ...parts, changes, queue }),
       ],
     }).build();
     const cookies = await HarnessPeople.signIn({ accounts, people });
     await world.claudeTokens.holdOwnTokens([...people.keys()]);
 
     return new TasksHarness({
-      accounts,
-      world,
-      agents,
-      images,
-      records,
-      holdings,
-      questions,
+      ...parts,
       benchOwners,
       published,
-      liveEvents,
       app,
       ...cookies,
     });
+  }
+
+  private static preparationSources() {
+    return {
+      connections: new InMemoryConnectionRepository(),
+      grants: new InMemoryAgentGithubGrants(),
+    };
   }
 }

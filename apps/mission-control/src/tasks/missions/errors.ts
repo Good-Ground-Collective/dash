@@ -115,3 +115,50 @@ export class MissionAlreadyRunningError extends Error {
     this.taskId = props.taskId;
   }
 }
+
+/** A preparation chat was asked of work that is not tracked on GitHub. Fastify answers with `statusCode` and `code`. */
+export class PreparationNeedsGithubError extends Error {
+  override name = 'PreparationNeedsGithubError';
+  readonly statusCode = 422;
+  readonly code = 'PREPARATION_NEEDS_GITHUB';
+
+  constructor(props: { objectiveId: string }) {
+    super(`Objective “${props.objectiveId}” is not tracked on GitHub.`);
+  }
+}
+
+/** The objective has no repository of its own and the request chose none. Fastify answers with `statusCode` and `code`. */
+export class PreparationRepositoryRequiredError extends Error {
+  override name = 'PreparationRepositoryRequiredError';
+  readonly statusCode = 422;
+  readonly code = 'PREPARATION_REPOSITORY_REQUIRED';
+
+  constructor(props: { objectiveId: string }) {
+    super(`Pick a repository to prepare objective “${props.objectiveId}” in.`);
+  }
+}
+
+/**
+ * The chosen repository is not one the workspace's own GitHub connections list, or is archived, or
+ * its connection is suspended. Fastify answers with `statusCode` and `code`.
+ */
+export class PreparationRepositoryUnavailableError extends Error {
+  override name = 'PreparationRepositoryUnavailableError';
+  readonly statusCode = 422;
+  readonly code = 'PREPARATION_REPOSITORY_UNAVAILABLE';
+
+  constructor(props: { repository: string }) {
+    super(`Repository “${props.repository}” is not available.`);
+  }
+}
+
+/** The agent's GitHub App does not cover the repository the chat would work in. Fastify answers with `statusCode` and `code`. */
+export class PreparationRepositoryNotCoveredError extends Error {
+  override name = 'PreparationRepositoryNotCoveredError';
+  readonly statusCode = 409;
+  readonly code = 'PREPARATION_REPOSITORY_NOT_COVERED';
+
+  constructor(props: { repository: string }) {
+    super(`The agent’s GitHub App is not installed on ${props.repository}.`);
+  }
+}

@@ -107,6 +107,7 @@ export class ServedReadiness {
       },
       grants: { of: async () => ({ state: 'not_connected' }) },
       missions: { start: async () => Promise.reject(new Error('unused')) },
+      preparations: { start: async () => Promise.reject(new Error('unused')) },
       doneSweep: { run: async () => 0 },
       controls: ServedReadiness.unusedControls(),
       chats: { forObjective: async () => Promise.reject(new Error('unused')) },

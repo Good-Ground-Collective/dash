@@ -1,12 +1,5 @@
 import { AgentArrangements } from '#src/workspaces/__tests__/support/isolation/arrangements/agent-arrangements.ts';
-import { generateKeyPairSync } from 'node:crypto';
 import type { RouteCase } from '#src/workspaces/__tests__/support/isolation/cases/contracts/route-case.ts';
-
-const { privateKey } = generateKeyPairSync('rsa', {
-  modulusLength: 2048,
-  privateKeyEncoding: { type: 'pkcs1', format: 'pem' },
-  publicKeyEncoding: { type: 'pkcs1', format: 'pem' },
-});
 
 /** Agent sessions, benches and agent profiles. */
 export class AgentCases {
@@ -157,12 +150,7 @@ export class AgentCases {
         arrange: (stage) => AgentArrangements.githubApp(stage),
         call: (t) => ({
           url: `${AgentCases.profile(t.id(30))}/github-app`,
-          payload: {
-            appId: '1',
-            installationId: '2',
-            slug: 'app',
-            privateKey,
-          },
+          payload: AgentArrangements.APP,
         }),
       },
       {
