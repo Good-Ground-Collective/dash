@@ -67,6 +67,7 @@ export class InMemoryChatServices {
       events,
       controls: world.missionRunControls,
       announcements,
+      sessionOptions: world.sessionOptions,
     });
     this.questionWatch = new LiveTaskQuestionWatch({
       liveEvents,

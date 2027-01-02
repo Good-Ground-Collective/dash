@@ -1,5 +1,5 @@
 {
-  "id": "3154177e-3806-4412-ad6d-fca03ecb68bc",
+  "id": "48550d13-3152-4596-ab8c-e0278566abc0",
   "prevId": "b5b5ce49-b60c-4268-9228-ff1235edacac",
   "version": "7",
   "dialect": "postgresql",
@@ -13680,12 +13680,6 @@
           "notNull": true,
           "default": false
         },
-        "settings": {
-          "name": "settings",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "served_at": {
           "name": "served_at",
           "type": "timestamp with time zone",
@@ -13900,6 +13894,116 @@
           "value": "\"task_image\".\"media_type\" in ('image/png', 'image/jpeg', 'image/webp')"
         }
       },
+      "isRLSEnabled": true
+    },
+    "public.task_session_options": {
+      "name": "task_session_options",
+      "schema": "",
+      "columns": {
+        "task_id": {
+          "name": "task_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "models": {
+          "name": "models",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "commands": {
+          "name": "commands",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "current_model": {
+          "name": "current_model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reported_at": {
+          "name": "reported_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "task_session_options_workspace_task_idx": {
+          "name": "task_session_options_workspace_task_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "task_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "task_session_options_workspace_id_workspace_id_fk": {
+          "name": "task_session_options_workspace_id_workspace_id_fk",
+          "tableFrom": "task_session_options",
+          "tableTo": "workspace",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "task_session_options_task_workspace_fk": {
+          "name": "task_session_options_task_workspace_fk",
+          "tableFrom": "task_session_options",
+          "tableTo": "task",
+          "columnsFrom": [
+            "task_id",
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id",
+            "workspace_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "task_session_options_workspace": {
+          "name": "task_session_options_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {},
       "isRLSEnabled": true
     },
     "public.task_settings": {

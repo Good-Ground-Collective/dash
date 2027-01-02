@@ -263,7 +263,7 @@ describe('the chat routes of a bench that does not hold the chat', () => {
       claimId: crypto.randomUUID(),
     });
 
-    expect(statuses).toEqual([409, 409, 409, 409]);
+    expect(statuses).toEqual([409, 409, 409, 409, 409]);
     expect(
       await harness.chat.delta({
         bench: desk,
@@ -292,8 +292,8 @@ describe('the chat routes of a bench that lost the chat or never held it', () =>
       claimId,
     });
 
-    expect(other).toEqual([403, 403, 403, 403]);
-    expect(ended).toEqual([409, 409, 409, 409]);
+    expect(other).toEqual([403, 403, 403, 403, 403]);
+    expect(ended).toEqual([409, 409, 409, 409, 409]);
   });
 
   it('answers 409 TASK_NOT_CHAT for a research task the bench holds', async () => {

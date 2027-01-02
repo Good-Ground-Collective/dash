@@ -89,6 +89,12 @@ export class TaskServicesWorld {
   /** The images Ada sends, and the object store that keeps them. */
   readonly images = new InMemoryTaskImageServices({ world: this.world });
 
+  private readonly objectives = new StoredObjectiveLinks({
+    objectives: new InMemoryObjectiveLinks({
+      visibleTo: () => foundingWorkspaceId,
+    }),
+  });
+
   constructor(props: z.input<typeof taskServicesWorldPropsSchema> = {}) {
     const parsed = taskServicesWorldPropsSchema.parse(props);
     this.principals = new TaskBenchPrincipals({
@@ -111,11 +117,7 @@ export class TaskServicesWorld {
       threads,
       tasks,
       announcements,
-      objectives: new StoredObjectiveLinks({
-        objectives: new InMemoryObjectiveLinks({
-          visibleTo: () => foundingWorkspaceId,
-        }),
-      }),
+      objectives: this.objectives,
       capabilities: this.capableBenches,
       agents: this.agents,
       workspaces: this.world.workspaces,
@@ -141,6 +143,7 @@ export class TaskServicesWorld {
       events: this.chatEvents,
       controls: this.world.missionRunControls,
       announcements,
+      sessionOptions: this.world.sessionOptions,
     });
     this.sweep = new EndingTaskSweep({
       tasks,
@@ -168,11 +171,10 @@ export class TaskServicesWorld {
   async asked(
     props: { question?: string; threadId?: string | undefined } = {},
   ): Promise<Task> {
-    const question = props.question ?? 'Which queue suits a long run?';
     const request = {
       userId: taskIds.ada,
       workspaceId: foundingWorkspaceId,
-      question,
+      question: props.question ?? 'Which queue suits a long run?',
       benchId: taskIds.deskBench,
     };
     if (props.threadId === undefined) {

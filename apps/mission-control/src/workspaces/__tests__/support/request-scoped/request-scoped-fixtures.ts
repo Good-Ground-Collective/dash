@@ -29,6 +29,7 @@ import { researchThreadFixture } from '#src/workspaces/__tests__/support/request
 import { taskSettingsFixture } from '#src/workspaces/__tests__/support/request-scoped/tasks/task-settings-fixture.ts';
 import { taskTranscriptEntryFixture } from '#src/workspaces/__tests__/support/request-scoped/tasks/task-transcript-entry-fixture.ts';
 import { taskChatMessageFixture } from '#src/workspaces/__tests__/support/request-scoped/tasks/task-chat-message-fixture.ts';
+import { taskSessionOptionsFixture } from '#src/workspaces/__tests__/support/request-scoped/tasks/task-session-options-fixture.ts';
 import { taskImageFixture } from '#src/workspaces/__tests__/support/request-scoped/tasks/task-image-fixture.ts';
 import { taskBenchSettingsFixture } from '#src/workspaces/__tests__/support/request-scoped/tasks/task-bench-settings-fixture.ts';
 import { missionStatusFixture } from '#src/workspaces/__tests__/support/request-scoped/missions/mission-status-fixture.ts';
@@ -95,6 +96,7 @@ export const requestScopedFixtures = {
   task_transcript_entry: taskTranscriptEntryFixture,
   task_chat_message: taskChatMessageFixture,
   task_image: taskImageFixture,
+  task_session_options: taskSessionOptionsFixture,
   task_bench_settings: taskBenchSettingsFixture,
   mission_status: missionStatusFixture,
   mission_stop: missionStopFixture,

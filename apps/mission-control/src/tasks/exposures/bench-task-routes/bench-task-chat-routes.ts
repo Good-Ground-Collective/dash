@@ -9,10 +9,12 @@ import {
   benchChatDeltaBodySchema,
   benchChatMessagesQuerySchema,
   benchChatMessagesSchema,
+  benchChatSessionOptionsBodySchema,
   benchChatTranscriptBodySchema,
 } from '#src/tasks/contracts/task-chat-routes.ts';
 import { AuthorizedBench } from '#src/tasks/exposures/bench-task-routes/authorized-bench.ts';
 import type { BenchTaskChat } from '#src/tasks/chat/services/bench-task-chat/bench-task-chat.ts';
+import { sessionOptionsBodyLimitBytes } from '#src/tasks/definitions/session-options/session-option-limits.ts';
 
 const benchTaskChatRoutesPropsSchema = z.object({
   authentication: z.custom<AgentAuthentication>(),
@@ -20,7 +22,7 @@ const benchTaskChatRoutesPropsSchema = z.object({
 });
 
 /**
- * The chat routes under `/api/benches/:benchId/tasks/:taskId`, for the key of the bench that holds the chat with `bench:tasks`. The bench reads the messages sent to the chat and acknowledges them once it has handed them to the agent, stores the agent's finished lines, and streams the text it is writing. Each call names the claim, so a bench that lost its lease gets 409 `TASK_LEASE_LOST`, and a task that is not a chat gets 409 `TASK_NOT_CHAT`.
+ * The chat routes under `/api/benches/:benchId/tasks/:taskId`, for the key of the bench that holds the chat with `bench:tasks`. The bench reads the messages sent to the chat and acknowledges them once it has handed them to the agent, stores the agent's finished lines, streams the text it is writing, and reports the models and commands the chat can use. Each call names the claim, so a bench that lost its lease gets 409 `TASK_LEASE_LOST`, and a task that is not a chat gets 409 `TASK_NOT_CHAT`. A report of models and commands with more entries or longer text than its body allows gets 400, and one whose body is over 512 KiB gets 413.
  */
 export class BenchTaskChatRoutes {
   private readonly authentication: AgentAuthentication;
@@ -36,6 +38,7 @@ export class BenchTaskChatRoutes {
     this.registerMessages(app);
     this.registerAcknowledgements(app);
     this.registerTranscript(app);
+    this.registerSessionOptions(app);
   }
 
   private registerMessages(app: ZodFastifyInstance): void {
@@ -152,6 +155,36 @@ export class BenchTaskChatRoutes {
           taskId: request.params.taskId,
           claimId: request.body.claimId,
           text: request.body.text,
+        });
+        return reply.code(204).send();
+      },
+    );
+  }
+
+  private registerSessionOptions(app: ZodFastifyInstance): void {
+    app.put(
+      '/api/benches/:benchId/tasks/:taskId/session-options',
+      {
+        bodyLimit: sessionOptionsBodyLimitBytes,
+        config: RouteWrites.machine(
+          "A bench daemon reports a chat's models and commands with a bench:tasks API key.",
+        ),
+        onRequest: this.authentication.require('bench:tasks'),
+        schema: {
+          params: benchTaskParamsSchema,
+          body: benchChatSessionOptionsBodySchema,
+        },
+      },
+      async (request, reply) => {
+        const { claimId, ...options } = request.body;
+        await this.chat.reportSessionOptions({
+          ...AuthorizedBench.of({
+            authentication: this.authentication,
+            request,
+          }),
+          taskId: request.params.taskId,
+          claimId,
+          options,
         });
         return reply.code(204).send();
       },
