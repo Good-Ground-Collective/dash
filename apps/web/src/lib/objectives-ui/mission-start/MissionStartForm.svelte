@@ -21,11 +21,13 @@
   let {
     offer,
     timeZone,
+    workspaceId,
     message,
     onCancel,
   }: {
     offer: MissionStartOffer;
     timeZone: string | undefined;
+    workspaceId: string | null;
     message: string | null;
     onCancel: () => void;
   } = $props();
@@ -40,7 +42,9 @@
   );
   const liveEvents = getLiveEventStream();
   const readinessKey = $derived(draft.readinessKey);
-  let starting = $state(false);
+  /** One flag for both forms, so that one press can't both prepare and start. */
+  let sending = $state(false);
+  const prepareFormId = 'mission-prepare';
   /** A refusal left over from an earlier opening of the sheet is not this form's to show. */
   let tried = $state(false);
   let body = $state<HTMLDivElement>();
@@ -69,6 +73,27 @@
     pick: (benchId: string) => draft.pickBench(benchId),
   });
 
+  const preparation = $derived.by(() => {
+    const offered = draft.preparation;
+    if (offered === null) return null;
+    return {
+      formId: prepareFormId,
+      disabled: !draft.canPrepare || sending,
+      picker:
+        offered.repository !== null || workspaceId === null
+          ? null
+          : {
+              workspaceId,
+              repositories: draft.offer.repositories,
+              suggested: offered.suggestedRepositories,
+              picked: draft.repository,
+              pick: (repository: string) => {
+                draft.repository = repository;
+              },
+            },
+    };
+  });
+
   /**
    * A refusal can mean readiness has changed since it was asked, so it is asked again. A host
    * confirmation the new answer asks for may be out of sight, so it is brought into view.
@@ -82,12 +107,12 @@
   };
 
   const submitted: SubmitFunction = () => {
-    starting = true;
+    sending = true;
     tried = true;
     return async ({ result, update }) => {
       await update({ reset: false });
       if (result.type === 'failure') void recheck();
-      starting = false;
+      sending = false;
     };
   };
 </script>
@@ -127,6 +152,7 @@
               {timeZone}
               {host}
               {bench}
+              {preparation}
               fix={MissionStartWording.fix({
                 check: row.id,
                 agentId: draft.agentId,
@@ -165,7 +191,7 @@
       <button
         type="submit"
         class="auth-button start"
-        disabled={!draft.canStart || starting}
+        disabled={!draft.canStart || sending}
       >
         {MissionStartWording.TRIGGER}
       </button>
@@ -173,8 +199,22 @@
   </footer>
 </form>
 
+<form
+  id={prepareFormId}
+  method="POST"
+  action={ObjectiveTabs.action({ url: page.url, name: 'prepareMission' })}
+  hidden
+  use:enhance={submitted}
+>
+  <input type="hidden" name="agentId" value={draft.agentId} />
+  <input type="hidden" name="benchId" value={draft.benchId} />
+  {#if draft.localNetwork}
+    <input type="hidden" name="network" value="local" />
+  {/if}
+</form>
+
 <style>
-  form {
+  form:not([hidden]) {
     display: grid;
     grid-template-rows: minmax(0, 1fr) auto;
     min-height: 0;

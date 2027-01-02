@@ -2,6 +2,7 @@
   import '#lib/auth-ui/auth-form.css';
   import AgentTonePill from '#lib/agents-ui/AgentTonePill.svelte';
   import SwitchButton from '#lib/switch-ui/SwitchButton.svelte';
+  import RepositorySelect from '#lib/repository-picker-ui/select/RepositorySelect.svelte';
   import TaskBenchSelect from '#lib/tasks-ui/TaskBenchSelect.svelte';
   import type { MissionReadinessRowState } from '#lib/objectives/mission-start/mission-start-draft.svelte.ts';
   import type { TaskBenchChoices } from '#lib/tasks/task-bench-choices.ts';
@@ -16,6 +17,7 @@
     timeZone,
     host,
     bench,
+    preparation,
   }: {
     row: MissionReadinessRowState;
     fix: ReadinessFix;
@@ -31,6 +33,19 @@
       picked: string;
       pick: (benchId: string) => void;
     };
+    /** The preparation chat to offer in the ticket row, `null` for none. */
+    preparation: {
+      formId: string;
+      disabled: boolean;
+      /** The repository list, `null` when none is to be picked. */
+      picker: {
+        workspaceId: string;
+        repositories: string[] | null;
+        suggested: string[];
+        picked: string;
+        pick: (repository: string) => void;
+      } | null;
+    } | null;
   } = $props();
 
   const id = $derived(row.id);
@@ -91,6 +106,36 @@
           {@render fixLink()}
         {/if}
       </div>
+    {:else if id === 'breakdown' && preparation !== null}
+      {@const picker = preparation.picker}
+      <div class="choice preparation">
+        {#if picker !== null}
+          <div class="picker">
+            <RepositorySelect
+              id="mission-repository"
+              form={preparation.formId}
+              workspaceId={picker.workspaceId}
+              repositories={picker.repositories}
+              suggested={picker.suggested}
+              labelHidden
+              bind:picked={
+                () => picker.picked, (repository) => picker.pick(repository)
+              }
+            />
+          </div>
+        {/if}
+        <div class="presses">
+          {@render fixLink()}
+          <button
+            type="submit"
+            class="auth-button small"
+            form={preparation.formId}
+            disabled={preparation.disabled}
+          >
+            {MissionStartWording.PREPARE}
+          </button>
+        </div>
+      </div>
     {:else if check?.status === 'fail'}
       {@render fixLink()}
     {:else if confirmable}
@@ -149,6 +194,27 @@
     flex: 1;
     min-width: 0;
     max-width: 18rem;
+  }
+
+  .preparation {
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+  }
+
+  .preparation .picker {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .presses {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-2);
+  }
+
+  button:disabled {
+    cursor: not-allowed;
   }
 
   .confirm {

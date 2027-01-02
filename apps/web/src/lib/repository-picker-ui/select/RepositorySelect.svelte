@@ -11,6 +11,7 @@
     repositories,
     suggested = [],
     picked = $bindable(''),
+    labelHidden = false,
   }: {
     id: string;
     /** The id of the form the choice is posted with, where the list sits outside it. */
@@ -22,6 +23,8 @@
     suggested?: readonly string[];
     /** The repository chosen now, `''` while none is. */
     picked?: string;
+    /** Whether the label is left to screen readers, where the surroundings already name the list. */
+    labelHidden?: boolean;
   } = $props();
 
   const options = $derived(
@@ -33,6 +36,11 @@
   /** The stored choice is read only in the effect, so the server's markup and the first render agree. */
   const memory = $derived(new BrowserRepositoryMemory({ workspaceId }));
 
+  /** Browsers submit a list's form on Enter, and choosing a repository must send nothing. */
+  function keepEnterFromSubmitting(event: KeyboardEvent): void {
+    if (event.key === 'Enter') event.preventDefault();
+  }
+
   $effect(() => {
     const names = options;
     const remembered = memory;
@@ -43,7 +51,7 @@
 </script>
 
 <div class="auth-field">
-  <label for={id}>Repository</label>
+  <label for={id} class:visually-hidden={labelHidden}>Repository</label>
   <select
     {id}
     {form}
@@ -51,8 +59,11 @@
     disabled={options.length === 0}
     bind:value={picked}
     onchange={(event) => memory.remember(event.currentTarget.value)}
+    onkeydown={keepEnterFromSubmitting}
   >
-    {#if options.length === 0}
+    {#if repositories === null}
+      <option value="">Repositories didn’t load</option>
+    {:else if options.length === 0}
       <option value="">No repositories</option>
     {:else}
       <option value="">Choose a repository</option>

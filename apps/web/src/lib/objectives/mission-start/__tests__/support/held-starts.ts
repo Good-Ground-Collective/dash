@@ -2,6 +2,7 @@ import type { ObjectiveMissionStarts } from '#lib/api/objective-missions/http-ob
 import type {
   MissionReadiness,
   MissionReadinessCheck,
+  PreparationChat,
   StartedMission,
 } from '#lib/api/objective-missions/objective-mission-contracts.ts';
 
@@ -17,6 +18,10 @@ export class HeldStarts implements ObjectiveMissionStarts {
 
   startMission(): Promise<StartedMission> {
     return Promise.reject(new Error('a mission was started'));
+  }
+
+  prepare(): Promise<PreparationChat> {
+    return Promise.reject(new Error('a preparation chat was started'));
   }
 
   answer(question: number, status: 'pass' | 'fail'): void {

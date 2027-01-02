@@ -14,6 +14,10 @@ import {
   missionStartRequestSchema,
   ticketsInFlightSchema,
 } from '#lib/api/objective-missions/objective-mission-contracts.ts';
+import {
+  chosenIdSchema,
+  networkChoiceSchema,
+} from '#lib/server/objectives/mission-start/mission-form-fields.ts';
 
 export const missionStartActionPropsSchema = z.object({
   apiBaseUrl: missionControlBaseUrlSchema,
@@ -66,18 +70,6 @@ const unusable = 'Check the run settings and try again.';
 const hostConfirmationSchema = z.preprocess(
   (value) => (value === 'true' ? true : undefined),
   z.boolean().optional(),
-);
-
-/** Only the exact word opens the local network; anything else is left out of the start. */
-const networkChoiceSchema = z.preprocess(
-  (value) => (value === 'local' ? value : undefined),
-  z.literal('local').optional(),
-);
-
-/** An id the form leaves empty, so that Mission Control picks. */
-const chosenIdSchema = z.preprocess(
-  (value) => value || undefined,
-  z.uuid().optional(),
 );
 
 const missionStartFormSchema = missionStartRequestSchema.extend({

@@ -9,11 +9,13 @@
   let {
     offer,
     timeZone,
+    workspaceId,
     message,
   }: {
     offer: MissionStartOffer;
     timeZone: string | undefined;
-    /** Why Mission Control didn't start the mission, or `null`. */
+    workspaceId: string | null;
+    /** Why Mission Control didn't start the mission or the preparation chat, or `null`. */
     message: string | null;
   } = $props();
 
@@ -61,6 +63,7 @@
           <MissionStartForm
             {offer}
             {timeZone}
+            {workspaceId}
             {message}
             onCancel={() => (open = false)}
           />
