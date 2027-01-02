@@ -190,10 +190,11 @@ func unquote(value string) string {
 }
 
 // statusEnvironment is what the `flight-rules mission status` command runs
-// with: the daemon's environment, with the gh login turned off unless that
-// environment already says otherwise, and the file's variables laid over it, the
-// PATH value to find flight-rules in when the file sets one, and the means to keep
-// the file's values out of what the command prints.
+// with. Env is the daemon's environment, with the gh login turned off unless
+// that environment already gives the variable a value, and with the file's
+// variables overriding both. SearchPath is the PATH value to find flight-rules
+// in when the file sets one. Redactor replaces the file's values, other than
+// PATH and those too short to redact, in what the command prints.
 type statusEnvironment struct {
 	Env        []string
 	SearchPath string
@@ -233,15 +234,17 @@ func newStatusEnvironment(base []string, vars []envVar) statusEnvironment {
 	return result
 }
 
-// withGHLoginDefault copies base and, when base does not set it, tells
-// flight-rules not to use the gh login: the daemon runs unattended, so it uses
-// the login of the person who owns the computer only when someone chooses that.
+// withGHLoginDefault copies base and, when base gives the variable no value,
+// tells flight-rules not to use the gh login: the daemon runs unattended, so it
+// uses the login of the person who owns the computer only when someone chooses
+// that.
 func withGHLoginDefault(base []string) []string {
 	env := slices.Clone(base)
-	isSet := slices.ContainsFunc(env, func(entry string) bool {
-		return strings.HasPrefix(entry, ghLoginVariable+"=")
+	hasValue := slices.ContainsFunc(env, func(entry string) bool {
+		value, found := strings.CutPrefix(entry, ghLoginVariable+"=")
+		return found && value != ""
 	})
-	if isSet {
+	if hasValue {
 		return env
 	}
 	return append(env, ghLoginVariable+"=off")

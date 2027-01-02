@@ -374,6 +374,10 @@ func TestGHLoginAsFlightRulesSeesIt(t *testing.T) {
 			content: name + "=on\n",
 			want:    "on",
 		},
+		"off when the daemon's value is empty": {
+			daemon: new(""),
+			want:   "off",
+		},
 		"the daemon's own value is kept": {
 			daemon: new("on"),
 			want:   "on",
@@ -415,6 +419,13 @@ func TestGHLoginAsFlightRulesSeesIt(t *testing.T) {
 			}
 			if string(seen) != tc.want {
 				t.Errorf("flight-rules saw %s=%q with file %q, want %q", name, seen, tc.content, tc.want)
+			}
+			own, ok := os.LookupEnv(name)
+			if tc.daemon == nil && ok {
+				t.Errorf("the daemon's environment has %s=%q, want it unset", name, own)
+			}
+			if tc.daemon != nil && (!ok || own != *tc.daemon) {
+				t.Errorf("the daemon's environment has %s=%q (set: %t), want %q", name, own, ok, *tc.daemon)
 			}
 		})
 	}
