@@ -71,6 +71,9 @@ import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspac
  *
  * `network` is what the person who started the task let it reach, null meaning `internet`.
  *
+ * `model` and `effort` are what a chat asks Claude Code for, each null while none is chosen, which
+ * leaves Claude Code's default.
+ *
  * `credentials_revoked_at` is set on a held task when a credential its run draws on is taken away.
  * Its lease is no longer extended, and the run ends as `RevokedRunEndings` says. It is cleared
  * when the task is queued or claimed again.
@@ -149,6 +152,8 @@ export const taskTable = pgTable(
     missionSettings: jsonb('mission_settings').$type<MissionSettings>(),
     network: text('network', { enum: knownTaskNetworkModes }),
     preparationObjectiveId: text('preparation_objective_id'),
+    model: text('model'),
+    effort: text('effort'),
   },
   (table) => [
     foreignKey({

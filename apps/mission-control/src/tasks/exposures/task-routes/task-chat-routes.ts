@@ -81,10 +81,15 @@ export class TaskChatRoutes {
           ...(await this.member.of(request)),
           taskId: request.params.taskId,
         });
+        const [facts, chatSettingsSupported] = await Promise.all([
+          this.factsLookup.of({ tasks: [chat.task] }),
+          this.factsLookup.takesChatSettings({ task: chat.task }),
+        ]);
         return TaskPresenter.chatTask({
           ...chat,
           imagesAvailable: this.images.available,
-          facts: await this.factsLookup.of({ tasks: [chat.task] }),
+          chatSettingsSupported,
+          facts,
         });
       },
     );

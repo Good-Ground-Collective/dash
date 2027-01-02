@@ -69,6 +69,8 @@ export class TaskRows {
       preparationObjectiveId: row.preparationObjectiveId,
       claudeTokenPinId: row.claudeTokenPinId,
       network: storedTaskNetworkSchema.parse(row.network),
+      model: row.model,
+      effort: row.effort,
     };
   }
 
@@ -96,6 +98,8 @@ export class TaskRows {
       preparationObjectiveId: task.preparationObjectiveId,
       claudeTokenPinId: task.claudeTokenPinId,
       network: task.network,
+      model: task.model,
+      effort: task.effort,
     };
   }
 

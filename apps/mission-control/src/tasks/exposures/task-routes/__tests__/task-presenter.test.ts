@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
+import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import { TasksHarness } from '#src/tasks/__tests__/support/tasks-harness.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
@@ -212,5 +213,56 @@ describe('the task a thread route presents', () => {
         },
       ],
     });
+  });
+});
+
+describe('the chat settings a chat route presents', () => {
+  it('returns the stored model and effort, and null for a chat that stores neither', async () => {
+    const chosen = { model: 'opus', effort: 'high' };
+    const asked = {
+      kind: 'chat',
+      benchId: deskId,
+      ownerUserId: harness.ownerId(),
+    };
+    const set = await TaskQueueing.queue(harness.world, {
+      ...asked,
+      ...chosen,
+    });
+    const unset = await TaskQueueing.queue(harness.world, asked);
+
+    const ofSet = await harness.request({
+      method: 'GET',
+      url: `/api/tasks/${set.id}`,
+    });
+    const ofUnset = await harness.request({
+      method: 'GET',
+      url: `/api/tasks/${unset.id}`,
+    });
+
+    expect(ofSet.body).toMatchObject(chosen);
+    expect(ofUnset.body).toMatchObject({ model: null, effort: null });
+  });
+
+  it('says its bench supports changing them only once the bench reports chatSettings', async () => {
+    await harness.reportChat(deskId);
+    const chat = await TaskQueueing.queue(harness.world, {
+      kind: 'chat',
+      benchId: deskId,
+      ownerUserId: harness.ownerId(),
+    });
+    const read = () =>
+      harness.request({ method: 'GET', url: `/api/tasks/${chat.id}` });
+
+    const before = await read();
+    await harness.report({
+      benchPrincipalId: deskId,
+      payload: {
+        tasks: { ready: true, chat: true, chatSettings: true },
+      },
+    });
+    const after = await read();
+
+    expect(before.body).toMatchObject({ chatSettingsSupported: false });
+    expect(after.body).toMatchObject({ chatSettingsSupported: true });
   });
 });

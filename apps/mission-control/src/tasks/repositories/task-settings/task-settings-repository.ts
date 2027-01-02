@@ -2,7 +2,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { Database } from '#src/platform/services/database/database.ts';
-import type { TaskSettings } from '#src/tasks/contracts/task.ts';
+import type { TaskSettings } from '#src/tasks/contracts/task-settings/task-settings.ts';
 import { TaskOwnershipError, TaskStoreWriteError } from '#src/tasks/errors.ts';
 import { BenchOwnership } from '#src/tasks/repositories/benches/bench-ownership.ts';
 import { taskSettingsTable } from '#src/tasks/repositories/task-settings/task-settings-table.ts';

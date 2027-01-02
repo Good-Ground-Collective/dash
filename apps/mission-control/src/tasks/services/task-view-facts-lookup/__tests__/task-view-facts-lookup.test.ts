@@ -26,7 +26,10 @@ class LookupWorld {
     const waiting = async (tasks: readonly (typeof personal | null)[]) => [
       ...(await factsLookup.of({ tasks })).waitingForBench,
     ];
-    return { benches, personal, agent, waiting };
+    const takesChatSettings = (
+      task: Omit<typeof personal, 'benchId'> & { benchId: string | null },
+    ) => factsLookup.takesChatSettings({ task });
+    return { benches, personal, agent, waiting, takesChatSettings };
   }
 }
 
@@ -122,5 +125,18 @@ describe('CombinedTaskViewFactsLookup and a mission on the host', () => {
 
     expect(onLinux).toEqual(['personal-task']);
     expect(onMac).toEqual([]);
+  });
+});
+
+describe('CombinedTaskViewFactsLookup and chat settings', () => {
+  it('says a task takes none once its bench was removed', async () => {
+    const { benches, personal, takesChatSettings } = await LookupWorld.start();
+    benches.allowChatSettings(deskBench);
+
+    const onBench = await takesChatSettings(personal);
+    const removed = await takesChatSettings({ ...personal, benchId: null });
+
+    expect(onBench).toBe(true);
+    expect(removed).toBe(false);
   });
 });
