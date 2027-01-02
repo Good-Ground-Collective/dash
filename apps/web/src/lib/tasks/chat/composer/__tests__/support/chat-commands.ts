@@ -1,4 +1,4 @@
-import type { SlashCommand } from '#lib/tasks/chat/composer/slash-commands.ts';
+import type { SlashCommand } from '#lib/api/tasks/task-chat-contracts.ts';
 
 /** Commands a chat might report, named for what the tests need of them. */
 export class ChatCommands {

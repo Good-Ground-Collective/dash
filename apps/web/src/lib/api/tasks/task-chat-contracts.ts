@@ -1,3 +1,4 @@
+import { knownTaskEffortLevels } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 import { taskSchema } from '#lib/api/tasks/task-contracts.ts';
 import {
@@ -62,6 +63,38 @@ export const chatQuestionSchema = z.object({
     .describe('What was chosen, `null` while open or when nobody answered.'),
 });
 
+export const chatEffortSchema = z.enum(knownTaskEffortLevels);
+
+export const chatModelOptionSchema = z.object({
+  id: z.string().describe('The name a chat asks for the model by.'),
+  resolvedModel: z
+    .string()
+    .optional()
+    .describe('The full id of the model that `id` runs, when reported.'),
+  name: z.string().describe('What a person reads, or empty.'),
+  effortLevels: z
+    .array(z.string())
+    .describe('The effort levels the model takes, known or newer.'),
+});
+
+export const slashCommandSchema = z.object({
+  name: z.string().describe('What is typed after the `/`.'),
+  description: z.string(),
+  argumentHint: z
+    .string()
+    .describe(
+      'What the command expects after its name. Empty when it takes no argument.',
+    ),
+  aliases: z
+    .array(z.string())
+    .readonly()
+    .describe('Other words that run the same command, without the `/`.'),
+});
+
+export const chatCommandsSchema = z.object({
+  commands: z.array(slashCommandSchema),
+});
+
 export const chatTaskSchema = taskSchema.extend({
   interruptRequestedAt: timestampSchema.nullable(),
   imagesAvailable: z
@@ -80,6 +113,35 @@ export const chatTaskSchema = taskSchema.extend({
     .describe(
       "Every question the chat's agent asked, open and closed, oldest first.",
     ),
+  model: z
+    .string()
+    .nullable()
+    .default(null)
+    .describe(
+      "The model chosen for the chat, `null` for the session's default.",
+    ),
+  effort: z
+    .string()
+    .nullable()
+    .default(null)
+    .describe(
+      'The effort chosen for the chat, which may be a level this web does not know, `null` for the default.',
+    ),
+  chatSettingsSupported: z
+    .boolean()
+    .default(false)
+    .describe("Whether the chat's bench takes a chosen model and effort."),
+  models: z
+    .array(chatModelOptionSchema)
+    .default([])
+    .describe('The models the chat offers.'),
+  currentModel: z
+    .string()
+    .nullable()
+    .default(null)
+    .describe(
+      "The model the chat's session says it is using, matching a model's `resolvedModel`.",
+    ),
 });
 
 export const storedImageSchema = z.object({
@@ -92,3 +154,12 @@ export type TranscriptPage = z.infer<typeof transcriptPageSchema>;
 export type StoredImage = z.infer<typeof storedImageSchema>;
 export type ChatQuestion = z.infer<typeof chatQuestionSchema>;
 export type ChatTask = z.infer<typeof chatTaskSchema>;
+export type ChatEffort = z.infer<typeof chatEffortSchema>;
+export type ChatModelOption = z.infer<typeof chatModelOptionSchema>;
+export type SlashCommand = z.infer<typeof slashCommandSchema>;
+
+/** A change of a chat's model and effort that travels with a message. A field left out changes nothing, and `null` goes back to the default. */
+export interface ChatMessageSettings {
+  model?: string | null;
+  effort?: ChatEffort | null;
+}

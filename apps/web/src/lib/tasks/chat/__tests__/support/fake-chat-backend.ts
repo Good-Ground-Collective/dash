@@ -3,7 +3,9 @@ import type {
   TaskChatWrites,
 } from '#lib/api/tasks/http-task-chat.ts';
 import type {
+  ChatMessageSettings,
   ChatTask,
+  SlashCommand,
   TranscriptEntry,
 } from '#lib/api/tasks/task-chat-contracts.ts';
 import { ChatSamples } from '#lib/tasks/chat/__tests__/support/chat-samples.ts';
@@ -22,6 +24,11 @@ export class FakeChatBackend implements TaskChatReads, TaskChatWrites {
   readonly readsAfter: number[] = [];
   editRefused: Error | null = null;
   readonly edited: { seq: number; text: string; sendNow?: boolean }[] = [];
+  /** The settings each taken message carried, `undefined` for one with none. */
+  readonly sentSettings: (ChatMessageSettings | undefined)[] = [];
+  /** What the next reads of the commands answer. */
+  offered: SlashCommand[] = [];
+  commandReads = 0;
   /** When set, a read waits for it before answering. */
   holdReads: Promise<void> | null = null;
 
@@ -37,6 +44,13 @@ export class FakeChatBackend implements TaskChatReads, TaskChatWrites {
     if (this.holdReads !== null) await this.holdReads;
     if (this.failing) throw new Error('down');
     return this.stored.filter(({ seq }) => seq > props.afterSeq);
+  }
+
+  commands(): Promise<SlashCommand[]> {
+    this.commandReads += 1;
+    return this.failing
+      ? Promise.reject(new Error('down'))
+      : Promise.resolve(this.offered);
   }
 
   line(props: {
@@ -88,10 +102,12 @@ export class FakeChatBackend implements TaskChatReads, TaskChatWrites {
     text: string;
     imageIds?: readonly string[];
     sendNow?: boolean;
+    settings?: ChatMessageSettings;
   }): Promise<TranscriptEntry> {
     if (this.refused !== null) return Promise.reject(this.refused);
     this.sentWith.push([...(props.imageIds ?? [])]);
     this.sentNow.push(props.sendNow);
+    this.sentSettings.push(props.settings);
     const stored = {
       ...ChatSamples.entry(this.stored.length + 1, 'owner'),
       text: props.text,

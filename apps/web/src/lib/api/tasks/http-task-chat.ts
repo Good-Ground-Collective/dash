@@ -2,8 +2,11 @@ import { z } from 'zod';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
 import { MissionControlEndpoint } from '#lib/api/mission-control-endpoint.ts';
 import {
+  chatCommandsSchema,
+  type ChatMessageSettings,
   type ChatTask,
   chatTaskSchema,
+  type SlashCommand,
   storedImageSchema,
   type TranscriptEntry,
   transcriptEntrySchema,
@@ -41,6 +44,8 @@ export interface TaskChatReads {
    * The line numbered `seq` as it is stored now, or `null` when there is none.
    */
   line(props: { taskId: string; seq: number }): Promise<TranscriptEntry | null>;
+  /** The commands and skills the chat can run. Rejects with a `MissionControlError` when refused, which includes a Mission Control that predates commands (404). */
+  commands(props: { taskId: string }): Promise<SlashCommand[]>;
   /** Where the image `imageId` of the chat is drawn from: Mission Control's owner route, which answers the signed-in owner and nobody else. */
   imageUrl(props: { taskId: string; imageId: string }): string;
 }
@@ -52,12 +57,15 @@ export interface TaskChatWrites {
    * stored line. Mission Control queues it for the agent, which reads it after its current step, or
    * at once with `sendNow`; a resumable chat is picked back up. Rejects with a
    * `MissionControlError` when refused, or a network error when it can't be reached.
+   * `settings` changes the chat's model and effort with the message; a bench that takes none
+   * refuses it with 422 `TASK_BENCH_NO_CHAT_SETTINGS`.
    */
   send(props: {
     taskId: string;
     text: string;
     imageIds?: readonly string[];
     sendNow?: boolean;
+    settings?: ChatMessageSettings;
   }): Promise<TranscriptEntry>;
   /**
    * Changes the owner's waiting line `seq` to say `text`, and with `sendNow` has the agent read it
@@ -128,6 +136,15 @@ export class HttpTaskChat implements TaskChatReads, TaskChatWrites {
     return read.entries.find(({ seq }) => seq === props.seq) ?? null;
   }
 
+  async commands(props: { taskId: string }): Promise<SlashCommand[]> {
+    const read = await this.request({
+      path: `${HttpTaskChat.pathOf(props.taskId)}/commands`,
+      method: 'GET',
+      schema: chatCommandsSchema,
+    });
+    return read.commands;
+  }
+
   edit(props: {
     taskId: string;
     seq: number;
@@ -150,6 +167,7 @@ export class HttpTaskChat implements TaskChatReads, TaskChatWrites {
     text: string;
     imageIds?: readonly string[];
     sendNow?: boolean;
+    settings?: ChatMessageSettings;
   }): Promise<TranscriptEntry> {
     return this.request({
       path: `${HttpTaskChat.pathOf(props.taskId)}/messages`,
@@ -158,6 +176,7 @@ export class HttpTaskChat implements TaskChatReads, TaskChatWrites {
         text: props.text,
         imageIds: props.imageIds ?? [],
         sendNow: props.sendNow ?? false,
+        ...(props.settings !== undefined && { settings: props.settings }),
       },
       schema: transcriptEntrySchema,
     });

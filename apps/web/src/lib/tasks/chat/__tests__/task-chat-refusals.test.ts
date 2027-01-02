@@ -31,6 +31,15 @@ describe('TaskChatRefusals', () => {
     ).toContain('This chat has ended');
   });
 
+  it('names the bench as the reason a model or effort was refused', () => {
+    expect(
+      TaskChatRefusals.of(Refused.with(422, 'TASK_BENCH_NO_CHAT_SETTINGS')),
+    ).toContain('bench can’t change the model or effort');
+    expect(TaskChatRefusals.of(Refused.with(422))).toBe(
+      'Mission Control didn’t accept that message.',
+    );
+  });
+
   it('says a chat that is not found is gone', () => {
     expect(TaskChatRefusals.of(Refused.with(404))).toBe('That chat is gone.');
     expect(TaskChatRefusals.ofImage(Refused.with(404))).toBe(

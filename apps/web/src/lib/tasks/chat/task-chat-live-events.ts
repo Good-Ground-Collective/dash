@@ -25,6 +25,11 @@ const transcriptUpdatedSchema = z.object({
   seq: z.int(),
 });
 
+const sessionOptionsUpdatedSchema = z.object({
+  taskId: z.uuid(),
+  threadId: z.uuid(),
+});
+
 /** The chat events on Mission Control's `/events`, sent to every member of the chat's workspace. */
 export class TaskChatLiveEvents {
   /** Text the agent has written since the last one. It is never stored, so a page that opens late reads the finished text from the transcript. */
@@ -50,4 +55,24 @@ export class TaskChatLiveEvents {
   static readonly MESSAGE_EDITED: LiveEventDefinition<
     z.infer<typeof messageEditedSchema>
   > = { name: 'task.message-edited', schema: messageEditedSchema };
+
+  /** The models and commands the chat offers may have changed. It carries ids only. */
+  static readonly SESSION_OPTIONS_UPDATED: LiveEventDefinition<
+    z.infer<typeof sessionOptionsUpdatedSchema>
+  > = {
+    name: 'task.session-options-updated',
+    schema: sessionOptionsUpdatedSchema,
+  };
+
+  /** `SESSION_OPTIONS_UPDATED` for one chat. `taskId` is asked when an event arrives. */
+  static sessionOptionsUpdatedFor(
+    taskId: () => string | null,
+  ): LiveEventDefinition<z.infer<typeof sessionOptionsUpdatedSchema>> {
+    return {
+      name: TaskChatLiveEvents.SESSION_OPTIONS_UPDATED.name,
+      schema: sessionOptionsUpdatedSchema.refine(
+        (updated) => updated.taskId === taskId(),
+      ),
+    };
+  }
 }

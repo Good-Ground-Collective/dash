@@ -4,8 +4,8 @@ import {
   ChatEnterKey,
   type ChatKeyPress,
 } from '#lib/tasks/chat/chat-enter-key.ts';
+import type { SlashCommand } from '#lib/api/tasks/task-chat-contracts.ts';
 import {
-  type SlashCommand,
   SlashCommands,
   type SlashMatch,
 } from '#lib/tasks/chat/composer/slash-commands.ts';

@@ -1,5 +1,5 @@
+import { chatTaskId, chatThreadId } from '#support/tasks/chat/stub-chat-ids.ts';
 import { atticId, studioMacId } from '#support/tasks/stub-task-benches.ts';
-import { chatTaskId, chatThreadId } from '#support/tasks/stub-task-chat.ts';
 
 export interface StubEntry {
   id: string;

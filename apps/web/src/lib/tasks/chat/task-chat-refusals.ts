@@ -13,6 +13,9 @@ export class TaskChatRefusals {
     if (error.status === 401) return 'Sign in again to send a message.';
     if (error.status === 404) return 'That chat is gone.';
     if (error.code === 'TASK_STARTER_LEFT') return starterLeft;
+    if (TaskChatRefusals.isNoChatSettings({ error })) {
+      return 'This chat’s bench can’t change the model or effort, so your message was not sent.';
+    }
     if (error.status === 409) {
       return 'This chat has ended, so it can’t take a message.';
     }
@@ -60,6 +63,14 @@ export class TaskChatRefusals {
       return 'This chat has ended, so the message was not changed.';
     }
     return 'Mission Control didn’t change that message. Try again.';
+  }
+
+  /** Whether a message was refused because the chat's bench takes no chosen model or effort. */
+  static isNoChatSettings(props: { error: unknown }): boolean {
+    return (
+      props.error instanceof MissionControlError &&
+      props.error.code === 'TASK_BENCH_NO_CHAT_SETTINGS'
+    );
   }
 
   /**

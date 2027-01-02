@@ -91,6 +91,7 @@
       aria-label={ChatWording.MESSAGE}
       placeholder={ChatWording.MESSAGE}
       bind:value={text}
+      onfocus={() => chat.commandList.boxFocused()}
       onkeydown={keydown}
       onpaste={paste}></textarea>
     {#if imagesAvailable && attachments.picked.length > 0}
