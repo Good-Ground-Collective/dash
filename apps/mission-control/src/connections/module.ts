@@ -33,6 +33,11 @@ import {
   WindowGithubGuestThrottle,
 } from '#src/connections/services/github-guest-throttle/github-guest-throttle.ts';
 import type { GithubGuestVault } from '#src/connections/services/github-guest-vault/github-guest-vault.ts';
+import {
+  type JiraServiceAccountLogins,
+  RenewingJiraServiceAccountLogins,
+} from '#src/connections/services/jira-service-account-logins/jira-service-account-logins.ts';
+import type { JiraServiceAccountVault } from '#src/connections/services/jira-service-account-vault/jira-service-account-vault.ts';
 import type { JiraSiteVault } from '#src/connections/services/jira-site-vault/jira-site-vault.ts';
 import type { JiraWebhookVault } from '#src/connections/services/jira-webhook-vault/jira-webhook-vault.ts';
 import {
@@ -130,6 +135,13 @@ const connectionsModulePropsSchema = z.object({
     .describe(
       'Where Jira webhook secrets are kept sealed. Null leaves the Jira webhook receiver and routes off.',
     ),
+  jiraServiceAccountVault: z
+    .custom<JiraServiceAccountVault>()
+    .nullable()
+    .default(null)
+    .describe(
+      'Where Jira service accounts are kept sealed. Null leaves the service account routes and logins off.',
+    ),
   jiraSiteThrottle: z
     .custom<JiraSiteThrottle>()
     .default(() => new WindowJiraSiteThrottle(defaultJiraSiteThrottleSettings))
@@ -181,8 +193,10 @@ type ProviderRoutes = Pick<SettingsRoute, 'register'>;
  * vault is given, the receiver for the webhooks of a workspace's Jira sites, and, with a Jira vault
  * and a provider that administers site webhooks, the routes to register and rotate them. When a
  * Jira vault is given and a provider checks site credentials, the routes for a workspace's Jira
- * sites. When Project follows are given and a provider lists an account's Projects, the routes to
- * choose which of a connection's Projects Dash reads.
+ * sites, and, with a service account vault and a provider that signs service accounts in, the
+ * routes for each site's service account and their logins. When Project follows are given and a
+ * provider lists an account's Projects, the routes to choose which of a connection's Projects Dash
+ * reads.
  * With GitHub's connect flow, the routes to unlink a person's account and read the App's webhook.
  * Otherwise provider-neutral: it reaches providers only through `connectFlowCapability` and `projectsTokenCapability`.
  */
@@ -190,6 +204,8 @@ export class ConnectionsModule implements HttpModule, WorkflowModule {
   readonly plugin: FastifyPluginAsyncZod;
   /** Each provider's owned connections, by provider id. */
   readonly owned: ReadonlyMap<string, OwnedConnections>;
+  /** Fresh logins of the Jira service accounts. Null when they are off. */
+  readonly jiraServiceAccountLogins: JiraServiceAccountLogins | null;
   private readonly workflows: readonly WorkflowModule[];
 
   constructor(input: z.input<typeof connectionsModulePropsSchema>) {
@@ -234,6 +250,10 @@ export class ConnectionsModule implements HttpModule, WorkflowModule {
     );
 
     this.owned = owned;
+    this.jiraServiceAccountLogins = RenewingJiraServiceAccountLogins.offered({
+      registry: props.registry,
+      vault: props.jiraServiceAccountVault,
+    });
     this.plugin = async (app) => {
       for (const route of routes) {
         route.register(app);

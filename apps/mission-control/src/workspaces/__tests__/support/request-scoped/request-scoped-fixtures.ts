@@ -8,6 +8,7 @@ import { jiraFollowFixture } from '#src/workspaces/__tests__/support/request-sco
 import { projectsTokenFixture } from '#src/workspaces/__tests__/support/request-scoped/connections/projects-token-fixture.ts';
 import { rateLimitPauseFixture } from '#src/workspaces/__tests__/support/request-scoped/connections/rate-limit-pause-fixture.ts';
 import { connectionRepositoryFixture } from '#src/workspaces/__tests__/support/request-scoped/connections/connection-repository-fixture.ts';
+import { jiraServiceAccountFixture } from '#src/workspaces/__tests__/support/request-scoped/connections/jira-service-account-fixture.ts';
 import { jiraSiteWebhookFixture } from '#src/workspaces/__tests__/support/request-scoped/connections/jira-site-webhook-fixture.ts';
 import { objectiveFixtures } from '#src/workspaces/__tests__/support/request-scoped/objectives/objective-fixtures.ts';
 import { trackerMappingFixtures } from '#src/workspaces/__tests__/support/request-scoped/tracker-mappings/tracker-mapping-fixtures.ts';
@@ -71,6 +72,7 @@ export const requestScopedFixtures = {
   connection_projects_token: projectsTokenFixture,
   connection_rate_limit_pause: rateLimitPauseFixture,
   connection_repository: connectionRepositoryFixture,
+  jira_service_account: jiraServiceAccountFixture,
   jira_site_webhook: jiraSiteWebhookFixture,
   ...objectiveFixtures,
   ...trackerMappingFixtures,

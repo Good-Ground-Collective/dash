@@ -5,6 +5,7 @@ export class SeededConnectionData {
   static statements(rows: SeededRows): string[] {
     return [
       ...SeededConnectionData.credentials(rows),
+      ...SeededConnectionData.serviceAccounts(rows),
       ...SeededConnectionData.follows(rows),
     ];
   }
@@ -54,6 +55,29 @@ export class SeededConnectionData {
         userId: ownerId,
         provider: 'github',
         accountExternalId: `account-${tag}`,
+        workspaceId: workspaceId,
+      }),
+    ];
+  }
+
+  private static serviceAccounts(rows: SeededRows): string[] {
+    const { workspaceId, ownerId } = rows;
+    return [
+      rows.insert('jira_service_account', {
+        id: rows.id(29),
+        site: 'acme',
+        cloudId: 'cloud',
+        baseUrl: 'https://api.atlassian.com/ex/jira/cloud',
+        clientId: 'client',
+        sealedSecret: 'sealed',
+        sealedAccessToken: 'sealed',
+        accessTokenExpiresAt: '2026-01-01T00:00:00Z',
+        accountId: 'bot',
+        accountName: 'Bot',
+        missingPermissions: '{}',
+        checkedAt: '2026-01-01T00:00:00Z',
+        addedBy: ownerId,
+        createdAt: '2026-01-01T00:00:00Z',
         workspaceId: workspaceId,
       }),
     ];

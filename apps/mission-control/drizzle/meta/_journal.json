@@ -1079,6 +1079,13 @@
       "when": 1798883763027,
       "tag": "0158_jira_app_install",
       "breakpoints": true
+    },
+    {
+      "idx": 159,
+      "version": "7",
+      "when": 1798891280209,
+      "tag": "0159_jira_service_account",
+      "breakpoints": true
     }
   ]
 }

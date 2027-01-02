@@ -55,6 +55,7 @@ export class ConnectionCases {
       ...ConnectionCases.guests(),
       ...ConnectionCases.follows(),
       ...ConnectionCases.webhooks(),
+      ...ConnectionCases.serviceAccounts(),
       ...ConnectionCases.settings(),
     ];
   }
@@ -65,6 +66,10 @@ export class ConnectionCases {
         route: 'GET /api/jira/sites',
         list: true,
         call: () => ({ url: '/api/jira/sites' }),
+      },
+      {
+        route: 'GET /api/jira/agent-access/:site/service-account',
+        call: (t) => ({ url: ConnectionCases.serviceAccount(t.marker) }),
       },
       {
         route: 'GET /api/jira/sites/:id/webhook',
@@ -163,6 +168,34 @@ export class ConnectionCases {
         call: (t) => ({ url: `/api/jira/sites/${t.id(24)}/webhook/rotate` }),
       },
     ];
+  }
+
+  private static serviceAccounts(): RouteCase[] {
+    return [
+      {
+        route: 'PUT /api/jira/agent-access/:site/service-account',
+        arrange: (stage) => ConnectionArrangements.serviceAccount(stage),
+        call: (t) => ({
+          url: ConnectionCases.serviceAccount(t.marker),
+          payload: { clientId: 'client', clientSecret: 'synthetic-secret' },
+        }),
+      },
+      {
+        route: 'POST /api/jira/agent-access/:site/service-account/check',
+        arrange: (stage) => ConnectionArrangements.keptServiceAccount(stage),
+        call: (t) => ({
+          url: `${ConnectionCases.serviceAccount(t.marker)}/check`,
+        }),
+      },
+      {
+        route: 'DELETE /api/jira/agent-access/:site/service-account',
+        call: (t) => ({ url: ConnectionCases.serviceAccount(t.marker) }),
+      },
+    ];
+  }
+
+  private static serviceAccount(site: string): string {
+    return `/api/jira/agent-access/${site}/service-account`;
   }
 
   private static follows(): RouteCase[] {
