@@ -281,7 +281,10 @@ export class MissionStartDraftSvelte {
     return true;
   }
 
-  /** Asks again, as after a tracker sync, unless the tickets are answered as ready. */
+  /**
+   * Asks again, as after a tracker sync, unless the tickets are answered as ready. Asking again
+   * withdraws the host agreement, also when the unready tickets would still let the mission start.
+   */
   async checkUnlessTicketsReady(): Promise<void> {
     if (this.ticketReadiness !== 'ready') await this.check();
   }

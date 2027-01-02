@@ -1,17 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  Drafts,
-  HeldStarts,
-  HostDrafts,
-  TicketDrafts,
-} from '#lib/objectives/mission-start/__tests__/support/mission-start-drafts.ts';
+import { HeldStarts } from '#lib/objectives/mission-start/__tests__/support/held-starts.ts';
+import { HostDrafts } from '#lib/objectives/mission-start/__tests__/support/host-drafts.ts';
+import { MissionStartDrafts } from '#lib/objectives/mission-start/__tests__/support/mission-start-drafts.ts';
+import { TicketDrafts } from '#lib/objectives/mission-start/__tests__/support/ticket-drafts.ts';
 
 afterEach(() => vi.restoreAllMocks());
 
 describe('MissionStartDraftSvelte.check', () => {
   it('drops an answer overtaken by a newer question', async () => {
     const starts = new HeldStarts();
-    const draft = Drafts.goodie(starts);
+    const draft = MissionStartDrafts.goodie(starts);
     const older = draft.check();
     draft.chooseTickets(2);
     const newer = draft.check();
@@ -28,7 +26,7 @@ describe('MissionStartDraftSvelte.check', () => {
   it('marks a rejected check as failed', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const starts = new HeldStarts();
-    const draft = Drafts.goodie(starts);
+    const draft = MissionStartDrafts.goodie(starts);
     const asked = draft.check();
 
     starts.questions[0]?.reject(new Error('down'));
@@ -46,7 +44,7 @@ describe('MissionStartDraftSvelte.canStart', () => {
     { given: 'no reviewers', status: 'pass', logins: [] },
   ] as const)('answers for $given', async ({ status, logins }) => {
     const starts = new HeldStarts();
-    const draft = Drafts.goodie(starts);
+    const draft = MissionStartDrafts.goodie(starts);
     for (const login of logins) draft.addLogin(login);
     const asked = draft.check();
 
@@ -159,7 +157,7 @@ describe('MissionStartDraftSvelte.hostConfirmed across checks', () => {
 
   it('takes only the latest answer of two checks of the same choices', async () => {
     const starts = new HeldStarts();
-    const draft = Drafts.goodie(starts);
+    const draft = MissionStartDrafts.goodie(starts);
     draft.addLogin('ada');
     const older = draft.check();
     const newer = draft.check();
@@ -180,7 +178,7 @@ describe('MissionStartDraftSvelte.hostConfirmed across checks', () => {
 
 describe('MissionStartDraftSvelte.benchUnassigned', () => {
   it('reads a bench outside the agent’s list as unassigned', () => {
-    const draft = Drafts.goodie();
+    const draft = MissionStartDrafts.goodie();
 
     draft.pickBench('studio');
 
@@ -188,7 +186,7 @@ describe('MissionStartDraftSvelte.benchUnassigned', () => {
   });
 
   it('reads the agent’s own default bench as assigned', () => {
-    const draft = Drafts.goodie();
+    const draft = MissionStartDrafts.goodie();
 
     draft.pickBench('');
 
@@ -229,7 +227,7 @@ describe('MissionStartDraftSvelte.localNetwork', () => {
 
   it('is offered when the answer has no host check', async () => {
     const starts = new HeldStarts();
-    const draft = Drafts.goodie(starts);
+    const draft = MissionStartDrafts.goodie(starts);
     const asked = draft.check();
 
     starts.answer(0, 'pass');
@@ -241,7 +239,7 @@ describe('MissionStartDraftSvelte.localNetwork', () => {
 
 describe('MissionStartDraftSvelte.localNetwork without an answer', () => {
   it('is off, and not offered, before readiness is first answered', () => {
-    const draft = Drafts.goodie(new HeldStarts());
+    const draft = MissionStartDrafts.goodie(new HeldStarts());
     draft.chooseLocalNetwork(true);
 
     void draft.check();
@@ -341,6 +339,28 @@ describe('MissionStartDraftSvelte.checkUnlessTicketsReady', () => {
     void draft.checkUnlessTicketsReady();
 
     expect(starts.questions).toHaveLength(2);
+  });
+
+  it('withdraws the host agreement when unready tickets would still let the mission start', async () => {
+    const { draft, starts } = TicketDrafts.held();
+    draft.addLogin('ada');
+    const asked = draft.check();
+    starts.questions[0]?.resolve({
+      ready: true,
+      checks: [
+        { id: 'breakdown', status: 'warn', detail: null },
+        { id: 'host', status: 'warn', detail: null },
+      ],
+      preparation: { helps: true },
+    });
+    await asked;
+    draft.confirmHost(true);
+    expect(draft.canStart).toBe(true);
+
+    void draft.checkUnlessTicketsReady();
+
+    expect(starts.questions).toHaveLength(2);
+    expect(draft.hostConfirmed).toBe(false);
   });
 
   it('leaves ready tickets and their host confirmation alone', async () => {

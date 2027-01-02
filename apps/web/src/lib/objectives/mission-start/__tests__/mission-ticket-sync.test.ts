@@ -5,7 +5,7 @@ import { OnceMissionTicketSync } from '#lib/objectives/mission-start/mission-tic
 
 class TicketSyncs {
   static of(refusal: Error | null = null) {
-    const sync = new RecordedObjectiveSync(refusal);
+    const sync = new RecordedObjectiveSync({ refusal });
     return {
       sync,
       tickets: new OnceMissionTicketSync({ sync, objectiveId: 'E_1' }),

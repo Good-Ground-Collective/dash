@@ -30,7 +30,10 @@ export class ObjectivesLiveEvents {
     schema: z.object({ nodeId: z.string().min(1) }),
   };
 
-  /** The synced event for one connection. */
+  /**
+   * The synced event for one connection. It keeps the `objectives.synced` name, and its schema
+   * rejects other connections' events.
+   */
   static syncedFor(
     connectionId: string,
   ): LiveEventDefinition<{ connectionId: string }> {
