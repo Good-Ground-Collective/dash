@@ -151,6 +151,7 @@ export class VaultedJiraServiceAccounts implements JiraServiceAccounts {
         clientId: account.clientId,
         clientSecret,
         site: account.site,
+        cloudId: account.cloudId,
         baseUrl: account.baseUrl,
       });
       await this.vault.keepLogin({ ...key, token, checked });
@@ -172,7 +173,8 @@ export class VaultedJiraServiceAccounts implements JiraServiceAccounts {
     }
   }
 
-  private static shown(
+  /** An account as the web may see it. */
+  static shown(
     account: StoredJiraServiceAccount | null,
   ): JiraServiceAccountState {
     if (account === null) {

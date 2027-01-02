@@ -190,7 +190,24 @@ The app calls `POST /integrations/jira/app/events`, `/token` and `/uninstall`, u
 | 401    | The call is refused. The reason is in Mission Control's log only.  |
 | 503    | Atlassian's keys could not be had, so Atlassian should call again. |
 
-Each install is a row of `jira_app_install`, with its site, cloud id, the address its login is used at, and the login sealed with AES-256-GCM under `JIRA_TOKEN_SECRET`. A login that says it expires more than five hours ahead is ignored, since Atlassian's last four hours at most and the token's signature doesn't cover the header. A login replaces the stored one only when it expires later, and repeating a call changes nothing. A DBOS workflow then asks Jira which account the app acts as, with the same check (`GET /rest/api/3/myself`) that reads an access token's account elsewhere. An uninstall marks the install removed, and so does a login Jira refuses more than five minutes after the install. A later call with a newer login brings it back.
+Each install is a row of `jira_app_install`, with its site, cloud id, the address its login is used at, and the login sealed with AES-256-GCM under `JIRA_TOKEN_SECRET`. A login that says it expires more than five hours ahead is ignored, since Atlassian's logins last four hours at most and the token's signature doesn't cover the header. A login replaces the stored one only when it expires later, and repeating a call changes nothing. A DBOS workflow then asks Jira which account the app acts as, with the same check (`GET /rest/api/3/myself`) that reads an access token's account elsewhere. An uninstall marks the install removed, and so does a login Jira refuses more than five minutes after the install. A later call with a newer login brings it back.
+
+The same workflow asks which of the permissions Dash needs the app has in none of the site's projects, and keeps the answer with the install (`missing_permissions`, `checked_at`), so every workspace sees the same. A 404 for the account counts as a refusal only while the site still has the install's cloud id.
+
+#### Jira access for agents
+
+An agent reads and writes Jira as the Dash app, or as an Atlassian service account the workspace added, never as a person. `src/jira-agent-access` records which sites have which and is the one place to ask for an agent's login.
+
+An admin of the Jira site connects the app to a workspace, shown by one of their own Jira connections for the site having `ADMINISTER`. The connection is a row of `jira_app_connection`, by workspace and site, with the site's cloud id. It names no install: the site's newest install in use with that cloud id is taken, so installing the app again needs no new connection. Several workspaces can connect one install.
+
+| Route                                     | Who                  | What it does                                                                          |
+| ----------------------------------------- | -------------------- | ------------------------------------------------------------------------------------- |
+| `GET /api/jira/agent-access`              | every member         | Lists each site with its app and service account, whether it works and what it lacks. |
+| `PUT /api/jira/agent-access/:site/app`    | `connections:manage` | Connects the app. The caller must be a Jira admin of the site.                        |
+| `DELETE /api/jira/agent-access/:site/app` | `connections:manage` | Disconnects it. The app stays installed in Jira.                                      |
+| `…/:site/service-account` (and `…/check`) | members read         | Shows, adds, checks and removes the site's service account.                           |
+
+A login comes from the app while it can give one, otherwise from the service account, and always has at least ten minutes left. With neither, the answer names why: `site-not-connected`, `nothing-connected`, `app-removed`, `app-broken`, `app-login-expired` (Atlassian's next call brings a new one), `service-account-broken`, `service-account-unreadable` or `unavailable`. A broken service account is tried again at most once every five minutes, and on a person's re-check. Removing a Jira site stops both from being handed out, but keeps them, and the list still shows them, so adding the site back restores them. Without `JIRA_TOKEN_SECRET`, outside production, these routes are off.
 
 #### Mentions
 

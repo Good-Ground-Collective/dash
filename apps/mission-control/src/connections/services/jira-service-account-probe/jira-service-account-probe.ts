@@ -8,6 +8,7 @@ import {
   SignInTimedOutError,
   SignInUnreachableError,
   SiteAccessDeniedError,
+  SiteAccountNotFoundError,
   type SiteCloud,
   SiteCredentialsRejectedError,
   siteCredentialCapability,
@@ -25,8 +26,14 @@ import {
 } from '#src/connections/contracts/jira-service-accounts/jira-service-account-errors.ts';
 import type { JiraServiceAccountCheck } from '#src/connections/repositories/jira-service-accounts/jira-service-account-repository.ts';
 import type { JiraServiceAccountToken } from '#src/connections/services/jira-service-account-vault/jira-service-account-vault.ts';
+import {
+  type JiraSitePresence,
+  TenantJiraSitePresence,
+} from '#src/connections/services/jira-site-presence/jira-site-presence.ts';
 
 const provider = 'jira';
+
+export type JiraSiteNotFoundReading = 'refused' | { cloudId: string };
 
 /**
  * Asks Atlassian about a service account. Every method throws `JiraServiceAccountRefusedError`
@@ -38,20 +45,27 @@ export interface JiraServiceAccountProbe {
   signIn(credentials: ClientCredentials): Promise<JiraServiceAccountToken>;
   /**
    * Who the login acts as on the site and what it may not do there. `notFound` says how to read
-   * a site that is not found at the login's address, which an odd answer also looks like.
+   * a site that is not found at the login's address, which an odd answer also looks like:
+   * `refused`, or, with the cloud id the site had, refused only for a 404 while the site still
+   * has that cloud id, and unavailable otherwise.
    */
   check(props: {
     site: string;
     baseUrl: string;
     accessToken: string;
-    notFound: 'refused' | 'unavailable';
+    notFound: JiraSiteNotFoundReading;
   }): Promise<JiraServiceAccountCheck>;
   /**
    * Signs in and then checks the site with that login, as one answer on whether a kept account
-   * works. A site not found at the login's address reads as unavailable.
+   * works. A 404 at the login's address refuses the account while the site still has its cloud
+   * id.
    */
   verify(
-    account: ClientCredentials & { site: string; baseUrl: string },
+    account: ClientCredentials & {
+      site: string;
+      cloudId: string;
+      baseUrl: string;
+    },
   ): Promise<{
     token: JiraServiceAccountToken;
     checked: JiraServiceAccountCheck;
@@ -69,10 +83,13 @@ export class AtlassianJiraServiceAccountProbe implements JiraServiceAccountProbe
     typeof atlassianJiraServiceAccountProbePropsSchema
   >;
 
+  private readonly presence: JiraSitePresence;
+
   constructor(
     props: z.input<typeof atlassianJiraServiceAccountProbePropsSchema>,
   ) {
     this.props = atlassianJiraServiceAccountProbePropsSchema.parse(props);
+    this.presence = new TenantJiraSitePresence({ signIn: this.props.signIn });
   }
 
   async locate(props: { site: string }): Promise<SiteCloud> {
@@ -116,7 +133,7 @@ export class AtlassianJiraServiceAccountProbe implements JiraServiceAccountProbe
     site: string;
     baseUrl: string;
     accessToken: string;
-    notFound: 'refused' | 'unavailable';
+    notFound: JiraSiteNotFoundReading;
   }): Promise<JiraServiceAccountCheck> {
     const { notFound, ...login } = props;
     try {
@@ -132,7 +149,8 @@ export class AtlassianJiraServiceAccountProbe implements JiraServiceAccountProbe
       if (
         error instanceof SiteCredentialsRejectedError ||
         error instanceof SiteAccessDeniedError ||
-        (error instanceof SiteNotFoundError && notFound === 'refused')
+        (error instanceof SiteNotFoundError &&
+          (await this.lostAccess(error, { site: props.site, notFound })))
       ) {
         throw new JiraServiceAccountRefusedError({ reason: 'no-site-access' });
       }
@@ -147,20 +165,38 @@ export class AtlassianJiraServiceAccountProbe implements JiraServiceAccountProbe
   }
 
   async verify(
-    account: ClientCredentials & { site: string; baseUrl: string },
+    account: ClientCredentials & {
+      site: string;
+      cloudId: string;
+      baseUrl: string;
+    },
   ): Promise<{
     token: JiraServiceAccountToken;
     checked: JiraServiceAccountCheck;
   }> {
-    const { clientId, clientSecret, site, baseUrl } = account;
+    const { clientId, clientSecret, site, cloudId, baseUrl } = account;
     const token = await this.signIn({ clientId, clientSecret });
     const checked = await this.check({
       site,
       baseUrl,
       accessToken: token.accessToken,
-      notFound: 'unavailable',
+      notFound: { cloudId },
     });
     return { token, checked };
+  }
+
+  private async lostAccess(
+    error: SiteNotFoundError,
+    asked: { site: string; notFound: JiraSiteNotFoundReading },
+  ): Promise<boolean> {
+    const { site, notFound } = asked;
+    if (notFound === 'refused') {
+      return true;
+    }
+    return (
+      error instanceof SiteAccountNotFoundError &&
+      this.presence.stands({ site, cloudId: notFound.cloudId })
+    );
   }
 
   /** The probe over Jira's capabilities, or null when no provider offers all of them. */

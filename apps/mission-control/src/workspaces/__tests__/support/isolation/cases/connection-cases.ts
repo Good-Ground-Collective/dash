@@ -56,6 +56,7 @@ export class ConnectionCases {
       ...ConnectionCases.follows(),
       ...ConnectionCases.webhooks(),
       ...ConnectionCases.serviceAccounts(),
+      ...ConnectionCases.apps(),
       ...ConnectionCases.settings(),
     ];
   }
@@ -66,6 +67,11 @@ export class ConnectionCases {
         route: 'GET /api/jira/sites',
         list: true,
         call: () => ({ url: '/api/jira/sites' }),
+      },
+      {
+        route: 'GET /api/jira/agent-access',
+        list: true,
+        call: () => ({ url: '/api/jira/agent-access' }),
       },
       {
         route: 'GET /api/jira/agent-access/:site/service-account',
@@ -190,6 +196,21 @@ export class ConnectionCases {
       {
         route: 'DELETE /api/jira/agent-access/:site/service-account',
         call: (t) => ({ url: ConnectionCases.serviceAccount(t.marker) }),
+      },
+    ];
+  }
+
+  private static apps(): RouteCase[] {
+    const url = (site: string) => `/api/jira/agent-access/${site}/app`;
+    return [
+      {
+        route: 'PUT /api/jira/agent-access/:site/app',
+        arrange: (stage) => ConnectionArrangements.installedApp(stage),
+        call: (t) => ({ url: url(t.marker) }),
+      },
+      {
+        route: 'DELETE /api/jira/agent-access/:site/app',
+        call: (t) => ({ url: url(t.marker) }),
       },
     ];
   }

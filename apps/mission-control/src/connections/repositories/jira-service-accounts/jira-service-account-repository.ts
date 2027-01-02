@@ -2,7 +2,7 @@ import {
   type SitePermission,
   sitePermissionSchema,
 } from '@dash/integrations-core';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import {
@@ -39,6 +39,8 @@ export interface StoredJiraServiceAccount extends Omit<
 > {
   addedBy: string | null;
   broken: { since: Date; reason: JiraServiceAccountRefusal } | null;
+  /** When the account was last tried while broken, null while it works. */
+  brokenTriedAt: Date | null;
   createdAt: Date;
 }
 
@@ -53,6 +55,8 @@ export interface JiraServiceAccountRepository {
     workspaceId: string;
     site: string;
   }): Promise<StoredJiraServiceAccount | null>;
+  /** The workspace's accounts, by site address. */
+  list(props: { workspaceId: string }): Promise<StoredJiraServiceAccount[]>;
   /** Stores the account as the site's, in place of any other. */
   replace(account: NewJiraServiceAccount): Promise<void>;
   /** Keeps a fresh login. With what a check learned, it keeps that too and clears broken. False when the account is gone. */
@@ -63,7 +67,14 @@ export interface JiraServiceAccountRepository {
       checked?: JiraServiceAccountCheck;
     },
   ): Promise<boolean>;
-  /** An account already broken keeps the time it broke. False when the account is gone. */
+  /**
+   * Records a try of a broken account at `at`, in one update, unless it was tried after
+   * `before`. False then, and when the account is gone or no longer broken.
+   */
+  claimRetry(
+    props: JiraServiceAccountKey & { at: Date; before: Date },
+  ): Promise<boolean>;
+  /** Also records the account as tried at `at`. An account already broken keeps the time it broke. False when the account is gone. */
   markBroken(
     props: JiraServiceAccountKey & {
       reason: JiraServiceAccountRefusal;
@@ -103,11 +114,25 @@ export class DrizzleJiraServiceAccountRepository implements JiraServiceAccountRe
       : DrizzleJiraServiceAccountRepository.stored(row);
   }
 
+  async list(props: {
+    workspaceId: string;
+  }): Promise<StoredJiraServiceAccount[]> {
+    const rows = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select()
+        .from(jiraServiceAccountTable)
+        .where(eq(jiraServiceAccountTable.workspaceId, props.workspaceId))
+        .orderBy(asc(jiraServiceAccountTable.site)),
+    );
+    return rows.map((row) => DrizzleJiraServiceAccountRepository.stored(row));
+  }
+
   async replace(account: NewJiraServiceAccount): Promise<void> {
     const values = {
       ...account,
       brokenAt: null,
       brokenReason: null,
+      brokenTriedAt: null,
       createdAt: new Date(),
     };
     await this.database.inWorkspace(account.workspaceId, (tx) =>
@@ -138,9 +163,35 @@ export class DrizzleJiraServiceAccountRepository implements JiraServiceAccountRe
           ...props.checked,
           sealedAccessToken: props.sealedAccessToken,
           accessTokenExpiresAt: props.accessTokenExpiresAt,
-          ...(props.checked && { brokenAt: null, brokenReason: null }),
+          ...(props.checked && {
+            brokenAt: null,
+            brokenReason: null,
+            brokenTriedAt: null,
+          }),
         })
         .where(DrizzleJiraServiceAccountRepository.named(props))
+        .returning({ id: jiraServiceAccountTable.id }),
+    );
+    return rows.length > 0;
+  }
+
+  async claimRetry(
+    props: JiraServiceAccountKey & { at: Date; before: Date },
+  ): Promise<boolean> {
+    const rows = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .update(jiraServiceAccountTable)
+        .set({ brokenTriedAt: props.at })
+        .where(
+          and(
+            DrizzleJiraServiceAccountRepository.named(props),
+            isNotNull(jiraServiceAccountTable.brokenAt),
+            or(
+              isNull(jiraServiceAccountTable.brokenTriedAt),
+              lte(jiraServiceAccountTable.brokenTriedAt, props.before),
+            ),
+          ),
+        )
         .returning({ id: jiraServiceAccountTable.id }),
     );
     return rows.length > 0;
@@ -158,6 +209,7 @@ export class DrizzleJiraServiceAccountRepository implements JiraServiceAccountRe
         .set({
           brokenAt: sql`coalesce(${jiraServiceAccountTable.brokenAt}, ${props.at.toISOString()}::timestamptz)`,
           brokenReason: props.reason,
+          brokenTriedAt: props.at,
         })
         .where(DrizzleJiraServiceAccountRepository.named(props))
         .returning({ id: jiraServiceAccountTable.id }),
