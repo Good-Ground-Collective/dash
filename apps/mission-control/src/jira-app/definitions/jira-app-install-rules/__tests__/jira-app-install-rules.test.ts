@@ -36,11 +36,11 @@ class Given {
   }
 
   static installed(expires: number | null = 3600): JiraAppInstall {
-    return rules.called(null, Given.call(0, expires));
+    return rules.afterCall(null, Given.call(0, expires));
   }
 
   static uninstalled(): JiraAppInstall | null {
-    return rules.uninstalled(Given.installed(), Given.at(100));
+    return rules.afterUninstall(Given.installed(), Given.at(100));
   }
 }
 
@@ -56,7 +56,7 @@ describe('JiraAppInstallRules for a call', () => {
   });
 
   it('takes the details of a later call and its later login', () => {
-    const next = rules.called(Given.installed(), Given.call(10, 7200, '2'));
+    const next = rules.afterCall(Given.installed(), Given.call(10, 7200, '2'));
 
     expect(next).toMatchObject({
       appVersion: '2',
@@ -68,9 +68,12 @@ describe('JiraAppInstallRules for a call', () => {
   });
 
   it('takes no detail of an earlier call, but takes its later login', () => {
-    const stored = rules.called(Given.installed(), Given.call(20, null, '2'));
+    const stored = rules.afterCall(
+      Given.installed(),
+      Given.call(20, null, '2'),
+    );
 
-    const next = rules.called(stored, Given.call(10, 7200, '1'));
+    const next = rules.afterCall(stored, Given.call(10, 7200, '1'));
 
     expect(next).toMatchObject({
       appVersion: '2',
@@ -86,7 +89,7 @@ describe('JiraAppInstallRules for a call', () => {
   ])(
     'takes the base address of a call %s the last one that brings no login',
     (_title, issued) => {
-      const next = rules.called(
+      const next = rules.afterCall(
         Given.installed(),
         Given.call(issued, null, '2'),
       );
@@ -103,7 +106,7 @@ describe('JiraAppInstallRules for a call', () => {
     ['the same', 3600],
     ['no', null],
   ])('keeps the stored login over one with %s expiry', (_title, expires) => {
-    const next = rules.called(Given.installed(), Given.call(10, expires));
+    const next = rules.afterCall(Given.installed(), Given.call(10, expires));
 
     expect(next.sealedLogin).toBe('sealed-3600');
   });
@@ -121,11 +124,11 @@ describe('JiraAppInstallRules for an uninstall', () => {
   it('changes nothing when sent before the latest install', () => {
     const stored = Given.installed();
 
-    expect(rules.uninstalled(stored, Given.at(-1))).toBe(stored);
+    expect(rules.afterUninstall(stored, Given.at(-1))).toBe(stored);
   });
 
   it('changes nothing for an install never seen', () => {
-    expect(rules.uninstalled(null, Given.at(0))).toBeNull();
+    expect(rules.afterUninstall(null, Given.at(0))).toBeNull();
   });
 
   it.each([
@@ -134,14 +137,14 @@ describe('JiraAppInstallRules for an uninstall', () => {
   ])('stays removed after a call %s', (_title, issued, expires) => {
     const removed = Given.uninstalled();
 
-    expect(rules.called(removed, Given.call(issued, expires))).toBe(removed);
+    expect(rules.afterCall(removed, Given.call(issued, expires))).toBe(removed);
   });
 
   it('comes back, installed anew and keeping its account, on a later call with a login', () => {
     const removed = { ...Given.installed(), accountId: 'account' };
-    const stored = rules.uninstalled(removed, Given.at(100));
+    const stored = rules.afterUninstall(removed, Given.at(100));
 
-    const next = rules.called(stored, Given.call(161, 7200));
+    const next = rules.afterCall(stored, Given.call(161, 7200));
 
     expect(next).toMatchObject({
       installedAt: Given.at(161),
@@ -156,7 +159,7 @@ describe('JiraAppInstallRules for a refused login', () => {
   const refusal = { loginExpiresAt: Given.at(3600), at: Given.at(300) };
 
   it('removes the install once settled, and keeps the expiry', () => {
-    expect(rules.refused(Given.installed(), refusal)).toMatchObject({
+    expect(rules.afterRefusal(Given.installed(), refusal)).toMatchObject({
       removedAt: Given.at(300),
       sealedLogin: null,
       loginExpiresAt: Given.at(3600),
@@ -170,12 +173,12 @@ describe('JiraAppInstallRules for a refused login', () => {
   ])('changes nothing for one %s', (_title, refused) => {
     const stored = Given.installed();
 
-    expect(rules.refused(stored, refused)).toBe(stored);
+    expect(rules.afterRefusal(stored, refused)).toBe(stored);
   });
 
   it('is not undone by the same login', () => {
-    const removed = rules.refused(Given.installed(), refusal);
+    const removed = rules.afterRefusal(Given.installed(), refusal);
 
-    expect(rules.called(removed, Given.call(600, 3600))).toBe(removed);
+    expect(rules.afterCall(removed, Given.call(600, 3600))).toBe(removed);
   });
 });

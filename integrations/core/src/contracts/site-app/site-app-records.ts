@@ -19,7 +19,6 @@ export interface SiteAppLogin {
 
 /** A call from an installed app, holding what the provider's signature vouches for, and the app's login. */
 export interface SiteAppCall {
-  /** Names this install of the app on a site. */
   readonly installationId: string;
   readonly cloudId: string;
   /** The site's host, such as `example.atlassian.net`. */
@@ -30,6 +29,6 @@ export interface SiteAppCall {
   readonly appVersion: string;
   /** When the provider signed the call, by its clock. */
   readonly issuedAt: Date;
-  /** Null when the call brought no login that can be read and is still current. */
+  /** Null when the call brought no login that can be read, is still current and expires no later than the provider's logins do. */
   readonly login: SiteAppLogin | null;
 }

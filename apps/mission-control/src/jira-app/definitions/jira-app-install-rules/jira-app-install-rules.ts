@@ -39,7 +39,7 @@ export class JiraAppInstallRules {
     return this.props.settlingMilliseconds;
   }
 
-  called(
+  afterCall(
     stored: JiraAppInstall | null,
     call: JiraAppInstallCall,
   ): JiraAppInstall {
@@ -52,7 +52,10 @@ export class JiraAppInstallRules {
   }
 
   /** An uninstall sent before the latest install says nothing about that install. */
-  uninstalled(stored: JiraAppInstall | null, at: Date): JiraAppInstall | null {
+  afterUninstall(
+    stored: JiraAppInstall | null,
+    at: Date,
+  ): JiraAppInstall | null {
     if (stored === null || stored.installedAt > at) {
       return stored;
     }
@@ -65,7 +68,7 @@ export class JiraAppInstallRules {
   }
 
   /** A refusal counts only against the stored login, while it is current and the install has settled. */
-  refused(
+  afterRefusal(
     stored: JiraAppInstall | null,
     refusal: { loginExpiresAt: Date; at: Date },
   ): JiraAppInstall | null {

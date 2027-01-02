@@ -7,41 +7,45 @@ import type { JiraAppInstallRepository } from '#src/jira-app/repositories/jira-a
 import type { JiraAppAccountLookup } from '#src/jira-app/services/jira-app-account-lookup/jira-app-account-lookup.ts';
 import type { JiraAppLoginSeal } from '#src/jira-app/services/jira-app-login-seal/jira-app-login-seal.ts';
 
-/** The installs of the Dash app, as its verified calls report them. Each is safe to repeat. */
-export interface JiraAppInstalls {
-  /** Applies a call to the install it names, and has Jira asked for the app's account when the login is new or the account unknown. */
-  received(call: SiteAppCall): Promise<void>;
+/** Records the Dash app's verified calls in its installs. Recording a call again is safe. */
+export interface JiraAppCallRecorder {
+  /**
+   * Applies a call to the install it names. Jira is asked for the app's account when the
+   * account is unknown, or the call's login expires when the stored one does.
+   */
+  record(call: SiteAppCall): Promise<void>;
   /** Marks the install removed. An install never seen stays unseen. */
-  uninstalled(call: SiteAppCall): Promise<void>;
+  recordUninstall(call: SiteAppCall): Promise<void>;
 }
 
-const jiraAppInstallsPropsSchema = z.object({
+const jiraAppCallRecorderPropsSchema = z.object({
   installs: z.custom<JiraAppInstallRepository>(),
   rules: z.custom<JiraAppInstallRules>(),
   seal: z.custom<JiraAppLoginSeal>(),
   lookup: z.custom<JiraAppAccountLookup>(),
 });
 
-export class SealedJiraAppInstalls implements JiraAppInstalls {
-  private readonly props: z.output<typeof jiraAppInstallsPropsSchema>;
+export class SealedJiraAppCallRecorder implements JiraAppCallRecorder {
+  private readonly props: z.output<typeof jiraAppCallRecorderPropsSchema>;
 
-  constructor(props: z.input<typeof jiraAppInstallsPropsSchema>) {
-    this.props = jiraAppInstallsPropsSchema.parse(props);
+  constructor(props: z.input<typeof jiraAppCallRecorderPropsSchema>) {
+    this.props = jiraAppCallRecorderPropsSchema.parse(props);
   }
 
-  async received(call: SiteAppCall): Promise<void> {
+  async record(call: SiteAppCall): Promise<void> {
     const { installs, rules, lookup } = this.props;
     const login = this.sealed(call);
 
     const install = await installs.change(call.installationId, (stored) =>
-      rules.called(stored, { ...call, login }),
+      rules.afterCall(stored, { ...call, login }),
     );
 
     const { sealedLogin, loginExpiresAt, accountId } = install;
     if (
       sealedLogin !== null &&
       loginExpiresAt !== null &&
-      (sealedLogin === login?.sealed || accountId === null)
+      (loginExpiresAt.getTime() === login?.expiresAt.getTime() ||
+        accountId === null)
     ) {
       await lookup.start({
         installationId: install.installationId,
@@ -51,10 +55,10 @@ export class SealedJiraAppInstalls implements JiraAppInstalls {
     }
   }
 
-  async uninstalled(call: SiteAppCall): Promise<void> {
+  async recordUninstall(call: SiteAppCall): Promise<void> {
     const { installs, rules } = this.props;
     await installs.change(call.installationId, (stored) =>
-      rules.uninstalled(stored, call.issuedAt),
+      rules.afterUninstall(stored, call.issuedAt),
     );
   }
 

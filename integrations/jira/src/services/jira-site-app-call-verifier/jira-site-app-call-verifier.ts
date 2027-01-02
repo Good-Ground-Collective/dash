@@ -26,6 +26,8 @@ import { jiraFetchSchema } from '#src/contracts/jira-connection.ts';
 const issuer = 'forge/invocation-token';
 /** A token lasts about 25 seconds, so the two clocks may differ by this much. */
 const clockToleranceSeconds = 10;
+/** Atlassian's 4 hour maximum for an app's login, and an hour for clocks that differ. */
+const maximumLoginLifetimeMs = 5 * 60 * 60 * 1000;
 
 const jiraSiteAppCallVerifierPropsSchema = z.object({
   appId: z.string().min(1).describe('The app’s full id, an ARI.'),
@@ -142,13 +144,21 @@ export class JiraSiteAppCallVerifier implements SiteAppCallVerifier {
     return error.claim === 'aud' ? 'audience' : 'claims';
   }
 
+  /**
+   * The invocation token's signature doesn't cover the login's header, so its expiry is only
+   * a claim. One further ahead than Atlassian issues reads as no login, or it would outlast
+   * every real login after it.
+   */
   private loginOf(token: string | undefined): SiteAppLogin | null {
     if (token === undefined) {
       return null;
     }
     try {
       const expiresAt = new Date(z.int().parse(decodeJwt(token).exp) * 1000);
-      return expiresAt.getTime() > Date.now() ? { token, expiresAt } : null;
+      const remainingMs = expiresAt.getTime() - Date.now();
+      return remainingMs > 0 && remainingMs <= maximumLoginLifetimeMs
+        ? { token, expiresAt }
+        : null;
     } catch {
       return null;
     }

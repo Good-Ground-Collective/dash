@@ -10,6 +10,10 @@ import { z } from 'zod';
 
 const payloadSchema = z.record(z.string(), z.unknown());
 const baseUrl = 'https://example.atlassian.net/gateway/api/ex/jira/cloud-1';
+const fakeForgePropsSchema = z.object({
+  privateKey: z.custom<CryptoKey>(),
+  published: z.custom<JWK>(),
+});
 
 /** The app claim of a token, where a test may drop or replace any part. */
 export interface ForgeAppClaim {
@@ -38,14 +42,14 @@ export interface ForgeClaims {
 
 /** Atlassian as a Forge app's backend sees it: tokens signed with its own key, and the key set at a made-up address. Fetching anything else throws. */
 export class FakeForge {
-  /** What the key address answers. */
   keys: () => Promise<Response>;
   readonly requested: string[] = [];
   private readonly privateKey: CryptoKey;
 
-  private constructor(props: { privateKey: CryptoKey; published: JWK }) {
-    this.privateKey = props.privateKey;
-    this.keys = async () => Response.json({ keys: [props.published] });
+  private constructor(props: z.input<typeof fakeForgePropsSchema>) {
+    const { privateKey, published } = fakeForgePropsSchema.parse(props);
+    this.privateKey = privateKey;
+    this.keys = async () => Response.json({ keys: [published] });
   }
 
   readonly fetch: typeof fetch = async (input) => {

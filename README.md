@@ -190,7 +190,7 @@ The app calls `POST /integrations/jira/app/events`, `/token` and `/uninstall`, u
 | 401    | The call is refused. The reason is in Mission Control's log only.  |
 | 503    | Atlassian's keys could not be had, so Atlassian should call again. |
 
-Each install is a row of `jira_app_install`, with its site, cloud id, the address its login is used at, and the login sealed with AES-256-GCM under `JIRA_TOKEN_SECRET`. A login replaces the stored one only when it expires later, and repeating a call changes nothing. A DBOS workflow then asks Jira which account the app acts as, with the same check (`GET /rest/api/3/myself`) that reads an access token's account elsewhere. An uninstall marks the install removed, and so does a login Jira refuses more than five minutes after the install. A later call with a newer login brings it back.
+Each install is a row of `jira_app_install`, with its site, cloud id, the address its login is used at, and the login sealed with AES-256-GCM under `JIRA_TOKEN_SECRET`. A login that says it expires more than five hours ahead is ignored, since Atlassian's last four hours at most and the token's signature doesn't cover the header. A login replaces the stored one only when it expires later, and repeating a call changes nothing. A DBOS workflow then asks Jira which account the app acts as, with the same check (`GET /rest/api/3/myself`) that reads an access token's account elsewhere. An uninstall marks the install removed, and so does a login Jira refuses more than five minutes after the install. A later call with a newer login brings it back.
 
 #### Mentions
 

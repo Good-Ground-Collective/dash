@@ -7,13 +7,13 @@ import {
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
-import type { JiraAppInstalls } from '#src/jira-app/services/jira-app-installs/jira-app-installs.ts';
+import type { JiraAppCallRecorder } from '#src/jira-app/services/jira-app-call-recorder/jira-app-call-recorder.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 const jiraAppRoutesPropsSchema = z.object({
   verifier: z.custom<SiteAppCallVerifier>(),
-  installs: z.custom<JiraAppInstalls>(),
+  recorder: z.custom<JiraAppCallRecorder>(),
 });
 
 /**
@@ -24,12 +24,12 @@ const jiraAppRoutesPropsSchema = z.object({
  */
 export class JiraAppRoutes {
   private readonly verifier: SiteAppCallVerifier;
-  private readonly installs: JiraAppInstalls;
+  private readonly recorder: JiraAppCallRecorder;
 
   constructor(props: z.input<typeof jiraAppRoutesPropsSchema>) {
     const parsed = jiraAppRoutesPropsSchema.parse(props);
     this.verifier = parsed.verifier;
-    this.installs = parsed.installs;
+    this.recorder = parsed.recorder;
   }
 
   /** Registers the routes in their own scope, whose only body parser reads and drops any body. */
@@ -57,14 +57,16 @@ export class JiraAppRoutes {
         await act(await this.verifier.verifyCall({ headers: request.headers }));
       },
     });
-    const received = options((call) => this.installs.received(call));
-    const uninstalled = options((call) => this.installs.uninstalled(call));
+    const record = options((call) => this.recorder.record(call));
+    const recordUninstall = options((call) =>
+      this.recorder.recordUninstall(call),
+    );
     const done = async (_request: FastifyRequest, reply: FastifyReply) =>
       reply.code(204).send();
 
-    scope.post('/integrations/jira/app/events', received, done);
-    scope.post('/integrations/jira/app/token', received, done);
-    scope.post('/integrations/jira/app/uninstall', uninstalled, done);
+    scope.post('/integrations/jira/app/events', record, done);
+    scope.post('/integrations/jira/app/token', record, done);
+    scope.post('/integrations/jira/app/uninstall', recordUninstall, done);
   }
 
   /** Logs a refusal's reason word, or else the error's name, and nothing else of the request or the error. */

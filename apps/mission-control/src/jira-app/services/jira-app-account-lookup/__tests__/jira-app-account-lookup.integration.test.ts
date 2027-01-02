@@ -60,7 +60,7 @@ class Lookups {
     const installedAt = new Date();
     const loginExpiresAt = new Date(Date.now() + 3_600_000);
     await installs.change(installationId, (stored) =>
-      rules.called(stored, {
+      rules.afterCall(stored, {
         installationId,
         cloudId: 'cloud',
         site: 'example.atlassian.net',

@@ -31,7 +31,7 @@ class Calls {
 
   static async receive(installationId: string, loginHour: number) {
     return installs.change(installationId, (stored) =>
-      rules.called(stored, Calls.of(installationId, loginHour)),
+      rules.afterCall(stored, Calls.of(installationId, loginHour)),
     );
   }
 }

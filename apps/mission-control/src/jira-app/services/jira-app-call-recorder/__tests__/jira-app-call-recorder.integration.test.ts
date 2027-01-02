@@ -127,9 +127,22 @@ describe.skipIf(databaseUrl === null)('a login Jira refuses', () => {
 
 describe.skipIf(databaseUrl === null)('what removals leave behind', () => {
   it('has no signed token and no login in any log line or row', async () => {
-    await served.lookups('');
+    const installationId = 'left-behind';
+    const refused = forge.login(3600);
+    forge.answers.set(refused, 401);
+    await served.post(
+      'events',
+      forge.headers({ installationId, login: refused, issuedIn: settled }),
+    );
+    await served.lookups(installationId);
+    await served.post(
+      'uninstall',
+      forge.headers({ installationId, login: refused }),
+    );
 
-    expect(forge.issued.length).toBeGreaterThan(5);
+    expect(forge.issued.length).toBeGreaterThanOrEqual(3);
+    expect(await served.everyRow()).toContain('jiraAppAccountLookup');
+    expect(served.log.text()).toContain('/integrations/jira/app/uninstall');
     expect(await served.leaked(forge.issued)).toEqual([]);
   });
 });

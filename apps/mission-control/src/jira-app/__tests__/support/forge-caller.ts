@@ -17,7 +17,6 @@ const baseUrl = 'https://example.atlassian.net/gateway/api/ex/jira/cloud-1';
 export class ForgeCaller {
   /** Every token and login made, to search logs and tables for. */
   readonly issued: string[] = [];
-  /** The logins Jira was asked about. */
   readonly asked: string[] = [];
   /** What Jira answers the account question with, by login. A login not listed is accepted. */
   readonly answers = new Map<string, number>();

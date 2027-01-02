@@ -7,7 +7,7 @@ import { JiraAppInstallRules } from '#src/jira-app/definitions/jira-app-install-
 import { JiraAppRoutes } from '#src/jira-app/exposures/jira-app-routes/jira-app-routes.ts';
 import { DrizzleJiraAppInstallRepository } from '#src/jira-app/repositories/jira-app-installs/jira-app-install-repository.ts';
 import { DbosJiraAppAccountLookup } from '#src/jira-app/services/jira-app-account-lookup/jira-app-account-lookup.ts';
-import { SealedJiraAppInstalls } from '#src/jira-app/services/jira-app-installs/jira-app-installs.ts';
+import { SealedJiraAppCallRecorder } from '#src/jira-app/services/jira-app-call-recorder/jira-app-call-recorder.ts';
 import { AesGcmJiraAppLoginSeal } from '#src/jira-app/services/jira-app-login-seal/jira-app-login-seal.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
@@ -52,8 +52,11 @@ export class JiraAppModule implements HttpModule, WorkflowModule {
             rules,
           });
           const routes = new JiraAppRoutes({
-            verifier: integrations.atlassianSiteAppCallVerifier(app),
-            installs: new SealedJiraAppInstalls({
+            verifier: integrations.atlassianSiteAppCallVerifier({
+              appId: app.appId,
+              environment: app.environment,
+            }),
+            recorder: new SealedJiraAppCallRecorder({
               installs,
               rules,
               seal,

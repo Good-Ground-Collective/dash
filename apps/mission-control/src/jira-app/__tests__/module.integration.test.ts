@@ -256,10 +256,25 @@ describe.skipIf(databaseUrl === null)(
   'what the app’s calls leave behind',
   () => {
     it('has no signed token, login or body in any log line or row', async () => {
-      await served.lookups('');
+      const installationId = 'left-behind';
+      const login = forge.login(3600);
+      await served.post(
+        'events',
+        forge.headers({ installationId, login, issuedIn: settled }),
+      );
+      await served.lookups(installationId);
+      await served.post('events', {});
+      await served.post(
+        'uninstall',
+        forge.headers({ installationId, login }),
+        JSON.stringify({
+          context: { cloudId: 'body-cloud', moduleKey: 'body-module' },
+          contextToken: forge.contextToken(),
+        }),
+      );
       const rows = await served.everyRow();
 
-      expect(forge.issued.length).toBeGreaterThan(10);
+      expect(forge.issued.length).toBeGreaterThanOrEqual(4);
       expect(rows).toContain('jiraAppAccountLookup');
       expect(served.log.text()).toContain('"reason":"noToken"');
       expect(`${rows}${served.log.text()}`).not.toMatch(

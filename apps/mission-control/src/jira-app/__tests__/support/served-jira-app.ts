@@ -17,20 +17,20 @@ const tableSchema = z.object({ schema: z.string(), name: z.string() });
 
 export const jiraAppTokenSecret = 'jira-app-test-token-secret-that-is-long';
 
-interface ServedParts {
-  database: PostgresDatabase;
-  runtime: DbosWorkflowRuntime;
-  app: ZodFastifyInstance;
-}
+const servedJiraAppPropsSchema = z.object({
+  database: z.custom<PostgresDatabase>(),
+  runtime: z.custom<DbosWorkflowRuntime>(),
+  app: z.custom<ZodFastifyInstance>(),
+});
 
 /** The Jira app module as `main.ts` wires it, served over a real database and DBOS, logging everything. */
 export class ServedJiraApp {
   readonly log = new CapturedLog();
 
-  private readonly props: ServedParts;
+  private readonly props: z.output<typeof servedJiraAppPropsSchema>;
 
-  private constructor(props: ServedParts) {
-    this.props = props;
+  private constructor(props: z.input<typeof servedJiraAppPropsSchema>) {
+    this.props = servedJiraAppPropsSchema.parse(props);
   }
 
   get database(): PostgresDatabase {

@@ -3,7 +3,8 @@ import { index, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 
 /**
  * One row for each install of the Dash app on a Jira site, kept after it is removed. An
- * install belongs to a site, not to a workspace. The app's login is stored only sealed.
+ * install belongs to a site, not to a workspace. The app's login is stored only sealed. The
+ * `(site, environment)` index is for finding a site's install in one environment.
  */
 export const jiraAppInstallTable = pgTable(
   'jira_app_install',

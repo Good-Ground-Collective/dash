@@ -315,11 +315,22 @@ describe('JiraSiteAppCallVerifier fetching keys', () => {
 });
 
 describe('JiraSiteAppCallVerifier reading the login', () => {
+  it('keeps a login that expires in 4 hours', async () => {
+    const login = await forge.login(4 * 3600);
+
+    const call = await verifier.verifyCall({
+      headers: await forge.headers(forge.claims(), login),
+    });
+
+    expect(call.login?.token).toBe(login);
+  });
+
   it.each([
     ['is missing', async () => undefined],
     ['can’t be read', async () => 'not-a-login'],
     ['has no expiry', async () => forge.token({ sub: 'app-login' })],
     ['has expired', async () => forge.login(-5)],
+    ['claims to last a day longer', async () => forge.login(25 * 3600)],
   ])('answers no login when it %s', async (_title, login) => {
     const call = await verifier.verifyCall({
       headers: await forge.headers(forge.claims(), await login()),

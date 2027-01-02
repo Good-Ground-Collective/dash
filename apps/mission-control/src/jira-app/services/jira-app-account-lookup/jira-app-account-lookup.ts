@@ -149,7 +149,7 @@ export class DbosJiraAppAccountLookup
       return 'settling';
     }
     await this.props.installs.change(asked.installationId, (stored) =>
-      this.props.rules.refused(stored, { loginExpiresAt, at }),
+      this.props.rules.afterRefusal(stored, { loginExpiresAt, at }),
     );
     return 'refused';
   }
