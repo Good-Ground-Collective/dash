@@ -330,6 +330,7 @@ describe('JiraSiteAppCallVerifier reading the login', () => {
     ['can’t be read', async () => 'not-a-login'],
     ['has no expiry', async () => forge.token({ sub: 'app-login' })],
     ['has expired', async () => forge.login(-5)],
+    ['lasts over 5 hours', async () => forge.login(5 * 3600 + 60)],
     ['claims to last a day longer', async () => forge.login(25 * 3600)],
   ])('answers no login when it %s', async (_title, login) => {
     const call = await verifier.verifyCall({

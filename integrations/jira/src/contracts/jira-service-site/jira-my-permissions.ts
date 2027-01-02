@@ -32,3 +32,13 @@ export const jiraMyPermissionsSchema = z
         !permissions[jiraPermissionKeys[permission]].havePermission,
     ),
   );
+
+/** Jira's global permission to administer the site, which Dash needs of people and not of agents. */
+export const jiraAdministerQuery = 'ADMINISTER';
+
+/** What the same request answers about administering the site. */
+export const jiraAdministerSchema = z
+  .object({
+    permissions: z.object({ [jiraAdministerQuery]: heldSchema }),
+  })
+  .transform(({ permissions }) => permissions.ADMINISTER.havePermission);

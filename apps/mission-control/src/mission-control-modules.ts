@@ -10,6 +10,7 @@ import type { ConnectionRepository } from '#src/connections/repositories/connect
 import type { GithubFeedModule } from '#src/github-feed/module.ts';
 import { HealthModule } from '#src/health/module.ts';
 import type { IntegrationsModule } from '#src/integrations/module.ts';
+import { JiraAgentAccessModule } from '#src/jira-agent-access/module.ts';
 import { JiraAppModule } from '#src/jira-app/module.ts';
 import { JiraDueRetirement } from '#src/jira-due/services/jira-due-retirement/jira-due-retirement.ts';
 import { LiveModule } from '#src/live/module.ts';
@@ -76,6 +77,8 @@ type MissionControlModulesProps = z.output<
 export class MissionControlModules {
   readonly httpModules: readonly HttpModule[];
   readonly workflowModules: readonly WorkflowModule[];
+  /** The one place to ask for an agent's Jira login. */
+  readonly jiraAgentAccess: JiraAgentAccessModule;
 
   constructor(input: z.input<typeof missionControlModulesPropsSchema>) {
     const props = missionControlModulesPropsSchema.parse(input);
@@ -84,6 +87,13 @@ export class MissionControlModules {
       settings: props.config.jiraApp,
       database: props.database,
       integrations: props.integrations,
+    });
+    this.jiraAgentAccess = JiraAgentAccessModule.on({
+      database: props.database,
+      integrations: props.integrations,
+      connections: props.connections,
+      jiraApp,
+      ...props.workspaces.guards(),
     });
     this.httpModules = [jiraApp, ...this.httpModulesOf(props, taskMissions)];
     this.workflowModules = [
@@ -115,6 +125,7 @@ export class MissionControlModules {
       props.agents,
       props.benches,
       props.connections,
+      this.jiraAgentAccess,
       props.githubFeed,
       props.objectives,
       OnboardingModule.on({

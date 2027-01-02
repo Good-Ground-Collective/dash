@@ -1,6 +1,8 @@
 import { sitePermissionSchema } from '@dash/integrations-core';
 import { z } from 'zod';
 
+import { jiraSiteAddressSchema } from '#src/connections/contracts/jira-sites.ts';
+
 /** Why Atlassian refuses a service account: it can't sign in, or it can't use the site. */
 export const jiraServiceAccountRefusalSchema = z.enum([
   'sign-in-refused',
@@ -8,11 +10,9 @@ export const jiraServiceAccountRefusalSchema = z.enum([
 ]);
 
 export const jiraServiceAccountParamsSchema = z.object({
-  site: z
-    .string()
-    .min(1)
-    .max(253)
-    .describe('A Jira site the workspace has connected, by its address.'),
+  site: jiraSiteAddressSchema.describe(
+    'A Jira site the workspace has connected, by its address.',
+  ),
 });
 
 export const jiraServiceAccountBodySchema = z.object({

@@ -29,6 +29,6 @@ export interface SiteAppCall {
   readonly appVersion: string;
   /** When the provider signed the call, by its clock. */
   readonly issuedAt: Date;
-  /** Null when the call brought no login that can be read, is still current and expires no later than the provider's logins do. */
+  /** Null unless the call brought a login that can be read, has not expired and claims to last no longer than the provider's logins do. */
   readonly login: SiteAppLogin | null;
 }

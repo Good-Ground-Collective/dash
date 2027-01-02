@@ -63,6 +63,13 @@ export class SeededConnectionData {
   private static serviceAccounts(rows: SeededRows): string[] {
     const { workspaceId, ownerId } = rows;
     return [
+      rows.insert('jira_app_connection', {
+        site: 'acme',
+        cloudId: 'cloud',
+        connectedBy: ownerId,
+        connectedAt: '2026-01-01T00:00:00Z',
+        workspaceId: workspaceId,
+      }),
       rows.insert('jira_service_account', {
         id: rows.id(29),
         site: 'acme',

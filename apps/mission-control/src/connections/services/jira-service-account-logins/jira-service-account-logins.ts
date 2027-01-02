@@ -6,6 +6,7 @@ import {
   JiraServiceAccountRefusedError,
   JiraServiceAccountUnavailableError,
 } from '#src/connections/contracts/jira-service-accounts/jira-service-account-errors.ts';
+import { AgentLoginLifetime } from '#src/connections/definitions/agent-login-lifetime/agent-login-lifetime.ts';
 import type { StoredJiraServiceAccount } from '#src/connections/repositories/jira-service-accounts/jira-service-account-repository.ts';
 import {
   AtlassianJiraServiceAccountProbe,
@@ -17,7 +18,7 @@ import type {
 } from '#src/connections/services/jira-service-account-vault/jira-service-account-vault.ts';
 
 const renewWhenLeftMs = 15 * 60 * 1000;
-const leastUsableMs = 60 * 1000;
+const brokenRetryPauseMs = 5 * 60 * 1000;
 
 /** A service account's login for one site, for reading and writing Jira and for nothing else. */
 export interface JiraServiceAccountLogin extends JiraServiceAccountToken {
@@ -35,13 +36,14 @@ type Renewal = Pick<
 export interface JiraServiceAccountLogins {
   /**
    * A login of the workspace's service account for the site, renewed with a sign-in once it has
-   * 15 minutes left. A broken account is signed in afresh and checked against the site, and
-   * only when both work is it no longer broken and a login given.
+   * 15 minutes left, and never one with less than `AgentLoginLifetime` asks. A broken account
+   * is tried at most once every 5 minutes across instances: signed in afresh and checked
+   * against the site, and only when both work is it no longer broken and a login given.
    * Throws `JiraServiceAccountNotFoundError` when there is no account,
-   * `JiraServiceAccountRefusedError` when Atlassian refuses it, which marks it broken,
-   * `JiraServiceAccountUnavailableError` when Atlassian gives no usable answer and no kept
-   * login has a minute left, and `JiraServiceAccountSecretUnreadableError` when a renewal
-   * can't open the stored secret.
+   * `JiraServiceAccountRefusedError` when Atlassian refuses it, which marks it broken, and
+   * while a broken one waits for its next try, `JiraServiceAccountUnavailableError` when
+   * Atlassian gives no login that lasts long enough and no kept one does, and
+   * `JiraServiceAccountSecretUnreadableError` when a renewal can't open the stored secret.
    */
   login(props: {
     workspaceId: string;
@@ -103,13 +105,19 @@ export class RenewingJiraServiceAccountLogins implements JiraServiceAccountLogin
     return renewal;
   }
 
-  /** Null when the account was replaced or removed while Atlassian was answering. */
+  /** Null when the account changed meanwhile, so it has to be read again. */
   private async renew(
     account: StoredJiraServiceAccount,
     kept: JiraServiceAccountToken | null,
   ): Promise<JiraServiceAccountLogin | null> {
     const key = { workspaceId: account.workspaceId, id: account.id };
     const clientSecret = this.vault.secret(account);
+    if (
+      account.broken !== null &&
+      !(await this.vault.claimRetry({ ...key, pauseMs: brokenRetryPauseMs }))
+    ) {
+      return this.waiting(account);
+    }
 
     let renewal: Renewal;
     try {
@@ -127,7 +135,7 @@ export class RenewingJiraServiceAccountLogins implements JiraServiceAccountLogin
       if (
         error instanceof JiraServiceAccountUnavailableError &&
         kept !== null &&
-        this.lasts(kept, leastUsableMs)
+        AgentLoginLifetime.enough(kept.expiresAt)
       ) {
         return RenewingJiraServiceAccountLogins.of(account, kept);
       }
@@ -135,9 +143,24 @@ export class RenewingJiraServiceAccountLogins implements JiraServiceAccountLogin
     }
 
     const stored = await this.vault.keepLogin({ ...key, ...renewal });
-    return stored
-      ? RenewingJiraServiceAccountLogins.of(account, renewal.token)
-      : null;
+    if (!stored) {
+      return null;
+    }
+    if (!AgentLoginLifetime.enough(renewal.token.expiresAt)) {
+      throw new JiraServiceAccountUnavailableError();
+    }
+    return RenewingJiraServiceAccountLogins.of(account, renewal.token);
+  }
+
+  /** Throws the reason a broken account keeps. Null when it is no longer that broken account. */
+  private async waiting(account: StoredJiraServiceAccount): Promise<null> {
+    const current = await this.vault.find(account);
+    if (current?.id === account.id && current.broken !== null) {
+      throw new JiraServiceAccountRefusedError({
+        reason: current.broken.reason,
+      });
+    }
+    return null;
   }
 
   /** A broken account has to pass the site check too, since Atlassian may sign in one that can't reach the site. */
@@ -145,11 +168,17 @@ export class RenewingJiraServiceAccountLogins implements JiraServiceAccountLogin
     account: StoredJiraServiceAccount,
     clientSecret: string,
   ): Promise<Renewal> {
-    const { clientId, site, baseUrl } = account;
+    const { clientId, site, cloudId, baseUrl } = account;
     if (account.broken === null) {
       return { token: await this.probe.signIn({ clientId, clientSecret }) };
     }
-    return this.probe.verify({ clientId, clientSecret, site, baseUrl });
+    return this.probe.verify({
+      clientId,
+      clientSecret,
+      site,
+      cloudId,
+      baseUrl,
+    });
   }
 
   private lasts(token: JiraServiceAccountToken, forMs: number): boolean {

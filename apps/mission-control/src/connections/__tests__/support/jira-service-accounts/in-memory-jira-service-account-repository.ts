@@ -19,10 +19,20 @@ export class InMemoryJiraServiceAccountRepository implements JiraServiceAccountR
     return row === undefined ? null : { ...row };
   }
 
+  async list(props: {
+    workspaceId: string;
+  }): Promise<StoredJiraServiceAccount[]> {
+    return [...this.rows.values()]
+      .filter((row) => row.workspaceId === props.workspaceId)
+      .sort((left, right) => left.site.localeCompare(right.site))
+      .map((row) => ({ ...row }));
+  }
+
   async replace(account: NewJiraServiceAccount): Promise<void> {
     this.rows.set(InMemoryJiraServiceAccountRepository.at(account), {
       ...account,
       broken: null,
+      brokenTriedAt: null,
       createdAt: new Date(),
     });
   }
@@ -44,7 +54,23 @@ export class InMemoryJiraServiceAccountRepository implements JiraServiceAccountR
     });
     if (props.checked !== undefined) {
       row.broken = null;
+      row.brokenTriedAt = null;
     }
+    return true;
+  }
+
+  async claimRetry(
+    props: JiraServiceAccountKey & { at: Date; before: Date },
+  ): Promise<boolean> {
+    const row = this.named(props);
+    if (
+      row === undefined ||
+      row.broken === null ||
+      (row.brokenTriedAt !== null && row.brokenTriedAt > props.before)
+    ) {
+      return false;
+    }
+    row.brokenTriedAt = props.at;
     return true;
   }
 
@@ -59,6 +85,7 @@ export class InMemoryJiraServiceAccountRepository implements JiraServiceAccountR
       return false;
     }
     row.broken = { since: row.broken?.since ?? props.at, reason: props.reason };
+    row.brokenTriedAt = props.at;
     return true;
   }
 

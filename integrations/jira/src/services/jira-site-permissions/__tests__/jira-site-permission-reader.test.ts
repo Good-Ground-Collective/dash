@@ -134,3 +134,38 @@ describe('JiraSitePermissionReader', () => {
     );
   });
 });
+
+describe('JiraSitePermissionReader asking about administering the site', () => {
+  it('asks for ADMINISTER alone', async () => {
+    const jira = Jira.answering(200, {
+      permissions: { ADMINISTER: { havePermission: true } },
+    });
+
+    await jira.reader.administers(appLogin);
+
+    expect(jira.requests.map(({ address }) => address)).toEqual([
+      `${appLogin.baseUrl}/rest/api/3/mypermissions?permissions=ADMINISTER`,
+    ]);
+  });
+
+  it.each([true, false])('answers %s as Jira does', async (havePermission) => {
+    const jira = Jira.answering(200, {
+      permissions: { ADMINISTER: { havePermission } },
+    });
+
+    expect(await jira.reader.administers(appLogin)).toBe(havePermission);
+  });
+
+  it.each([
+    { status: 200, error: SiteUnavailableError },
+    { status: 401, error: SiteCredentialsRejectedError },
+    { status: 403, error: SiteAccessDeniedError },
+  ])(
+    'reads a $status answer without ADMINISTER as $error.name',
+    async ({ status, error }) => {
+      await expect(
+        Jira.answering(status).reader.administers(appLogin),
+      ).rejects.toBeInstanceOf(error);
+    },
+  );
+});
