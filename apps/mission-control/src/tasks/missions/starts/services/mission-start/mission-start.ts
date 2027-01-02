@@ -6,10 +6,12 @@ import { macOperatingSystem } from '#src/benches/definitions/bench-operating-sys
 import { ObjectiveMissionScope } from '#src/missions/services/objective-mission-scope/objective-mission-scope.ts';
 import type { TaskMission } from '#src/tasks/contracts/task-mission.ts';
 import type { TaskRequester } from '#src/tasks/contracts/task-requester.ts';
+import type { MissionObjective } from '#src/tasks/missions/contracts/mission-objective.ts';
 import type {
   MissionStartBody,
   StartedMission,
 } from '#src/tasks/missions/contracts/mission-start-routes.ts';
+import { MissionSandbox } from '#src/tasks/missions/definitions/mission-sandbox/mission-sandbox.ts';
 import {
   MissionAlreadyRunningError,
   MissionBenchCannotChatError,
@@ -23,9 +25,13 @@ import type {
   MissionTaskRepository,
   NewMission,
 } from '#src/tasks/missions/repositories/mission-tasks/mission-task-repository.ts';
-import { MissionSandbox } from '#src/tasks/missions/definitions/mission-sandbox/mission-sandbox.ts';
+import type {
+  MissionCheckout,
+  MissionCheckouts,
+} from '#src/tasks/missions/starts/services/mission-checkouts/mission-checkouts.ts';
 import type { MissionObjectives } from '#src/tasks/missions/services/mission-objectives/mission-objectives.ts';
 import { MissionPrompt } from '#src/tasks/missions/services/mission-prompt/mission-prompt.ts';
+import type { WorkRepositories } from '#src/tasks/missions/services/work-repositories/work-repositories.ts';
 import type { BenchCapabilities } from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
 import type {
   ObjectiveLinks,
@@ -39,6 +45,8 @@ import type { BenchSlots } from '#src/tasks/slots/services/bench-slots/bench-slo
 const storedMissionStartPropsSchema = z.object({
   objectives: z.custom<ObjectiveLinks>(),
   holdings: z.custom<MissionObjectives>(),
+  checkouts: z.custom<MissionCheckouts>(),
+  repositories: z.custom<Pick<WorkRepositories, 'requireCovered'>>(),
   routing: z.custom<TaskRouting>(),
   capabilities: z.custom<BenchCapabilities>(),
   tokenLoans: z.custom<Pick<ClaudeTokenSelection, 'isLent'>>(),
@@ -61,7 +69,9 @@ export interface MissionStart {
    * `MissionClaudeTokenNotLentError`, `MissionTooLargeError`, `MissionScopeUnknownError`, as
    * `TaskRouting.route` does for the bench, which refuses a Personal bench the person did not
    * pair with `TaskBenchPersonalError`, and with `MissionAlreadyRunningError` while the
-   * workspace has an unended mission on the objective, whoever started it.
+   * workspace has an unended mission on the objective, whoever started it. It also rejects as
+   * `MissionCheckouts.of` does for the repository and base branch, and, when there is a
+   * repository, as `WorkRepositories.requireCovered` does for the agent's GitHub App.
    *
    * Where the mission runs is decided here from the stored marks, as `MissionSandbox` reads them. A
    * mission for the host is refused with `MissionHostNeedsMacError` for a bench that is not a
@@ -80,17 +90,26 @@ export class StoredMissionStart implements MissionStart {
 
   async start(request: MissionStartRequest): Promise<StartedMission> {
     const objective = await this.props.objectives.resolve(request);
-    const sandbox = await this.sandboxOf(request);
+    const held = await this.props.holdings.find({
+      workspaceId: request.workspaceId,
+      id: request.objectiveId,
+    });
+    const { sandbox } = MissionSandbox.resolve(held);
+    const scope = StoredMissionStart.scopeOf({ request, objective });
+    const checkout = await this.checkoutOf({ request, held });
     const mission = StoredMissionStart.missionOn({
       request,
-      objective,
+      scope,
       sandbox,
+      checkout,
     });
+
     const route = await this.props.routing.route({
       ...request,
       workOwnerId: request.userId,
     });
     await this.requireRunnable({ request, sandbox, benchId: route.bench.id });
+    await this.requireCovered({ request, checkout });
 
     const now = new Date();
     const started = await this.props.missions.start(
@@ -98,6 +117,7 @@ export class StoredMissionStart implements MissionStart {
         request,
         objective,
         mission,
+        repository: checkout.repository,
         route,
         now,
       }),
@@ -109,12 +129,34 @@ export class StoredMissionStart implements MissionStart {
     return { threadId: started.thread.id, taskId: started.task.id };
   }
 
-  private async sandboxOf(request: MissionStartRequest): Promise<SandboxMark> {
-    const held = await this.props.holdings.find({
+  private checkoutOf(props: {
+    request: MissionStartRequest;
+    held: MissionObjective;
+  }): Promise<MissionCheckout> {
+    const { request, held } = props;
+    return this.props.checkouts.of({
       workspaceId: request.workspaceId,
-      id: request.objectiveId,
+      objectiveId: request.objectiveId,
+      objective: held,
+      picked: request.repository,
+      baseBranch: request.baseBranch,
     });
-    return MissionSandbox.resolve(held).sandbox;
+  }
+
+  private async requireCovered(props: {
+    request: MissionStartRequest;
+    checkout: MissionCheckout;
+  }): Promise<void> {
+    const { workspaceId, agentId } = props.request;
+    const { repository } = props.checkout;
+    if (repository !== null) {
+      await this.props.repositories.requireCovered({
+        asker: 'mission',
+        workspaceId,
+        agentId,
+        repository,
+      });
+    }
   }
 
   private async requireRunnable(props: {
@@ -162,13 +204,11 @@ export class StoredMissionStart implements MissionStart {
     return 1 + request.ticketsInFlight;
   }
 
-  private static missionOn(props: {
+  private static scopeOf(props: {
     request: MissionStartRequest;
     objective: ObjectiveScope;
-    sandbox: SandboxMark;
-  }): TaskMission {
-    const { request, objective, sandbox } = props;
-    const { objectiveId, trustedLogins, baseBranch, ticketsInFlight } = request;
+  }): Pick<TaskMission, 'scopeKind' | 'scopeId'> {
+    const { request, objective } = props;
     const url = objective.links.epic ?? objective.links.initiative ?? '';
     const scope = ObjectiveMissionScope.of({
       provider: objective.provider,
@@ -176,12 +216,25 @@ export class StoredMissionStart implements MissionStart {
       url,
     });
     if (scope === null) {
-      throw new MissionScopeUnknownError({ objectiveId });
+      throw new MissionScopeUnknownError({
+        objectiveId: request.objectiveId,
+      });
     }
+    return { scopeKind: scope.scopeKind, scopeId: scope.scopeId };
+  }
+
+  private static missionOn(props: {
+    request: MissionStartRequest;
+    scope: Pick<TaskMission, 'scopeKind' | 'scopeId'>;
+    sandbox: SandboxMark;
+    checkout: MissionCheckout;
+  }): TaskMission {
+    const { request, scope, sandbox, checkout } = props;
+    const { objectiveId, trustedLogins, ticketsInFlight } = request;
+    const { baseBranch } = checkout;
     return {
       objectiveId,
-      scopeKind: scope.scopeKind,
-      scopeId: scope.scopeId,
+      ...scope,
       settings: { trustedLogins, baseBranch, ticketsInFlight, sandbox },
     };
   }
@@ -190,10 +243,11 @@ export class StoredMissionStart implements MissionStart {
     request: MissionStartRequest;
     objective: ObjectiveScope;
     mission: TaskMission;
+    repository: string | null;
     route: TaskRoute;
     now: Date;
   }): NewMission {
-    const { request, objective, mission, route, now } = props;
+    const { request, objective, mission, repository, route, now } = props;
     const { userId, workspaceId, claudeTokenId } = request;
     return {
       thread: {
@@ -203,7 +257,7 @@ export class StoredMissionStart implements MissionStart {
         scopeKind: objective.scopeKind,
         scopeId: objective.scopeId,
         ticketRef: null,
-        repository: objective.repository,
+        repository,
       },
       task: {
         workspaceId,
@@ -215,7 +269,7 @@ export class StoredMissionStart implements MissionStart {
         agentId: route.agentId,
         kind: 'chat',
         question: MissionPrompt.of(mission),
-        repository: objective.repository,
+        repository,
         links: objective.links,
         queuedAt: now,
         slotWeight: StoredMissionStart.weightOf(request),

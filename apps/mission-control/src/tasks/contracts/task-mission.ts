@@ -9,7 +9,7 @@ const trustedLoginSchema = z
   .regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,38}(?:\[bot\])?$/u, 'Not a GitHub login');
 
 /** A git branch name with nothing a shell would read as more than the name. */
-const baseBranchSchema = z
+export const baseBranchSchema = z
   .string()
   .max(255)
   .regex(/^[\w.][\w./+@-]*$/u, 'Not a branch name');

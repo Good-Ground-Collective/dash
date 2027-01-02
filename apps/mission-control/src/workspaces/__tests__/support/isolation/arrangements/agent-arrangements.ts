@@ -136,6 +136,12 @@ export class AgentArrangements {
     });
   }
 
+  /** `readyBench` and `preparingAgent`, as a mission with a repository needs both. */
+  static async startingAgent(stage: CaseStage): Promise<void> {
+    await AgentArrangements.readyBench(stage);
+    await AgentArrangements.preparingAgent(stage);
+  }
+
   /** `preparingAgent`, with the shared initiative on a Project board and none of its epics open, so that a preparation chat needs a repository chosen. */
   static async choosingRepository(stage: CaseStage): Promise<void> {
     await stage.run(

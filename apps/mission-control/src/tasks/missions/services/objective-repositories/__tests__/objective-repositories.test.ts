@@ -30,7 +30,7 @@ describe('UrlObjectiveRepositories', () => {
       tickets: [ticket({ url: 'https://github.com/acme/web/issues/1' })],
     });
 
-    expect(objectiveRepositories.forPreparation(proposed)).toEqual({
+    expect(objectiveRepositories.choiceFor(proposed)).toEqual({
       repository: 'acme/app',
       suggestedRepositories: [],
     });
@@ -43,7 +43,7 @@ describe('UrlObjectiveRepositories', () => {
       Planned.epicIn('acme/old', 'closed'),
     );
 
-    expect(objectiveRepositories.forPreparation(proposed)).toEqual({
+    expect(objectiveRepositories.choiceFor(proposed)).toEqual({
       repository: 'acme/api',
       suggestedRepositories: [],
     });
@@ -57,7 +57,7 @@ describe('UrlObjectiveRepositories', () => {
       Planned.epicIn('acme/old', 'closed'),
     );
 
-    expect(objectiveRepositories.forPreparation(proposed)).toEqual({
+    expect(objectiveRepositories.choiceFor(proposed)).toEqual({
       repository: null,
       suggestedRepositories: ['acme/api', 'acme/web'],
     });
@@ -87,7 +87,7 @@ describe('UrlObjectiveRepositories with nothing to name', () => {
       }),
     ],
   ])('names and suggests nothing for %s', (_name, proposed) => {
-    expect(objectiveRepositories.forPreparation(proposed)).toEqual({
+    expect(objectiveRepositories.choiceFor(proposed)).toEqual({
       repository: null,
       suggestedRepositories: [],
     });

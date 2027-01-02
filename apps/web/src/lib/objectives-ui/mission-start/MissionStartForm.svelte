@@ -84,7 +84,9 @@
           ? null
           : {
               workspaceId,
-              repositories: draft.offer.repositories,
+              repositories:
+                draft.offer.repositories?.map(({ fullName }) => fullName) ??
+                null,
               suggested: offered.suggestedRepositories,
               picked: draft.repository,
               pick: (repository: string) => {

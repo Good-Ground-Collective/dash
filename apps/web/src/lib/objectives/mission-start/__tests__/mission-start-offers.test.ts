@@ -118,8 +118,10 @@ describe('MissionStartOffers.of', () => {
     expect(Offers.of({})?.connectionId).toBe('github-orchard');
   });
 
-  it('offers the connected repositories to a picker', () => {
-    expect(Offers.of({})?.repositories).toEqual(['orchard/sync']);
+  it('offers each connected repository with its default branch to a picker', () => {
+    expect(Offers.of({})?.repositories).toEqual([
+      { fullName: 'orchard/sync', defaultBranch: 'trunk' },
+    ]);
   });
 
   it('offers nothing for a done objective', () => {

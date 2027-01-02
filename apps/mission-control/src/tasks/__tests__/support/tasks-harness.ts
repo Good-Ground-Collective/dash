@@ -62,7 +62,7 @@ export class TasksHarness {
   readonly records: InMemoryBenchRecords;
   /** What the objectives hold, as a mission start reads it. */
   readonly holdings: InMemoryMissionObjectives;
-  /** The workspaces’ connections, as a preparation chat’s repository is checked against them. */
+  /** The workspaces’ connections, as a chat’s or a mission’s repository is checked against them. */
   readonly connections: InMemoryConnectionRepository;
   /** What every agent’s GitHub App may do. */
   readonly grants: InMemoryAgentGithubGrants;

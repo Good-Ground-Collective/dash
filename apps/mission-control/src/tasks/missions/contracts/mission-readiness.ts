@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { pickedRepositorySchema } from '#src/tasks/missions/contracts/picked-repository.ts';
+
 export const missionReadinessCheckIds = [
   'breakdown',
   'github',
@@ -17,6 +19,11 @@ export const missionReadinessParamsSchema = z.object({
 
 export const missionReadinessQuerySchema = z.object({
   agentId: z.uuid().describe('The agent the mission would run as.'),
+  repository: pickedRepositorySchema
+    .optional()
+    .describe(
+      'The repository picked to work in, as `owner/name`. Ignored when the objective has one of its own.',
+    ),
   benchId: z
     .string()
     .min(1)

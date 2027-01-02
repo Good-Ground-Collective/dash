@@ -28,8 +28,8 @@ const repositories = ['orchard/app', 'orchard/sync', 'orchard/web'];
 describe('RepositoryChoices', () => {
   it('lists each repository once, without archived or suspended ones', () => {
     expect(RepositoryChoices.listed(connections)).toEqual([
-      'orchard/app',
-      'Orchard/Sync',
+      { fullName: 'orchard/app', defaultBranch: 'main' },
+      { fullName: 'Orchard/Sync', defaultBranch: 'main' },
     ]);
   });
 
