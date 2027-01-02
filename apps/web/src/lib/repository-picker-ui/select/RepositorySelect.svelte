@@ -30,7 +30,7 @@
       suggested,
     }),
   );
-  /** Read only in an effect, so the server's markup and the first render agree. */
+  /** The stored choice is read only in the effect, so the server's markup and the first render agree. */
   const memory = $derived(new BrowserRepositoryMemory({ workspaceId }));
 
   $effect(() => {
