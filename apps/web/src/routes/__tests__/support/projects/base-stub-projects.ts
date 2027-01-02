@@ -90,7 +90,6 @@ export const baseStubProjects: {
   { name: 'github-ci-failures', port: 4340 },
   { name: 'notifications', port: 4345 },
   { name: 'summaries', port: 4346 },
-  { name: 'away', port: 4400 },
   { name: 'mentions', port: 4383 },
   { name: 'needs-you-diagnostics', port: 4396 },
   { name: 'agent-sprites', port: 4348 },

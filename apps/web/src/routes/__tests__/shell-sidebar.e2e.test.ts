@@ -52,13 +52,10 @@ for (const theme of ['characters', 'disciplined']) {
   }
 }
 
-test('the sidebar holds the workspace, the links, the account with the Away pill, then Needs you', async ({
+test('the sidebar holds the workspace, the links, the account, then Needs you', async ({
   page,
 }) => {
   await ShellParts.signIn({ page, missionControl });
-  await page.request.post(
-    `${missionControl}/api/people/me/presence/__stub/silent?away=true`,
-  );
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
 
@@ -66,7 +63,6 @@ test('the sidebar holds the workspace, the links, the account with the Away pill
   const workspace = await ShellParts.box(ShellParts.workspace(page));
   const navigation = await ShellParts.box(ShellParts.navigation(page));
   const account = await ShellParts.box(ShellParts.account(page));
-  const pill = await ShellParts.box(ShellParts.pill(page));
   const needsYou = await ShellParts.box(ShellParts.needsYou(page));
 
   expect(workspace.bottom).toBeLessThanOrEqual(navigation.y);
@@ -75,8 +71,7 @@ test('the sidebar holds the workspace, the links, the account with the Away pill
   const toggle = await ShellParts.box(ShellParts.toggle(page));
   expect(navigation.bottom).toBeLessThanOrEqual(toggle.y);
   expect(toggle.bottom).toBeLessThanOrEqual(account.y);
-  expect(pill.x).toBeGreaterThanOrEqual(account.right);
-  expect(pill.right).toBeLessThanOrEqual(sidebar.right);
+  expect(account.right).toBeLessThanOrEqual(sidebar.right);
   expect(needsYou.right).toBeLessThanOrEqual(sidebar.right);
   expect(sidebar.bottom - needsYou.bottom).toBeLessThan(24);
 
@@ -172,22 +167,6 @@ for (const height of [800, 360]) {
     );
   });
 }
-
-test('turning on Away from the open menu leaves the account button where it was', async ({
-  page,
-}) => {
-  await ShellParts.signIn({ page, missionControl });
-  await page.setViewportSize({ width: 1168, height: 800 });
-  await page.goto('/');
-  const before = await ShellParts.box(ShellParts.account(page));
-
-  await ShellParts.account(page).click();
-  await page.getByRole('menuitemcheckbox', { name: /I'm away/u }).click();
-  await expect(ShellParts.pill(page)).toBeVisible();
-  await page.keyboard.press('Escape');
-
-  expect(await ShellParts.box(ShellParts.account(page))).toEqual(before);
-});
 
 for (const width of [1280, 1168, 1167, 390]) {
   test(`at ${width} px there is one of each part, reached by keyboard in order`, async ({

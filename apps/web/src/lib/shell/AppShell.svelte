@@ -4,7 +4,6 @@
   import type { Viewer } from '#lib/api/mission-control.ts';
   import type { MyWorkspaces } from '#lib/api/workspaces/workspace-contracts.ts';
   import type { BuildStamp } from '#lib/build/build-stamp.ts';
-  import AwayPill from '#lib/presence-ui/AwayPill.svelte';
   import NeedsYou from '#lib/shell/NeedsYou.svelte';
   import PrimaryNav from '#lib/shell/PrimaryNav.svelte';
   import type { SidebarChoice } from '#lib/shell/sidebar/sidebar-choice-cookie.ts';
@@ -89,9 +88,6 @@
           <PrimaryNav {iconOnly} />
           <SidebarToggle {expanded} {iconOnly} ontoggle={toggleSidebar} />
           <div class="actions">
-            {#if viewer}
-              <AwayPill compact={!expanded} />
-            {/if}
             <ViewerAvatar {viewer} {build} />
           </div>
         </div>
@@ -161,7 +157,6 @@
     margin-left: auto;
     display: flex;
     align-items: center;
-    gap: var(--space-2);
   }
 
   .content {
@@ -274,10 +269,7 @@
     }
 
     .actions {
-      position: relative;
       flex: none;
-      flex-direction: row-reverse;
-      justify-content: flex-end;
       margin: 0 0 var(--space-1);
     }
 

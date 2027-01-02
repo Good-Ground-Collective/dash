@@ -261,31 +261,6 @@ test('collapsed, Needs you shows a count, a quiet dot or nothing', async ({
   }
 });
 
-test('collapsed, Away is a dot on the account button that is still announced', async ({
-  page,
-}) => {
-  await CollapsedSidebar.open(page, missionControl);
-  const before = await ShellParts.box(ShellParts.account(page));
-
-  await ShellParts.account(page).click();
-  await page.getByRole('menuitemcheckbox', { name: /I'm away/u }).click();
-  await expect(ShellParts.pill(page)).toHaveText('Away');
-  await page.keyboard.press('Escape');
-
-  expect(await ShellParts.box(ShellParts.account(page))).toEqual(before);
-  const dot = await ShellParts.box(ShellParts.pill(page));
-  expect(dot).toMatchObject({ width: 12, height: 12 });
-  expect(dot.x).toBeGreaterThan(before.x + before.width / 2);
-  expect(dot.y).toBeGreaterThan(before.y + before.height / 2);
-  expect(dot.right).toBeLessThanOrEqual(before.right);
-
-  await ShellParts.toggle(page).click();
-  await CollapsedSidebar.expectWidth(page, 224);
-  expect(
-    (await ShellParts.box(ShellParts.pill(page))).x,
-  ).toBeGreaterThanOrEqual(before.right);
-});
-
 for (const height of [800, 360]) {
   test(`collapsed in a ${height} px tall window, the menu and the panel open inside it`, async ({
     page,
