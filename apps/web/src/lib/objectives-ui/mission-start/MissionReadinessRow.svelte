@@ -26,7 +26,6 @@
       checking: boolean;
       confirm: (confirmed: boolean) => void;
     };
-    /** The mission's bench, chosen in the bench row. */
     bench: {
       benches: TaskBenchChoices | null;
       picked: string;
@@ -84,6 +83,7 @@
             benches={bench.benches}
             hints={false}
             labelHidden
+            describedBy={check === null ? undefined : textId}
             bind:picked={() => bench.picked, (benchId) => bench.pick(benchId)}
           />
         </div>

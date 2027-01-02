@@ -14,6 +14,7 @@ const readinessSchema = z.enum([
   'bench-warning',
   'bench-failing',
 ]);
+export type ReadinessScenario = z.infer<typeof readinessSchema>;
 const startSchema = z.enum(['ok', 'running', 'refused', 'needs-mac']);
 
 interface Reply {
@@ -31,7 +32,7 @@ interface Reply {
  * host that doesn't confirm it is refused whatever `name` says.
  */
 export class ObjectivesMissionStartStub {
-  private readiness: z.infer<typeof readinessSchema> = 'ready';
+  private readiness: ReadinessScenario = 'ready';
   private marked = markedForHost;
   private start: z.infer<typeof startSchema> = 'ok';
   private asked: Record<string, string>[] = [];

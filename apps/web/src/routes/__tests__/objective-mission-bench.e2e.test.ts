@@ -64,6 +64,9 @@ test('a blocked bench row links to the task settings', async () => {
   await expect(
     start.benchRow().getByRole('link', { name: 'Task settings' }),
   ).toHaveAttribute('href', '/settings/tasks');
+  await expect(start.benchSelect()).toHaveAccessibleDescription(
+    /The bench is full\./u,
+  );
   await expect(start.submit()).toBeDisabled();
 });
 
@@ -76,7 +79,8 @@ test('the bench list is there before the first answer and after a failed one, an
   await expect(sheet.getByRole('status')).toHaveText('Checking…');
   await expect(select).toHaveValue(MissionStartDriver.BENCH_ID);
   await expect(sheet.locator('[data-check]')).toHaveCount(1);
-  await expect(row).toHaveText(/^(?!.*(Ready|Warning|Blocked))/u);
+  await expect(row).not.toContainText(/Ready|Warning|Blocked/u);
+  await expect(select).not.toHaveAttribute('aria-describedby');
   await select.focus();
   const original = await select.elementHandle();
 

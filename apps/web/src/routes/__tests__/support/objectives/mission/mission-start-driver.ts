@@ -1,6 +1,9 @@
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { z } from 'zod';
-import { missionThreadId } from './objectives-mission-start-stub.ts';
+import {
+  missionThreadId,
+  type ReadinessScenario,
+} from './objectives-mission-start-stub.ts';
 
 const receivedSchema = z.object({
   asked: z.array(z.record(z.string(), z.string())),
@@ -51,17 +54,7 @@ export class MissionStartDriver {
     expect(saved.status()).toBe(200);
   }
 
-  async readiness(
-    name:
-      | 'ready'
-      | 'warning'
-      | 'failing'
-      | 'host'
-      | 'host-blocked'
-      | 'bench-warning'
-      | 'bench-failing',
-    marked?: string,
-  ): Promise<void> {
+  async readiness(name: ReadinessScenario, marked?: string): Promise<void> {
     const query = new URLSearchParams(
       marked === undefined ? { name } : { name, marked },
     );
@@ -95,7 +88,6 @@ export class MissionStartDriver {
     };
   }
 
-  /** The bench list in the sheet's bench row. */
   benchSelect(): Locator {
     return this.benchRow().getByRole('combobox', { name: 'Bench' });
   }

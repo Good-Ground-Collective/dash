@@ -8,6 +8,7 @@
     picked = $bindable(''),
     hints = true,
     labelHidden = false,
+    describedBy,
   }: {
     id: string;
     benches: TaskBenchChoices | null;
@@ -17,6 +18,8 @@
     hints?: boolean;
     /** Whether the label is left to screen readers, where the surroundings already name the list. */
     labelHidden?: boolean;
+    /** The id of the text that says more about the chosen bench. */
+    describedBy?: string | undefined;
   } = $props();
 
   const options = $derived(TaskBenchOptions.of(benches));
@@ -24,7 +27,12 @@
 
 <div class="auth-field">
   <label for={id} class:visually-hidden={labelHidden}>Bench</label>
-  <select {id} name="benchId" bind:value={picked}>
+  <select
+    {id}
+    name="benchId"
+    aria-describedby={describedBy}
+    bind:value={picked}
+  >
     <option value="">Choose a bench</option>
     {#each options as option (option.benchId)}
       <option value={option.benchId} disabled={option.refusal !== null}>
