@@ -4,8 +4,10 @@ import { CredentialsRevokedError } from '#src/agent-profiles/errors.ts';
 import type { AgentRunCredentialIssuer } from '#src/agent-profiles/services/agent-run-credential-issuer/agent-run-credential-issuer.ts';
 import type { RunClaudeTokens } from '#src/agent-profiles/services/run-claude-tokens/run-claude-tokens.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
+import { flightRulesPluginId } from '#src/benches/definitions/flight-rules-plugin/flight-rules-plugin.ts';
 import type { OwnedConnections } from '#src/connections/services/owned-connections/owned-connections.ts';
 import type { BenchTaskRunCredentials } from '#src/tasks/contracts/bench-task-routes.ts';
+import type { Task } from '#src/tasks/contracts/task.ts';
 import type { BenchPlace } from '#src/tasks/contracts/task-operations.ts';
 import { TaskLeaseLostError } from '#src/tasks/errors.ts';
 import type { TaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
@@ -38,7 +40,8 @@ export interface RunCredentialRelease {
    * gets its starter's credentials, with the refusals of `PersonalRunCredentialIssuer.issue`; the
    * agent-side refusals, including a missing profile and agent identities being turned off, are
    * those of `AgentRunCredentialIssuer.issue`. The run is restricted unless its starter paired the
-   * bench.
+   * bench. An agent's preparation chat lists flight-rules among its plugins, whether or not the
+   * agent's profile does.
    */
   issue(
     props: BenchPlace & { taskId: string; claimId: string },
@@ -97,7 +100,12 @@ export class FencedRunCredentialRelease implements RunCredentialRelease {
       ...run,
       agentProfileId: task.agentId,
     });
-    return { work: 'agent', restricted, ...agent };
+    return {
+      work: 'agent',
+      restricted,
+      ...agent,
+      plugins: FencedRunCredentialRelease.plugins(task, agent.plugins),
+    };
   }
 
   /** The release over `tasks`, with `principals` naming who paired each bench. */
@@ -116,5 +124,12 @@ export class FencedRunCredentialRelease implements RunCredentialRelease {
       }),
       principals: props.principals,
     });
+  }
+
+  /** A container loads only the plugins listed, and planning an objective needs flight-rules. */
+  private static plugins(task: Task, profilePlugins: string[]): string[] {
+    return task.preparationObjectiveId === null
+      ? profilePlugins
+      : [...new Set([...profilePlugins, flightRulesPluginId])];
   }
 }

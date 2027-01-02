@@ -66,6 +66,7 @@ export class TaskRows {
       queuedAt: row.queuedAt,
       slotWeight: row.slotWeight,
       mission: TaskRows.mission(row),
+      preparationObjectiveId: row.preparationObjectiveId,
       claudeTokenPinId: row.claudeTokenPinId,
       network: storedTaskNetworkSchema.parse(row.network),
     };
@@ -92,6 +93,7 @@ export class TaskRows {
       missionScopeKind: task.mission?.scopeKind,
       missionScopeId: task.mission?.scopeId,
       missionSettings: task.mission?.settings,
+      preparationObjectiveId: task.preparationObjectiveId,
       claudeTokenPinId: task.claudeTokenPinId,
       network: task.network,
     };

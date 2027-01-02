@@ -64,6 +64,9 @@ import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspac
  * it, and each workspace has at most one unended mission per objective, whoever started it,
  * because a mission's status and handoff are kept per workspace and scope. The objective is named by its
  * tracker node id and is not a foreign key, because objective rows are replaced on every sync.
+ * A `chat` task that is no mission may instead have `preparation_objective_id` set, naming in the
+ * same way the objective whose planning it prepares, and each workspace has at most one unended
+ * preparation chat per objective.
  * `claude_token_pin_id` is the Claude token the owner chose for the task.
  *
  * `network` is what the person who started the task let it reach, null meaning `internet`.
@@ -145,6 +148,7 @@ export const taskTable = pgTable(
     ),
     missionSettings: jsonb('mission_settings').$type<MissionSettings>(),
     network: text('network', { enum: knownTaskNetworkModes }),
+    preparationObjectiveId: text('preparation_objective_id'),
   },
   (table) => [
     foreignKey({
@@ -169,6 +173,15 @@ export const taskTable = pgTable(
       .where(
         sql`${table.missionObjectiveId} is not null and ${table.state} in ('queued', 'running', 'waiting_on_you', 'resumable')`,
       ),
+    uniqueIndex('task_open_preparation_idx')
+      .on(table.workspaceId, table.preparationObjectiveId)
+      .where(
+        sql`${table.preparationObjectiveId} is not null and ${table.state} in ('queued', 'running', 'waiting_on_you', 'resumable')`,
+      ),
+    check(
+      'task_preparation_check',
+      sql`${table.preparationObjectiveId} is null or (${table.kind} = 'chat' and ${table.missionObjectiveId} is null)`,
+    ),
     check(
       'task_mission_columns_check',
       sql`num_nonnulls(${table.missionObjectiveId}, ${table.missionScopeKind}, ${table.missionScopeId}, ${table.missionSettings}) in (0, 4)`,
