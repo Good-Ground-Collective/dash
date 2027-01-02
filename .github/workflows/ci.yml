@@ -24,11 +24,11 @@ jobs:
 
       - run: shellcheck -x infra/hosts/db/*.sh infra/hosts/db/remote/*.sh infra/hosts/db/files/bin/* infra/hosts/app/*.sh infra/hosts/app/remote/*.sh
 
-      - run: shellcheck -x bin/deploy-gate bin/deploy-jira-app bin/image bin/image-secret-scan bin/kamal bin/test-deploy-gate bin/test-deploy-jira-app bin/test-image-secret-scan bin/check-runner-labels bin/__tests__/check-runner-labels.test.sh bin/bench-sandbox-image bin/test-bench-sandbox-image apps/mission-control/bin/dash plugins/dash-heartbeats/scripts/dash-hooks.sh plugins/dash-heartbeats/scripts/dash-mcp.sh plugins/dash-heartbeats/scripts/active-install.sh plugins/dash-heartbeats/scripts/plugin-install.sh plugins/dash-heartbeats/bin/dash-hooks apps/bench-daemon/install.sh apps/bench-daemon/bin/build-release
+      - run: shellcheck -x bin/deploy-gate bin/deploy-jira-app bin/image bin/image-secret-scan bin/kamal bin/test-deploy-gate bin/test-image-secret-scan bin/check-runner-labels bin/__tests__/check-runner-labels.test.sh bin/__tests__/deploy-jira-app.test.sh bin/bench-sandbox-image bin/test-bench-sandbox-image apps/mission-control/bin/dash plugins/dash-heartbeats/scripts/dash-hooks.sh plugins/dash-heartbeats/scripts/dash-mcp.sh plugins/dash-heartbeats/scripts/active-install.sh plugins/dash-heartbeats/scripts/plugin-install.sh plugins/dash-heartbeats/bin/dash-hooks apps/bench-daemon/install.sh apps/bench-daemon/bin/build-release
 
       - run: bin/test-deploy-gate
 
-      - run: bin/test-deploy-jira-app
+      - run: bin/__tests__/deploy-jira-app.test.sh
 
       - run: bin/__tests__/check-runner-labels.test.sh
 
@@ -805,6 +805,8 @@ jobs:
     permissions:
       contents: read
       packages: read
+    outputs:
+      deployed: ${{ steps.gate.outputs.go }}
     env:
       VERSION: ${{ needs.release.outputs.version }}
       READY: ${{ secrets.TS_OAUTH_CLIENT_ID != '' && secrets.TS_OAUTH_SECRET != '' && secrets.DASH_DEPLOY_SSH_KEY != '' && vars.DASH_APP_SSH_HOST_KEY != '' }}
@@ -965,9 +967,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           READY: ${{ secrets.FORGE_EMAIL != '' && secrets.FORGE_API_TOKEN != '' }}
+          DEPLOYED: ${{ needs.deploy.outputs.deployed }}
         run: |
           if [[ $READY != true ]]; then
             echo "::notice title=Jira app skipped::The production environment lacks FORGE_EMAIL or FORGE_API_TOKEN. See apps/jira-app/README.md."
+            exit 0
+          elif [[ $DEPLOYED != true ]]; then
+            echo "::notice title=Jira app skipped::Dash itself was not deployed, so the Jira app was not either. The deploy job says why."
             exit 0
           fi
 
@@ -991,7 +997,10 @@ jobs:
 
       - name: Install the Forge CLI
         if: steps.gate.outputs.go == 'true'
-        run: npm install --global --ignore-scripts @forge/cli@16.2.0
+        working-directory: apps/jira-app/forge-cli
+        run: |
+          npm ci --ignore-scripts
+          echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
 
       - name: Deploy the Jira app
         if: steps.gate.outputs.go == 'true'

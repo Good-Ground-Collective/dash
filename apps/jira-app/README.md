@@ -16,7 +16,12 @@ Each call carries the app's own login. The addresses are under `https://dash.dou
 
 ## Deploys
 
-The `jira-app` job in `.github/workflows/ci.yml` deploys to `production` with a Dash release, after Dash itself is deployed, using `bin/deploy-jira-app`. Without both deploy secrets it posts a notice and skips.
+The `jira-app` job in `.github/workflows/ci.yml` deploys to `production` with a Dash release, after Dash itself is deployed, using `bin/deploy-jira-app`. It posts a notice and skips without both deploy secrets, when Dash itself was not deployed, or when a newer release exists.
+
+The Forge CLI's version is pinned in `forge-cli/package.json`, and its dependencies in the lockfile beside it. Before upgrading it, check that:
+
+- `npm ci --ignore-scripts` works in `forge-cli`, because npm can leave an optional dependency out of a new lockfile
+- the new version still prints "Could not perform some linting actions" when a lint check can't run, because `bin/deploy-jira-app` stops on exactly that text
 
 ## One-time steps
 
@@ -46,6 +51,6 @@ Some changes make a new major version, and each site stays on its old version un
 Such a change fails the lint until a person approves it. The first production deploy may ask for the same approval. To approve:
 
 1. Make a clean checkout of the released tag.
-2. Install the version of `@forge/cli` that the `jira-app` job pins, and log in with `forge login`.
-3. In `apps/jira-app`, run `forge deploy -e production --approve MAJOR_VERSION_RULE`.
+2. On a Node version the Forge CLI accepts (on Node 24, that is `^24.22.1`), run `npm ci --ignore-scripts` in `apps/jira-app/forge-cli`.
+3. In `apps/jira-app`, log in with `forge-cli/node_modules/.bin/forge login`, then run `forge-cli/node_modules/.bin/forge deploy -e production --approve MAJOR_VERSION_RULE`.
 4. Re-run the failed job.

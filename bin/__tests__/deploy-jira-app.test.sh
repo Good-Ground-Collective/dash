@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Tests when bin/deploy-jira-app deploys, against a stub forge.
-# Usage: bin/test-deploy-jira-app
+# Usage: bin/__tests__/deploy-jira-app.test.sh
 set -euo pipefail
 
-bin="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+bin="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 app="$(cd "$bin/../apps/jira-app" && pwd)"
 stub=$(mktemp -d)
 trap 'rm -rf "$stub"' EXIT
