@@ -84,6 +84,7 @@ export class TaskLeases {
       endedAt: null,
       cancelRequestedAt: null,
       credentialsRevokedAt: null,
+      jiraAccess: null,
       interruptRequestedAt: null,
       resumableAt: null,
       pauseRequestedAt: null,
@@ -136,6 +137,7 @@ export class TaskLeases {
     task.state = 'running';
     task.claudeTokenId = claim.claudeTokenId;
     task.claimId = randomUUID();
+    task.jiraAccess = null;
     TaskLeases.clearRevocation(task);
     task.claimedAt = claim.now;
     task.startedAt = claim.now;

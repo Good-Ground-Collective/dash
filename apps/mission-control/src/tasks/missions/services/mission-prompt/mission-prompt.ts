@@ -5,7 +5,7 @@ import type { TaskMission } from '#src/tasks/contracts/task-mission.ts';
  * hands the orchestrate skill the command that records it, with the run settings as its arguments.
  */
 export class MissionPrompt {
-  static of(mission: TaskMission): string {
+  static of(mission: TaskMission, notes: readonly string[] = []): string {
     const { scopeKind, scopeId, settings } = mission;
     const trust = settings.trustedLogins
       .map((login) => `--trust ${MissionPrompt.shellWord(login)}`)
@@ -15,6 +15,7 @@ export class MissionPrompt {
       'The owner started it from Dash, and that is the go-ahead. Start it with:',
       `flight-rules mission start ${scopeKind} ${scopeId} ${trust} --base ${settings.baseBranch}`,
       "Don't ask for the go-ahead again. Ask every other question with ask_human.",
+      ...notes,
     ].join('\n');
   }
 

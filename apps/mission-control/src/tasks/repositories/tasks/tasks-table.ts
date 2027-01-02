@@ -23,6 +23,7 @@ import {
   type TaskLinks,
   taskSlotWeightRange,
 } from '#src/tasks/contracts/task.ts';
+import type { RunJiraAccess } from '#src/tasks/contracts/jira-run-credentials/run-jira-access.ts';
 import type { MissionSettings } from '#src/tasks/contracts/task-mission.ts';
 import { researchThreadTable } from '#src/tasks/repositories/research-threads/research-threads-table.ts';
 import {
@@ -78,6 +79,10 @@ import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspac
  * Its lease is no longer extended, and the run ends as `RevokedRunEndings` says. It is cleared
  * when the task is queued or claimed again.
  *
+ * `jira_access` is the Jira site and the kind of access, the app or a service account, of the
+ * latest Jira login given to the run. It is written before the login is answered, cleared when the
+ * task is queued or claimed again, and kept when it ends.
+ *
  * `result_artifact_id` is not a foreign key because artifacts cascade by their own rules and a task
  * row must outlive them.
  */
@@ -129,6 +134,7 @@ export const taskTable = pgTable(
     credentialsRevokedAt: timestamp('credentials_revoked_at', {
       withTimezone: true,
     }),
+    jiraAccess: jsonb('jira_access').$type<RunJiraAccess>(),
     sessionId: text('session_id'),
     questionId: text('question_id'),
     resultArtifactId: text('result_artifact_id'),

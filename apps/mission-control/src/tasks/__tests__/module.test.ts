@@ -75,11 +75,11 @@ describe.skipIf(databaseUrl === null)('TasksModule.on', () => {
       runCredentialIssuer: new AgentRunCredentialIssuerWorld().issuer,
       runClaudeTokens: new AgentRunCredentialIssuerWorld().runClaudeTokens(),
       ownedGithub: () => undefined,
+      jiraAccess: () => null,
     });
     const claimed = await TaskQueueing.claimed(store, { now: new Date() });
-    const ended = { ...claimed, sessionId: 'session-1' };
 
-    await module.changes.ended(ended);
+    await module.changes.ended({ ...claimed, sessionId: 'session-1' });
 
     expect(sessionQuestions.cancelCalls).toEqual([
       {

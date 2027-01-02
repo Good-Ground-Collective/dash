@@ -1114,6 +1114,13 @@
       "when": 1798898450735,
       "tag": "0163_task_chat_message_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 164,
+      "version": "7",
+      "when": 1798900885417,
+      "tag": "0164_task_jira_access",
+      "breakpoints": true
     }
   ]
 }

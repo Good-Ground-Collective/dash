@@ -204,7 +204,7 @@ export class ConnectionsModule implements HttpModule, WorkflowModule {
   readonly plugin: FastifyPluginAsyncZod;
   /** Each provider's owned connections, by provider id. */
   readonly owned: ReadonlyMap<string, OwnedConnections>;
-  /** The workspace's Jira sites. Null when they are off. */
+  /** The sites with their sealed API tokens, for any workspace. Null without the Jira token secret. */
   readonly jiraSiteVault: JiraSiteVault | null;
   /** The kept Jira service accounts. Null when they are off. */
   readonly jiraServiceAccountVault: JiraServiceAccountVault | null;

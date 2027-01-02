@@ -43,6 +43,19 @@ describe('PreparationPrompt', () => {
     );
   });
 
+  it('ends with the notes it is given', () => {
+    expect(
+      PreparationPrompt.of({
+        scope: epic,
+        url: 'https://acme.atlassian.net/browse/APP-7',
+        otherRepositories: [],
+        notes: ['Name them in each ticket.'],
+      })
+        .split('\n')
+        .at(-1),
+    ).toBe('Name them in each ticket.');
+  });
+
   it('titles the thread after what the chat prepares', () => {
     expect(PreparationPrompt.title(epic)).toBe('Prepare epic 12');
   });

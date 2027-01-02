@@ -116,9 +116,7 @@ const objectives = new ObjectivesModule({
   ...ObjectivesModule.trackedBy({ database, integrations, vaults }),
   liveEvents,
 });
-for (const handler of objectives.webhookHandlers) {
-  webhookEvents.register(handler);
-}
+objectives.webhookHandlers.forEach((hook) => webhookEvents.register(hook));
 const connections = new ConnectionsModule({
   registry: integrations.registry,
   ...workspaces.guards(),
@@ -267,6 +265,7 @@ const tasks = TasksModule.on({
   agents: agentProfiles.lookup,
   ...agentProfiles.taskRunServices,
   ownedGithub: () => connections.owned.get('github'),
+  jiraAccess: () => modules.jiraAgentAccess.access,
 });
 const modules = new MissionControlModules({
   config,

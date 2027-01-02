@@ -22,6 +22,7 @@ import { OwnerTaskBenchPicker } from '#src/tasks/services/task-bench-picker/task
 import { ListenedTaskChanges } from '#src/tasks/services/task-changes/task-changes.ts';
 import type { BenchCapabilities } from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
 import { OwnedTaskQueue } from '#src/tasks/services/task-queue/task-queue.ts';
+import { InMemoryJiraRuns } from '#src/tasks/__tests__/support/jira-runs/in-memory-jira-runs.ts';
 import { FencedRunCredentialRelease } from '#src/tasks/services/run-credential-release/run-credential-release.ts';
 import { EndingTaskSweep } from '#src/tasks/services/task-sweep/task-sweep.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
@@ -102,6 +103,7 @@ export class TasksModuleWiring {
       runClaudeTokens: agentRuns.runClaudeTokens(),
       ownedGithub: () => undefined,
       principals: props.accounts.repository,
+      jiraIssuer: new InMemoryJiraRuns({ world: props.world }).issuer,
     });
   }
 

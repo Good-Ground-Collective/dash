@@ -33,6 +33,7 @@ import {
 } from '#src/tasks/__tests__/support/chat/in-memory-task-transcript.ts';
 import { InMemoryTaskImages } from '#src/tasks/__tests__/support/images/in-memory-task-images.ts';
 import type { TaskImage } from '#src/tasks/images/contracts/task-image.ts';
+import { InMemoryRunJiraAccess } from '#src/tasks/__tests__/support/jira-runs/in-memory-run-jira-access.ts';
 import { InMemoryTasks } from '#src/tasks/__tests__/support/in-memory-tasks.ts';
 import { InMemorySessionStarters } from '#src/tasks/__tests__/support/services/in-memory-session-starters.ts';
 import { TaskLeases } from '#src/tasks/__tests__/support/task-leases.ts';
@@ -61,6 +62,7 @@ const inMemoryTaskWorldPropsSchema = z.object({
 export class InMemoryTaskWorld implements TaskWorld {
   readonly threads: InMemoryResearchThreads;
   readonly tasks: InMemoryTasks;
+  readonly runJiraAccess: InMemoryRunJiraAccess;
   readonly starters: InMemorySessionStarters;
   readonly chatTasks: InMemoryChatTasks;
   readonly missionRunControls: InMemoryMissionRunControls;
@@ -125,6 +127,7 @@ export class InMemoryTaskWorld implements TaskWorld {
       benchSlots: this.benchSlots,
       messages: this.messageRows,
     });
+    this.runJiraAccess = new InMemoryRunJiraAccess({ stored: this.taskRows });
     this.chatTasks = new InMemoryChatTasks({
       stored: this.taskRows,
       benchOwners: this.benchOwners,

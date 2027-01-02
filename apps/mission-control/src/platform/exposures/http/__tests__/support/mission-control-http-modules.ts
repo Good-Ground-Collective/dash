@@ -320,6 +320,7 @@ export class MissionControlHttpModules {
       runCredentialIssuer: agentProfiles.runCredentialIssuer,
       runClaudeTokens: agentProfiles.runClaudeTokens,
       ownedGithub: () => connections.owned.get('github'),
+      jiraAccess: () => null,
     });
   }
 }

@@ -30,6 +30,7 @@ import type {
   MissionCheckouts,
 } from '#src/tasks/missions/starts/services/mission-checkouts/mission-checkouts.ts';
 import type { MissionObjectives } from '#src/tasks/missions/services/mission-objectives/mission-objectives.ts';
+import type { JiraStarterNotes } from '#src/tasks/missions/services/jira-starter-notes/jira-starter-notes.ts';
 import { MissionPrompt } from '#src/tasks/missions/services/mission-prompt/mission-prompt.ts';
 import type { WorkRepositories } from '#src/tasks/missions/services/work-repositories/work-repositories.ts';
 import type { BenchCapabilities } from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
@@ -53,6 +54,7 @@ const storedMissionStartPropsSchema = z.object({
   slots: z.custom<BenchSlots>(),
   missions: z.custom<MissionTaskRepository>(),
   announcements: z.custom<TaskAnnouncements>(),
+  starterNotes: z.custom<JiraStarterNotes>(),
 });
 
 /** What the person asked to run, and on what. */
@@ -111,6 +113,11 @@ export class StoredMissionStart implements MissionStart {
     await this.requireRunnable({ request, sandbox, benchId: route.bench.id });
     await this.requireCovered({ request, checkout });
 
+    const notes = await this.props.starterNotes.linesFor({
+      workspaceId: request.workspaceId,
+      userId: request.userId,
+      objective: held,
+    });
     const now = new Date();
     const started = await this.props.missions.start(
       StoredMissionStart.newMission({
@@ -119,6 +126,7 @@ export class StoredMissionStart implements MissionStart {
         mission,
         repository: checkout.repository,
         route,
+        notes,
         now,
       }),
     );
@@ -245,6 +253,7 @@ export class StoredMissionStart implements MissionStart {
     mission: TaskMission;
     repository: string | null;
     route: TaskRoute;
+    notes: readonly string[];
     now: Date;
   }): NewMission {
     const { request, objective, mission, repository, route, now } = props;
@@ -268,7 +277,7 @@ export class StoredMissionStart implements MissionStart {
         benchName: route.bench.name,
         agentId: route.agentId,
         kind: 'chat',
-        question: MissionPrompt.of(mission),
+        question: MissionPrompt.of(mission, props.notes),
         repository,
         links: objective.links,
         queuedAt: now,
