@@ -213,6 +213,10 @@ type BenchInfoV1PayloadTasks struct {
 	// The git the runner uses.
 	Git *BenchInfoV1PayloadTasksGit `json:"git,omitempty,omitzero"`
 
+	// Whether the daemon gives a run the Jira login Dash answers with. Absent from a
+	// daemon that predates it, which ignores the login.
+	Jira *bool `json:"jira,omitempty,omitzero"`
+
 	// The Node.js the runner uses.
 	Node *BenchInfoV1PayloadTasksNode `json:"node,omitempty,omitzero"`
 

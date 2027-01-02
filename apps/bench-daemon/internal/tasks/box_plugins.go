@@ -28,14 +28,15 @@ type startBoxed struct {
 // boxedPlugins answers the plugin folders of the run: always the one Dash
 // follows it by, and flight-rules where the run may use it. A personal run
 // may, a restricted one too, since it is the image's copy and holds no
-// connector of the bench's. An agent's run does when the agent has it.
+// connector of the bench's. A mission and a run with a Jira login may too, and
+// an agent's run does when the agent has it.
 func boxedPlugins(identity *runIdentity, mission bool) *startBoxed {
 	paths := []string{heartbeatsFolder}
 	hasFlightRules := slices.ContainsFunc(identity.credentials.Plugins, func(id string) bool {
 		name, _, _ := strings.Cut(id, "@")
 		return name == flightRulesPlugin
 	})
-	if mission || identity.work == dash.WorkPersonal || hasFlightRules {
+	if mission || identity.credentials.JiraLogin() != nil || identity.work == dash.WorkPersonal || hasFlightRules {
 		paths = append(paths, flightRulesFolder)
 	}
 	return &startBoxed{PluginPaths: paths}

@@ -10,7 +10,7 @@ const tool = z.object({
 /** What a bench is, sent by its daemon when it starts. */
 export const benchInfo = new MessageDefinition({
   kind: 'bench.info',
-  version: '1.8',
+  version: '1.9',
   payload: z.object({
     hostname: z.string().min(1).max(256).describe("The bench's hostname."),
     os: z
@@ -113,6 +113,12 @@ export const benchInfo = new MessageDefinition({
           .optional()
           .describe(
             'Whether the daemon runs a chat with the `model` and `effort` its `task.assigned` names. Absent from a daemon that predates chat settings, which ignores both.',
+          ),
+        jira: z
+          .boolean()
+          .optional()
+          .describe(
+            'Whether the daemon gives a run the Jira login Dash answers with. Absent from a daemon that predates it, which ignores the login.',
           ),
         sandbox: z
           .object({

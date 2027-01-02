@@ -91,7 +91,7 @@ func (b benchGit) runEnvironment(daemon []string, github *dash.GitHubCredential)
 	b.t.Helper()
 
 	if github != nil {
-		if err := b.folder.WriteToken(github.Token); err != nil {
+		if err := b.folder.WriteToken(tokenFileName, github.Token); err != nil {
 			b.t.Fatal(err)
 		}
 	}
@@ -141,7 +141,7 @@ func TestARunsGitNeverAsksTheBenchesAskPassProgram(t *testing.T) {
 
 	for _, github := range []*dash.GitHubCredential{nil, {Token: "first-fake-token"}} {
 		env := b.runEnvironment(b.inherited(), github)
-		if err := b.folder.RemoveToken(); err != nil {
+		if err := b.folder.RemoveToken(tokenFileName); err != nil {
 			t.Fatal(err)
 		}
 		for _, host := range []string{"github.com", "example.test"} {
@@ -207,7 +207,7 @@ func TestARunsGitReadsTheTokenFileEachTime(t *testing.T) {
 	env := b.runEnvironment(b.inherited(), &dash.GitHubCredential{Token: "first-fake-token"})
 
 	for _, token := range []string{"first-fake-token", "second-fake-token"} {
-		if err := b.folder.WriteToken(token); err != nil {
+		if err := b.folder.WriteToken(tokenFileName, token); err != nil {
 			t.Fatal(err)
 		}
 		got, err := b.git(env, githubRequest("github.com"), "credential", "fill")
@@ -223,8 +223,8 @@ func TestARunsGitAnswersNothingOnceTheTokenIsGone(t *testing.T) {
 		name   string
 		remove func(folder runFolder) error
 	}{
-		{"a missing file", runFolder.RemoveToken},
-		{"an empty file", func(folder runFolder) error { return folder.WriteToken("") }},
+		{"a missing file", func(folder runFolder) error { return folder.RemoveToken(tokenFileName) }},
+		{"an empty file", func(folder runFolder) error { return folder.WriteToken(tokenFileName, "") }},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

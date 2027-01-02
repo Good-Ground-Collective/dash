@@ -79,12 +79,12 @@ func (c *GitCheck) Blocker(ctx context.Context) (reason string, blocked bool) {
 }
 
 // runnerPaths are the PATHs a runner can be given: a task's and, on a bench with
-// flight-rules, a mission's.
+// flight-rules, that of a run given it.
 func runnerPaths(environment Environment, inherited []string) []string {
 	paths := []string{runnerPath(environment.ToolDirs, nil, inherited)}
 	if environment.FlightRulesPath != "" {
-		mission := &missionRun{programDir: filepath.Dir(environment.FlightRulesPath)}
-		paths = append(paths, runnerPath(environment.ToolDirs, mission, inherited))
+		rules := &flightRulesRun{programDir: filepath.Dir(environment.FlightRulesPath)}
+		paths = append(paths, runnerPath(environment.ToolDirs, rules, inherited))
 	}
 	return slices.Compact(paths)
 }

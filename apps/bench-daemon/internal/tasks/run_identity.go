@@ -92,21 +92,25 @@ func (r *runIdentity) secrets() []string {
 	if r.credentials.GitHub != nil {
 		values = append(values, r.credentials.GitHub.Token)
 	}
+	if jira := r.credentials.JiraLogin(); jira != nil {
+		values = append(values, jira.Token)
+	}
 	return values
 }
 
 // environment are the variables that give the runner its credentials, and keep
-// gh and git away from the logins of the bench. gh reads an empty config folder
-// of the run's own. git's list of credential helpers is emptied, and holds only
-// the run's own helper when the run has GitHub. An empty GIT_ASKPASS keeps git
-// from asking any program for a login when no helper answers.
+// gh, git and flight-rules' Jira away from the logins of the bench. gh reads an
+// empty config folder of the run's own. git's list of credential helpers is
+// emptied, and holds only the run's own helper when the run has GitHub. An empty
+// GIT_ASKPASS keeps git from asking any program for a login when no helper
+// answers. The Jira variables are as jiraEnvironment says.
 func (r *runIdentity) environment() []string {
-	return r.environmentAt(r.folder.GHConfigDir(), r.folder.TokenPath())
+	return r.environmentAt(r.folder.GHConfigDir(), r.folder.TokenPath(), r.folder.JiraTokenPath())
 }
 
-// environmentAt is environment with gh's config folder and the token file at
+// environmentAt is environment with gh's config folder and the token files at
 // the paths the runner sees them by.
-func (r *runIdentity) environmentAt(ghConfigDir, tokenPath string) []string {
+func (r *runIdentity) environmentAt(ghConfigDir, tokenPath, jiraTokenPath string) []string {
 	env := []string{
 		"CLAUDE_CODE_OAUTH_TOKEN=" + r.credentials.Claude.Token,
 		"OTEL_RESOURCE_ATTRIBUTES=dash.claude_token_id=" + r.credentials.Claude.TokenID,
@@ -115,6 +119,7 @@ func (r *runIdentity) environmentAt(ghConfigDir, tokenPath string) []string {
 		"GIT_CONFIG_VALUE_0=",
 		"GIT_ASKPASS=",
 	}
+	env = append(env, r.jiraEnvironment(jiraTokenPath)...)
 	github := r.credentials.GitHub
 	if github == nil {
 		return append(env, "GIT_CONFIG_COUNT=1", "GH_TOKEN="+withoutGitHubToken)

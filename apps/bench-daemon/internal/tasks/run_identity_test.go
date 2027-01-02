@@ -105,6 +105,7 @@ func (b *bench) wantedVariables(taskID string, credentials dash.RunCredentials) 
 		"GIT_CONFIG_KEY_0":         "credential.helper",
 		"GIT_CONFIG_VALUE_0":       "",
 		"GIT_ASKPASS":              "",
+		"JIRA_OAUTH_TOKEN_FILE":    filepath.Join(filepath.Dir(b.ghConfigDir(taskID)), "jira-token"),
 	}
 	github := credentials.GitHub
 	if github == nil {

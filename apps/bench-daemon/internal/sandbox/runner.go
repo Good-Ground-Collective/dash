@@ -19,8 +19,8 @@ type RunnerSpec struct {
 	// Script is the runner program, whose folder is mounted read-only.
 	Script string
 	// Task is the task's clone, Mailbox and Hooks the run's state folders,
-	// Token the folder of its GitHub token and Mission that of a mission's
-	// settings, empty for a task that is no mission.
+	// Token the folder of its token files and Mission that of its flight-rules
+	// settings, empty for a run given none.
 	Task, Mailbox, Hooks, Token, Mission string
 }
 

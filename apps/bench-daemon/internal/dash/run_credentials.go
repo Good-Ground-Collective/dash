@@ -33,6 +33,10 @@ type RunCredentials struct {
 	// run that goes on without GitHub.
 	GitHub *GitHubCredential `json:"github"`
 
+	// Jira is nil for a run whose objective is not on Jira, and from a Mission
+	// Control that predates it.
+	Jira *JiraCredential `json:"jira,omitempty"`
+
 	Claude ClaudeCredential `json:"claude"`
 
 	// Name is the agent's name, empty for a personal run.

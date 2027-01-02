@@ -35,7 +35,7 @@ func (t *taskRun) noteStopRequests(runner runnerProcess, lease dash.TaskLease) {
 }
 
 // noteCredentialsRevoked records that the run's credentials were revoked and
-// removes its token file, at once and ahead of any grace the runner is given to
+// removes its token files, at once and ahead of any grace the runner is given to
 // stop. A runner that had finished before this was heard keeps its result, also
 // when its result is still waiting to be handled, as noteResult says.
 func (t *taskRun) noteCredentialsRevoked() {
@@ -56,7 +56,7 @@ func (t *taskRun) noteResult(line resultLine, readAt time.Time) {
 	}
 }
 
-// closeRunFolder stops the refreshing of the token and removes the run's
+// closeRunFolder stops the refreshing of the tokens and removes the run's
 // folder, once the runner has ended, and then picks up a revocation that only a
 // refresh heard of.
 func (t *taskRun) closeRunFolder() {
@@ -64,7 +64,7 @@ func (t *taskRun) closeRunFolder() {
 	t.noteRefusedRefresh()
 }
 
-// noteRefusedRefresh picks up a revocation that only a refresh of the token
+// noteRefusedRefresh picks up a revocation that only a refresh of a token
 // heard of, when the runner ended before the loop reading it got to it.
 func (t *taskRun) noteRefusedRefresh() {
 	select {
@@ -90,7 +90,7 @@ func (t *taskRun) revokedResult() (standards.TaskResultV1Payload, bool) {
 	}), true
 }
 
-// revoke stops refreshing the token for good and removes the token file, and
+// revoke stops refreshing the tokens for good and removes the token files, and
 // leaves the run's folder to the runner still in it. It waits for the
 // refreshing goroutine, so that goroutine must not call it. A nil keeper, as
 // during preparation, holds no token.
@@ -102,16 +102,18 @@ func (k *folderKeeper) revoke() {
 		k.cancel()
 	}
 	k.finished.Wait()
-	k.removeRevokedToken()
+	k.removeRevokedTokens()
 }
 
-func (k *folderKeeper) removeRevokedToken() {
-	if err := k.identity.folder.RemoveToken(); err != nil {
-		k.supervisor.say("task %s: %v", k.taskID, err)
+func (k *folderKeeper) removeRevokedTokens() {
+	for _, name := range []string{tokenFileName, jiraTokenFileName} {
+		if err := k.identity.folder.RemoveToken(name); err != nil {
+			k.supervisor.say("task %s: %v", k.taskID, err)
+		}
 	}
 }
 
-// revocation is closed once a refresh of the token is refused because the run's
+// revocation is closed once a refresh of a token is refused because the run's
 // credentials were revoked.
 func (k *folderKeeper) revocation() <-chan struct{} {
 	if k == nil {

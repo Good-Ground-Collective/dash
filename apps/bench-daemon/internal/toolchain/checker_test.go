@@ -27,6 +27,7 @@ func TestCheckerReadFillsTheTasksField(t *testing.T) {
 		Chat:     new(true),
 		Agents:   new(true),
 		Personal: new(true),
+		Jira:     new(true),
 		Node:     &standards.BenchInfoV1PayloadTasksNode{Path: record.Node.Path, Version: "24.15.0"},
 		Claude:   &standards.BenchInfoV1PayloadTasksClaude{Path: record.Claude.Path, Version: "2.1.0"},
 		Git:      &standards.BenchInfoV1PayloadTasksGit{Path: record.Git.Path, Version: "2.50.1"},
