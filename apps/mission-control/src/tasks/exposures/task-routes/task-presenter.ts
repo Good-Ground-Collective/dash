@@ -1,3 +1,4 @@
+import type { ChatModels } from '#src/tasks/contracts/session-options/session-options.ts';
 import type { ResearchThread, Task } from '#src/tasks/contracts/task.ts';
 import type {
   ChatTaskView,
@@ -87,14 +88,16 @@ export class TaskPresenter {
     };
   }
 
-  static chatTask(props: {
-    task: Task;
-    openQuestions: TaskOpenQuestion[];
-    questions: TaskQuestion[];
-    imagesAvailable: boolean;
-    chatSettingsSupported: boolean;
-    facts: TaskViewFacts;
-  }): ChatTaskView {
+  static chatTask(
+    props: ChatModels & {
+      task: Task;
+      openQuestions: TaskOpenQuestion[];
+      questions: TaskQuestion[];
+      imagesAvailable: boolean;
+      chatSettingsSupported: boolean;
+      facts: TaskViewFacts;
+    },
+  ): ChatTaskView {
     return {
       ...TaskPresenter.task(props.task, props.facts),
       interruptRequestedAt:
@@ -102,6 +105,8 @@ export class TaskPresenter {
       imagesAvailable: props.imagesAvailable,
       model: props.task.model,
       effort: props.task.effort,
+      models: props.models,
+      currentModel: props.currentModel,
       chatSettingsSupported: props.chatSettingsSupported,
       openQuestions: props.openQuestions,
       questions: props.questions.map((question) => ({

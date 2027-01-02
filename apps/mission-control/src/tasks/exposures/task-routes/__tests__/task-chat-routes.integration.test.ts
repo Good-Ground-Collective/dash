@@ -2,8 +2,16 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { ChatEditHarness } from '#src/tasks/__tests__/support/chat/chat-edit-harness.ts';
+import { ChatScenarios } from '#src/tasks/__tests__/support/chat/chat-scenarios.ts';
+import { SessionOptionReports } from '#src/tasks/__tests__/support/chat/session-option-reports.ts';
 import { HarnessPeople } from '#src/tasks/__tests__/support/people/harness-people.ts';
+import { founding } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TasksHarness } from '#src/tasks/__tests__/support/tasks-harness.ts';
+import type { SessionOptions } from '#src/tasks/contracts/session-options/session-options.ts';
+import {
+  sessionCommandsMax,
+  sessionNameMax,
+} from '#src/tasks/definitions/session-options/session-option-limits.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const transcriptSchema = z.object({
@@ -195,5 +203,106 @@ describe('PATCH /api/tasks/:taskId/messages/:seq by another member', () => {
       statusCode: 409,
       body: { code: 'TASK_ALREADY_ENDED' },
     });
+  });
+});
+
+const { REPORT: report } = SessionOptionReports;
+
+/** A report stored for the held chat, and both routes that show what a chat offers. */
+class SessionOptionCalls {
+  static async reported(options: SessionOptions): Promise<string> {
+    const { taskId, claimId } = chat;
+    await harness.world.sessionOptions.store({
+      ...founding,
+      taskId,
+      claimId,
+      options,
+      now: new Date(),
+    });
+    return taskId;
+  }
+
+  static async read(taskId: string, cookie = harness.cookie) {
+    const get = (url: string) =>
+      harness.request({ method: 'GET', url, cookie });
+    return {
+      chat: await get(`/api/tasks/${taskId}`),
+      commands: await get(`/api/tasks/${taskId}/commands`),
+    };
+  }
+}
+
+describe('the session options a chat offers, read over HTTP', () => {
+  it('answers the lists and current model of the chat’s own report', async () => {
+    const taskId = await SessionOptionCalls.reported(report);
+
+    const answer = await SessionOptionCalls.read(taskId);
+
+    expect(answer.chat.body).toMatchObject({
+      models: report.models,
+      currentModel: report.currentModel,
+    });
+    expect(answer.commands).toEqual({
+      statusCode: 200,
+      body: { commands: report.commands },
+    });
+  });
+
+  it('answers a chat with no report the lists of a comparable one, and no current model', async () => {
+    await SessionOptionCalls.reported(report);
+    const { taskId } = await ChatScenarios.held(harness, chat.benchId);
+
+    const answer = await SessionOptionCalls.read(taskId);
+
+    expect(answer.chat.body).toMatchObject({
+      models: report.models,
+      currentModel: null,
+    });
+    expect(answer.commands.body).toEqual({ commands: report.commands });
+  });
+});
+
+describe('the session options a chat offers, read over HTTP at the edges', () => {
+  it('answers 200 with empty lists when there is nothing to go on', async () => {
+    const answer = await SessionOptionCalls.read(chat.taskId);
+
+    expect(answer.chat.statusCode).toBe(200);
+    expect(answer.chat.body).toMatchObject({ models: [], currentModel: null });
+    expect(answer.commands).toEqual({
+      statusCode: 200,
+      body: { commands: [] },
+    });
+  });
+
+  it('serves a stored report that is over the limits of a new one', async () => {
+    const name = 'a'.repeat(sessionNameMax + 1);
+    const models = [{ id: '***', name, effortLevels: ['\u0000'] }];
+    const commands = Array.from(
+      { length: sessionCommandsMax + 1 },
+      () => SessionOptionReports.COMMAND,
+    );
+    const taskId = await SessionOptionCalls.reported({
+      models,
+      commands,
+      currentModel: name,
+    });
+
+    const answer = await SessionOptionCalls.read(taskId);
+
+    expect(answer.chat.statusCode).toBe(200);
+    expect(answer.chat.body).toMatchObject({ models, currentModel: name });
+    expect(answer.commands).toEqual({ statusCode: 200, body: { commands } });
+  });
+
+  it('answers 404 for another workspace’s chat', async () => {
+    const { cookie: outsiderCookie } = await HarnessPeople.outsider(harness);
+    const taskId = await SessionOptionCalls.reported(report);
+
+    const answer = await SessionOptionCalls.read(taskId, outsiderCookie);
+
+    expect([answer.chat, answer.commands]).toMatchObject([
+      { statusCode: 404, body: { code: 'TASK_NOT_FOUND' } },
+      { statusCode: 404, body: { code: 'TASK_NOT_FOUND' } },
+    ]);
   });
 });

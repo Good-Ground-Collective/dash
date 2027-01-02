@@ -1,5 +1,9 @@
 import { z } from 'zod';
 
+import type {
+  ChatModels,
+  SessionOptions,
+} from '#src/tasks/contracts/session-options/session-options.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
 import type { TranscriptEntry } from '#src/tasks/contracts/task-transcript.ts';
 import type { TaskRequester } from '#src/tasks/contracts/task-requester.ts';
@@ -13,6 +17,7 @@ import {
   RepositoryOpenTaskChatLookup,
 } from '#src/tasks/chat/services/open-task-chat-lookup/open-task-chat-lookup.ts';
 import type { TaskChatMessageRepository } from '#src/tasks/repositories/task-chat-messages/task-chat-message-repository.ts';
+import type { TaskSessionOptionsRepository } from '#src/tasks/repositories/task-session-options/task-session-options-repository.ts';
 import type { TaskTranscriptRepository } from '#src/tasks/repositories/task-transcript/task-transcript-repository.ts';
 import type { ChatTaskRepository } from '#src/tasks/repositories/tasks/chat-task-repository.ts';
 import type { TaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
@@ -42,6 +47,8 @@ const storedOwnedTaskChatsPropsSchema = z.object({
     >(),
   announcements: z.custom<TaskAnnouncements>(),
   events: z.custom<TaskChatEvents>(),
+  sessionOptions:
+    z.custom<Pick<TaskSessionOptionsRepository, 'models' | 'commands'>>(),
   questions: z.custom<TaskQuestions>(),
   images: z.custom<Pick<OwnedTaskImages, 'check'>>(),
   workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
@@ -83,13 +90,25 @@ export interface OwnedTaskChats {
   ): Promise<TranscriptEntry[]>;
   /**
    * The workspace's task with the questions its agent asked: the open ones, and all of them with
-   * their answers. Rejects with `TaskNotFoundError` for a task that is not of the workspace.
+   * their answers, and the models it offers as `TaskSessionOptionsRepository.models` answers them,
+   * none for a task that is not a chat. Rejects with `TaskNotFoundError` for a task that is not of
+   * the workspace.
    */
-  view(props: TaskRequester & { taskId: string }): Promise<{
-    task: Task;
-    openQuestions: TaskOpenQuestion[];
-    questions: TaskQuestion[];
-  }>;
+  view(props: TaskRequester & { taskId: string }): Promise<
+    ChatModels & {
+      task: Task;
+      openQuestions: TaskOpenQuestion[];
+      questions: TaskQuestion[];
+    }
+  >;
+  /**
+   * The commands the chat offers, as `TaskSessionOptionsRepository.commands` answers them, none for
+   * a task that is not a chat. Rejects with `TaskNotFoundError` for a task that is not of the
+   * workspace.
+   */
+  commands(
+    props: TaskRequester & { taskId: string },
+  ): Promise<SessionOptions['commands']>;
 }
 
 /** A member's side of a chat. Every call but `interrupt` is scoped to their active workspace: another one's task is "not found", never "forbidden". */
@@ -107,6 +126,10 @@ export class StoredOwnedTaskChats implements OwnedTaskChats {
   >;
   private readonly announcements: TaskAnnouncements;
   private readonly events: TaskChatEvents;
+  private readonly sessionOptions: Pick<
+    TaskSessionOptionsRepository,
+    'models' | 'commands'
+  >;
   private readonly questions: TaskQuestions;
   private readonly images: Pick<OwnedTaskImages, 'check'>;
   private readonly starter: TaskStarterPresence;
@@ -120,6 +143,7 @@ export class StoredOwnedTaskChats implements OwnedTaskChats {
     this.messages = parsed.messages;
     this.announcements = parsed.announcements;
     this.events = parsed.events;
+    this.sessionOptions = parsed.sessionOptions;
     this.questions = parsed.questions;
     this.images = parsed.images;
     this.starter = new WorkspaceTaskStarterPresence(parsed);
@@ -234,17 +258,43 @@ export class StoredOwnedTaskChats implements OwnedTaskChats {
     });
   }
 
-  async view(props: TaskRequester & { taskId: string }): Promise<{
-    task: Task;
-    openQuestions: TaskOpenQuestion[];
-    questions: TaskQuestion[];
-  }> {
+  async view(props: TaskRequester & { taskId: string }): Promise<
+    ChatModels & {
+      task: Task;
+      openQuestions: TaskOpenQuestion[];
+      questions: TaskQuestion[];
+    }
+  > {
     const task = await this.required(props);
-    const [openQuestions, questions] = await Promise.all([
+    const [openQuestions, questions, models] = await Promise.all([
       this.questions.openFor(task),
       this.questions.allFor(task),
+      this.modelsOf(task),
     ]);
-    return { task, openQuestions, questions };
+    return { task, openQuestions, questions, ...models };
+  }
+
+  async commands(
+    props: TaskRequester & { taskId: string },
+  ): Promise<SessionOptions['commands']> {
+    const task = await this.required(props);
+    if (task.kind !== 'chat') {
+      return [];
+    }
+    return this.sessionOptions.commands({
+      workspaceId: task.workspaceId,
+      taskId: task.id,
+    });
+  }
+
+  private async modelsOf(task: Task): Promise<ChatModels> {
+    if (task.kind !== 'chat') {
+      return { models: [], currentModel: null };
+    }
+    return this.sessionOptions.models({
+      workspaceId: task.workspaceId,
+      taskId: task.id,
+    });
   }
 
   private async isOwnLine(props: {

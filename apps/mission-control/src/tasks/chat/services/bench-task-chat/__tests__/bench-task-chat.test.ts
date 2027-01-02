@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SessionOptionReports } from '#src/tasks/__tests__/support/chat/session-option-reports.ts';
 import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
 import {
   taskIds,
@@ -265,7 +266,10 @@ describe('FencedBenchTaskChat session options', () => {
       }),
     ).rejects.toThrow(TaskLeaseLostError);
     await expect(
-      services.world.sessionOptions.find({ ...founding, taskId: task.id }),
+      SessionOptionReports.offered(services.world.sessionOptions, {
+        ...founding,
+        taskId: task.id,
+      }),
     ).resolves.toMatchObject(options);
     expect(services.chatEvents.sessionOptionUpdates).toEqual([
       { taskId: task.id },
@@ -288,8 +292,11 @@ describe('FencedBenchTaskChat session options', () => {
       services.benchChat.reportSessionOptions({ ...claim, options }),
     ).rejects.toThrow(TaskLeaseLostError);
     await expect(
-      services.world.sessionOptions.find({ ...founding, taskId: task.id }),
-    ).resolves.toBeNull();
+      SessionOptionReports.offered(services.world.sessionOptions, {
+        ...founding,
+        taskId: task.id,
+      }),
+    ).resolves.toEqual(SessionOptionReports.NOTHING);
     expect(services.chatEvents.sessionOptionUpdates).toEqual([]);
   });
 });

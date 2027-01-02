@@ -49,6 +49,7 @@ export class InMemoryChatServices {
       messages,
       announcements,
       events,
+      sessionOptions: world.sessionOptions,
       questions: new SessionTaskQuestions({
         questions: parsed.questions ?? {
           listOpenForSession: async () => [],

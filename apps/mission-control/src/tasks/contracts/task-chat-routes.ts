@@ -1,7 +1,10 @@
 import { z } from 'zod';
 
 import { agentQuestionStatuses } from '#src/questions/definitions/agent-question-status/agent-question-status.ts';
-import { sessionOptionsSchema } from '#src/tasks/contracts/session-options/session-options.ts';
+import {
+  chatModelsFields,
+  sessionOptionsSchema,
+} from '#src/tasks/contracts/session-options/session-options.ts';
 import { missionRunControlSchema } from '#src/tasks/contracts/task-mission.ts';
 import {
   taskParamsSchema,
@@ -156,6 +159,7 @@ export const chatTaskViewSchema = taskViewSchema.extend({
       'Whether images can be sent to the chat: true when artifact storage is configured. When false, the upload route answers 503.',
     ),
   ...taskChatSettingsFields,
+  ...chatModelsFields,
   chatSettingsSupported: z
     .boolean()
     .describe(

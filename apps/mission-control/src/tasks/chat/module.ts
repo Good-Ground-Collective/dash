@@ -65,6 +65,9 @@ export class DrizzleTaskChatModule {
     const events = new PublishedTaskLiveUpdates({
       liveEvents: props.liveEvents,
     });
+    const sessionOptions = new DrizzleTaskSessionOptionsRepository({
+      database,
+    });
 
     return {
       chatTasks,
@@ -74,6 +77,7 @@ export class DrizzleTaskChatModule {
         states: new DrizzleBenchStateRepository({ database }),
       }),
       chats: new StoredOwnedTaskChats({
+        sessionOptions,
         tasks,
         chatTasks,
         transcript,
@@ -94,7 +98,7 @@ export class DrizzleTaskChatModule {
         events,
         controls: new DrizzleMissionRunControlRepository({ database }),
         announcements,
-        sessionOptions: new DrizzleTaskSessionOptionsRepository({ database }),
+        sessionOptions,
       }),
       questionWatch: new LiveTaskQuestionWatch({
         liveEvents: props.liveEvents,

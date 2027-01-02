@@ -1,9 +1,10 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 
 import type { Database } from '#src/platform/services/database/database.ts';
 import type {
-  ChatSessionOptionsView,
+  ChatModels,
   SessionOptions,
 } from '#src/tasks/contracts/session-options/session-options.ts';
 import { heldTaskStates } from '#src/tasks/definitions/task-states/task-states.ts';
@@ -13,6 +14,31 @@ import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 const drizzleTaskSessionOptionsRepositoryPropsSchema = z.object({
   database: z.custom<Database>(),
 });
+
+/** The chat whose lists are read. */
+const askingChat = alias(taskTable, 'asking_chat');
+
+/** The chat that sent a report. */
+const reportingChat = alias(taskTable, 'reporting_chat');
+
+const ownReport = eq(reportingChat.id, askingChat.id);
+
+const sameRepository = sql`${reportingChat.repository} is not distinct from ${askingChat.repository}`;
+
+/**
+ * Whether the reporting chat runs with what the asking one would: the same workspace, bench and
+ * agent, and with no agent the same starter, whose account and plugins the run uses. A removed
+ * bench is `null`, which equals nothing.
+ */
+const comparableChat = and(
+  eq(reportingChat.workspaceId, askingChat.workspaceId),
+  eq(reportingChat.serviceProfileId, askingChat.serviceProfileId),
+  sql`${reportingChat.agentProfileId} is not distinct from ${askingChat.agentProfileId}`,
+  or(
+    isNotNull(askingChat.agentProfileId),
+    eq(reportingChat.ownerUserId, askingChat.ownerUserId),
+  ),
+);
 
 export interface TaskSessionOptionsRepository {
   /**
@@ -27,11 +53,23 @@ export interface TaskSessionOptionsRepository {
     options: SessionOptions;
     now: Date;
   }): Promise<boolean>;
-  /** The chat's latest report, or `null` when it has none in the workspace. */
-  find(props: {
+  /**
+   * The models of the chat's own report, or, when it has none, of the newest report of a comparable
+   * chat, preferring one in the same repository, and empty when there is neither. `currentModel` is
+   * the chat's own report's, and `null` without one. A comparable chat is of the same workspace,
+   * bench and agent, and with no agent also of the same starter. A chat that is not in the workspace
+   * has no models.
+   */
+  models(props: { workspaceId: string; taskId: string }): Promise<ChatModels>;
+  /**
+   * The commands of the chat's own report, or, when it has none, of the newest report of a
+   * comparable chat in the same repository, and empty when there is neither. A chat that is not in
+   * the workspace has no commands.
+   */
+  commands(props: {
     workspaceId: string;
     taskId: string;
-  }): Promise<ChatSessionOptionsView | null>;
+  }): Promise<SessionOptions['commands']>;
 }
 
 export class DrizzleTaskSessionOptionsRepository implements TaskSessionOptionsRepository {
@@ -84,23 +122,74 @@ export class DrizzleTaskSessionOptionsRepository implements TaskSessionOptionsRe
     });
   }
 
-  async find(props: {
+  async models(props: {
     workspaceId: string;
     taskId: string;
-  }): Promise<ChatSessionOptionsView | null> {
-    const [row] = await this.database.inWorkspace(props.workspaceId, (tx) =>
-      tx
-        .select()
-        .from(taskSessionOptionsTable)
-        .where(eq(taskSessionOptionsTable.taskId, props.taskId)),
+  }): Promise<ChatModels> {
+    const [row] = await this.database.inWorkspace(
+      props.workspaceId,
+      (transaction) =>
+        transaction
+          .select({
+            reportingTaskId: reportingChat.id,
+            models: taskSessionOptionsTable.models,
+            currentModel: taskSessionOptionsTable.currentModel,
+          })
+          .from(askingChat)
+          .innerJoin(reportingChat, or(ownReport, comparableChat))
+          .innerJoin(
+            taskSessionOptionsTable,
+            eq(taskSessionOptionsTable.taskId, reportingChat.id),
+          )
+          .where(
+            and(
+              eq(askingChat.id, props.taskId),
+              eq(askingChat.workspaceId, props.workspaceId),
+            ),
+          )
+          .orderBy(
+            desc(ownReport),
+            desc(sameRepository),
+            desc(taskSessionOptionsTable.reportedAt),
+          )
+          .limit(1),
     );
-    return row === undefined
-      ? null
-      : {
-          models: row.models,
-          commands: row.commands,
-          currentModel: row.currentModel,
-          reportedAt: row.reportedAt.toISOString(),
-        };
+
+    return {
+      models: row?.models ?? [],
+      currentModel:
+        row?.reportingTaskId === props.taskId ? row.currentModel : null,
+    };
+  }
+
+  async commands(props: {
+    workspaceId: string;
+    taskId: string;
+  }): Promise<SessionOptions['commands']> {
+    const [row] = await this.database.inWorkspace(
+      props.workspaceId,
+      (transaction) =>
+        transaction
+          .select({ commands: taskSessionOptionsTable.commands })
+          .from(askingChat)
+          .innerJoin(
+            reportingChat,
+            or(ownReport, and(comparableChat, sameRepository)),
+          )
+          .innerJoin(
+            taskSessionOptionsTable,
+            eq(taskSessionOptionsTable.taskId, reportingChat.id),
+          )
+          .where(
+            and(
+              eq(askingChat.id, props.taskId),
+              eq(askingChat.workspaceId, props.workspaceId),
+            ),
+          )
+          .orderBy(desc(ownReport), desc(taskSessionOptionsTable.reportedAt))
+          .limit(1),
+    );
+
+    return row?.commands ?? [];
   }
 }

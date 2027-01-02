@@ -10,6 +10,10 @@ export class TaskCases {
         call: (t) => ({ url: TaskCases.task(t.id(32)) }),
       },
       {
+        route: 'GET /api/tasks/:taskId/commands',
+        call: (t) => ({ url: `${TaskCases.task(t.id(32))}/commands` }),
+      },
+      {
         route: 'GET /api/tasks/:taskId/transcript',
         call: (t) => ({ url: `${TaskCases.task(t.id(32))}/transcript` }),
       },
