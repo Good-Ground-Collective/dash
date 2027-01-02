@@ -2,13 +2,9 @@
   import { tick, untrack } from 'svelte';
   import { API_BASE_URL } from '$app/env/public';
   import { HttpJiraAgentAccess } from '#lib/api/jira-agent-access/jira-agent-access.ts';
-  import type { JiraAgentAccessList } from '#lib/api/jira-agent-access/jira-agent-access-contracts.ts';
   import type { JiraSite } from '#lib/api/jira-sites/jira-site-contracts.ts';
-  import {
-    JiraAgentAccessFlow,
-    type JiraAgentAccessReading,
-  } from '#lib/connections/agent-access/jira-agent-access-flow.ts';
-  import { NewestReading } from '#lib/connections/agent-access/newest-reading.ts';
+  import { JiraAgentAccessFlow } from '#lib/connections/agent-access/jira-agent-access-flow.ts';
+  import { JiraAgentAccessListingSvelte } from '#lib/connections/agent-access/jira-agent-access-listing.svelte.ts';
   import JiraAgentSiteAccess from '#lib/connections-ui/agent-access/JiraAgentSiteAccess.svelte';
   import { getConnectionManagement } from '#lib/workspaces/connection-management-context.ts';
 
@@ -23,19 +19,12 @@
     unlisted: boolean;
   } = $props();
 
-  type Shown =
-    | { kind: 'listed'; list: JiraAgentAccessList }
-    | { kind: 'absent' }
-    | { kind: 'problem'; message: string };
-
   const flow = new JiraAgentAccessFlow({
     access: HttpJiraAgentAccess.inBrowser({ baseUrl: API_BASE_URL }),
   });
   const management = getConnectionManagement();
-  const order = new NewestReading();
+  const listing = new JiraAgentAccessListingSvelte({ flow });
 
-  let shown = $state.raw<Shown | null>(null);
-  let reading = 0;
   let title = $state<HTMLHeadingElement>();
 
   const connected = $derived(
@@ -47,53 +36,29 @@
           .join(' '),
   );
 
-  /** A failed read leaves a list already shown as it is. */
-  const take = (answer: JiraAgentAccessReading): void => {
-    if (answer.kind === 'listed' || answer.kind === 'absent') {
-      shown = answer;
-    } else if (shown?.kind !== 'listed') {
-      shown = {
-        kind: 'problem',
-        message:
-          answer.kind === 'signed-out'
-            ? 'Your session ended.'
-            : 'Mission Control didn’t send how agents reach Jira.',
-      };
-    }
-  };
+  const shown = $derived(listing.shown);
 
-  const refresh = async (): Promise<void> => {
-    const isNewest = order.ask();
-    reading += 1;
-    const answer = await flow.read();
-    reading -= 1;
-    if (isNewest()) take(answer);
-  };
-
-  /** A change's list is the newest word, so a read still under way is asked again. */
-  const changed = (list: JiraAgentAccessList): void => {
-    order.ask()();
-    shown = { kind: 'listed', list };
-    if (reading > 0) void refresh();
-  };
-
-  const takeFocus = async (): Promise<void> => {
+  /** With the section gone, the Sites panel's heading, which is still there, takes the focus. */
+  const focusRemainingHeading = async (): Promise<void> => {
     await tick();
-    (title ?? document.querySelector<HTMLElement>('main'))?.focus();
+    const remaining = title?.isConnected
+      ? title
+      : document.getElementById('jira-sites-title');
+    remaining?.focus();
   };
 
-  const returned = (): void => {
+  const readWhenTabVisible = (): void => {
     if (document.visibilityState === 'visible' && connected !== null) {
-      void refresh();
+      void listing.read();
     }
   };
 
   $effect(() => {
-    if (connected !== null) untrack(() => void refresh());
+    if (connected !== null) untrack(() => void listing.read());
   });
 </script>
 
-<svelte:document onvisibilitychange={returned} />
+<svelte:document onvisibilitychange={readWhenTabVisible} />
 
 {#if shown?.kind === 'problem' || (shown?.kind === 'listed' && shown.list.sites.length > 0)}
   <section class="panel" aria-labelledby="jira-agent-access-title">
@@ -113,9 +78,9 @@
               {installUrl}
               {flow}
               manageable={management.allowed}
-              onlisted={changed}
-              onrefused={() => void refresh()}
-              ongone={() => void takeFocus()}
+              onlisted={(list) => void listing.showChanged(list)}
+              onrefused={() => void listing.read()}
+              ongone={() => void focusRemainingHeading()}
             />
           </li>
         {/each}

@@ -94,6 +94,25 @@ describe('JiraAgentStandings.serviceAccount', () => {
   });
 });
 
+describe('a site no longer connected', () => {
+  const site = JiraAgentSites.bare({
+    siteConnected: false,
+    access: 'app',
+    app: {
+      installed: true,
+      connection: { problem: null, missingPermissions: [] },
+    },
+    serviceAccount: JiraAgentSites.account(),
+  });
+
+  it.each([
+    ['app', JiraAgentStandings.app(site)],
+    ['service account', JiraAgentStandings.serviceAccount(site)],
+  ])('doesn’t say a healthy %s login works', (_login, standing) => {
+    expect(standing.pill).toEqual({ label: 'Not in use', tone: 'neutral' });
+  });
+});
+
 describe('JiraAgentStandings.summary', () => {
   it.each([
     ['Agents use the Dash app.', { access: 'app', working: true }],

@@ -85,7 +85,7 @@
 
 <section class="panel" aria-labelledby="jira-sites-title">
   <header>
-    <h2 id="jira-sites-title">Sites</h2>
+    <h2 id="jira-sites-title" tabindex="-1">Sites</h2>
   </header>
 
   {#if sites === null}

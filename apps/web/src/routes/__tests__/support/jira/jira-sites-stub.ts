@@ -36,12 +36,12 @@ const webhookDeliverPath = '/__stub/jira-webhooks/deliver';
 /**
  * Mission Control's `/api/jira/sites` for the e2e tests, in memory. A token containing
  * `revoked` is refused as rejected credentials, `nosite` as no such site, `nojira` as an
- * account with no Jira access, and `down` as Atlassian not answering. Any other token is
- * kept for the site named, on a synthetic account. The sites' follows and searches are answered by `JiraFollowsStub`. `GET /__stub/jira-sites` lists the tokens
- * browsers sent, so a test can prove what reached Mission Control. What agents use on the sites
- * is `JiraAgentAccessStub`. The sites' webhooks are
- * `JiraWebhooksStub`: `GET /__stub/jira-webhooks` lists the changes asked for, and
- * `POST /__stub/jira-webhooks/deliver` delivers to the registered ones.
+ * account with no Jira access, and `down` as Atlassian not answering. Any other token is kept
+ * for the site named, on a synthetic account. The sites' follows and searches are answered by
+ * `JiraFollowsStub`. `GET /__stub/jira-sites` lists the tokens browsers sent, so a test can
+ * prove what reached Mission Control. What agents use on the sites is `JiraAgentAccessStub`.
+ * The sites' webhooks are `JiraWebhooksStub`: `GET /__stub/jira-webhooks` lists the changes
+ * asked for, and `POST /__stub/jira-webhooks/deliver` delivers to the registered ones.
  */
 export class JiraSitesStub {
   private held: HeldSite[] = [];

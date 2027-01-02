@@ -70,6 +70,6 @@ export class JiraAgentAccessScenarios {
     removed: { app: 'Removed', account: 'Connected' },
     refused: { app: 'Failing', account: 'Lacks permissions' },
     expired: { app: 'Expired', account: 'Failing' },
-    gone: { app: 'Connected', account: 'Connected' },
+    gone: { app: 'Not in use', account: 'Not in use' },
   } as const;
 }

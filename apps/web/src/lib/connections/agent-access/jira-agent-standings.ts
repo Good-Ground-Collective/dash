@@ -53,39 +53,43 @@ export class JiraAgentStandings {
   static app(site: JiraAgentSite): JiraLoginStanding {
     const { connection, installed } = site.app;
     if (connection === null) {
-      return JiraAgentStandings.idle(
+      return JiraAgentStandings.neutralStanding(
         installed ? 'Not connected' : 'Not installed',
       );
     }
     if (connection.problem !== null) {
       const { label, problem } = appProblems[connection.problem];
-      return JiraAgentStandings.wrong(label, problem);
+      return JiraAgentStandings.problemStanding(label, problem);
     }
-    return JiraAgentStandings.held(connection.missingPermissions);
+    return JiraAgentStandings.workingStanding(
+      site,
+      connection.missingPermissions,
+    );
   }
 
   static serviceAccount(site: JiraAgentSite): JiraLoginStanding {
     const account = site.serviceAccount;
-    if (account === null) return JiraAgentStandings.idle('Not added');
+    if (account === null)
+      return JiraAgentStandings.neutralStanding('Not added');
     if (account.broken !== null) {
-      return JiraAgentStandings.wrong(
+      return JiraAgentStandings.problemStanding(
         'Failing',
         accountProblems[account.broken.reason],
       );
     }
     if (JiraAgentStandings.secretUnreadable(site)) {
-      return JiraAgentStandings.wrong(
+      return JiraAgentStandings.problemStanding(
         'Failing',
         'Dash can’t read the stored secret.',
       );
     }
-    return JiraAgentStandings.held(account.missingPermissions);
+    return JiraAgentStandings.workingStanding(site, account.missingPermissions);
   }
 
   /** What the agents get on the site: the login they use, or neither. */
   static inUse(site: JiraAgentSite): JiraLoginStanding {
     if (!site.siteConnected || site.access === 'none') {
-      return JiraAgentStandings.idle('Not connected');
+      return JiraAgentStandings.neutralStanding('Not connected');
     }
     return site.access === 'app'
       ? JiraAgentStandings.app(site)
@@ -110,23 +114,39 @@ export class JiraAgentStandings {
     return site.siteConnected && !site.working;
   }
 
-  private static idle(label: string): JiraLoginStanding {
+  private static neutralStanding(label: string): JiraLoginStanding {
     return { pill: { label, tone: 'neutral' }, problem: null, missing: [] };
   }
 
-  private static wrong(label: string, problem: string): JiraLoginStanding {
+  private static problemStanding(
+    label: string,
+    problem: string,
+  ): JiraLoginStanding {
     return { pill: { label, tone: 'warn' }, problem, missing: [] };
   }
 
-  private static held(lacking: JiraAgentPermission[]): JiraLoginStanding {
-    const missing = lacking.map((permission) => permissionNames[permission]);
+  /**
+   * A login with nothing wrong with it. On a site no longer connected the agents can't use it, so
+   * unless it lacks permissions its pill doesn't say it works.
+   */
+  private static workingStanding(
+    site: JiraAgentSite,
+    lacking: JiraAgentPermission[],
+  ): JiraLoginStanding {
+    if (lacking.length > 0) {
+      return {
+        pill: { label: 'Lacks permissions', tone: 'warn' },
+        problem: null,
+        missing: lacking.map((permission) => permissionNames[permission]),
+      };
+    }
+    if (!site.siteConnected) {
+      return JiraAgentStandings.neutralStanding('Not in use');
+    }
     return {
-      pill:
-        missing.length === 0
-          ? { label: 'Connected', tone: 'ok' }
-          : { label: 'Lacks permissions', tone: 'warn' },
+      pill: { label: 'Connected', tone: 'ok' },
       problem: null,
-      missing,
+      missing: [],
     };
   }
 }

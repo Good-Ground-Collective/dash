@@ -252,6 +252,29 @@ for (const [login, action, after] of [
   });
 }
 
+test('removing the last login of the last site keeps the focus on the page', async () => {
+  await settings.arrange({
+    sites: [],
+    scenario: { sites: [{ site: 'gone.atlassian.net', connection: {} }] },
+  });
+  await settings.open();
+
+  await settings
+    .site('gone')
+    .getByRole('button', { name: /^Disconnect/u })
+    .click();
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Disconnect' })
+    .click();
+
+  await expect(settings.panel()).toHaveCount(0);
+  await expect(page.locator('body')).not.toBeFocused();
+  await expect(
+    page.getByRole('heading', { name: 'Sites', exact: true }),
+  ).toBeFocused();
+});
+
 test('the panel reads again when a site is added and when the person comes back', async () => {
   await settings.arrange({ sites: [] });
   await settings.open();
