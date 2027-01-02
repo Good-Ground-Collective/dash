@@ -316,6 +316,12 @@ func (t *taskRun) startLine(dir, claudePath string, agent *startAgent) startLine
 		start.Kind = chatKind
 		start.IdleTimeoutMs = t.idleTimeoutMs()
 		start.ResumeSessionID = t.assigned.ResumeSessionID
+		if model := t.assigned.Model; model != nil {
+			start.Model = *model
+		}
+		if effort := t.assigned.Effort; effort != nil {
+			start.Effort = *effort
+		}
 	}
 	return start
 }

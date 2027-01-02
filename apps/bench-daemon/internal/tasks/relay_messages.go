@@ -41,6 +41,10 @@ type messagePump struct {
 	// sent again without downloading its images again.
 	stalled *messageLine
 
+	// restoreModel says the next message written to the runner has to name the
+	// default model, unless it names one itself.
+	restoreModel bool
+
 	// interrupt says the owner asked for an interrupt that is not yet written.
 	interrupt bool
 
@@ -189,10 +193,15 @@ func (p *messagePump) deliver(ctx context.Context, message dash.ChatMessage) boo
 	}
 
 	line.SendNow = message.SendNow
+	line.Settings = message.Settings
 
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if err := p.runner.send(line); err != nil {
+	written := line
+	if p.restoreModel && !written.Settings.Model.Named {
+		written.Settings.Model = dash.ToDefault()
+	}
+	if err := p.runner.send(written); err != nil {
 		if errors.Is(err, errOutboxFull) {
 			p.stalled = &line
 			return false
@@ -201,6 +210,7 @@ func (p *messagePump) deliver(ctx context.Context, message dash.ChatMessage) boo
 		return false
 	}
 	p.stalled = nil
+	p.restoreModel = false
 	p.known[message.ID] = struct{}{}
 	return true
 }

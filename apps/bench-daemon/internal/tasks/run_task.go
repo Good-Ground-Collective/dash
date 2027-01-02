@@ -45,7 +45,9 @@ const (
 type taskRun struct {
 	supervisor *Supervisor
 	assigned   standards.TaskAssignedV1Payload
-	startedAt  time.Time
+	// schemaVersion is the version of the assignment's message.
+	schemaVersion string
+	startedAt     time.Time
 
 	seq       int
 	unsent    *unsentUpdate
@@ -137,7 +139,7 @@ type unsentUpdate struct {
 // its next start. A folder that could not be released is recorded as resumable
 // too, so that a later clean-up tries again.
 func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssignedV1) {
-	run := &taskRun{supervisor: s, assigned: assigned.Payload, startedAt: s.now()}
+	run := &taskRun{supervisor: s, assigned: assigned.Payload, schemaVersion: assigned.SchemaVersion, startedAt: s.now()}
 	s.say("task %s: claimed", run.assigned.TaskID)
 
 	if run.assigned.Kind != researchKind && run.assigned.Kind != chatKind {
@@ -267,7 +269,7 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 	}
 	run.awaitRestriction(identity.restriction, func() {
 		if run.isChat() {
-			run.relay = newChatRelay(s, run.assigned.TaskID, run.assigned.ClaimID, runner)
+			run.relay = newChatRelay(s, run.assigned.TaskID, run.assigned.ClaimID, runner, run.restoresDefaultModel(line))
 			run.relay.start(ctx)
 		}
 	})

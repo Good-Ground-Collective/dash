@@ -26,11 +26,13 @@ type startLine struct {
 	PermissionTimeoutMs int64         `json:"permissionTimeoutMs"`
 	ClaudePath          string        `json:"claudePath"`
 
-	// Kind is chat for a chat and absent for research. IdleTimeoutMs and
-	// ResumeSessionID are for a chat only.
+	// Kind is chat for a chat and absent for research. IdleTimeoutMs,
+	// ResumeSessionID, Model and Effort are for a chat only.
 	Kind            string  `json:"kind,omitempty"`
 	IdleTimeoutMs   *int64  `json:"idleTimeoutMs,omitempty"`
 	ResumeSessionID *string `json:"resumeSessionId,omitempty"`
+	Model           string  `json:"model,omitempty"`
+	Effort          string  `json:"effort,omitempty"`
 
 	// Mission is absent for a task that is not a mission.
 	Mission *startMission `json:"mission,omitempty"`
@@ -187,6 +189,9 @@ type messageLine struct {
 	Images []messageImage `json:"images"`
 	// SendNow asks the runner to have the agent read this at once.
 	SendNow bool `json:"sendNow"`
+	// Settings are the model and effort to change to before the message is
+	// delivered, and absent when neither is named.
+	Settings dash.ChatSettings `json:"settings,omitzero"`
 }
 
 // wantedIdle is the mode of a messagesWantedLine written between turns.
