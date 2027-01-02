@@ -28,6 +28,7 @@
   import ObjectiveTabStrip from '#lib/objectives-ui/ObjectiveTabStrip.svelte';
   import ObjectiveWork from '#lib/objectives-ui/ObjectiveWork.svelte';
   import { TaskChatSvelte } from '#lib/tasks/chat/task-chat.svelte.ts';
+  import { TaskChatLiveEvents } from '#lib/tasks/chat/task-chat-live-events.ts';
   import { TasksLiveEvents } from '#lib/tasks/tasks-live-events.ts';
   import type { PageProps } from './$types';
 
@@ -53,6 +54,9 @@
           data.detail.status === 'loaded' ? data.detail.objective.id : null,
         ),
         TasksLiveEvents.updatedFor(() => data.missionChat?.taskId ?? null),
+        TaskChatLiveEvents.sessionOptionsUpdatedFor(
+          () => data.missionChat?.taskId ?? null,
+        ),
         ArtifactLiveEvents.COMMENTS_CHANGED,
         anyArtifactVersion,
         NeedsYouLiveEvents.OPENED,
@@ -81,6 +85,10 @@
       initial: untrack(() => missionLines) ?? [],
       reads: browserChat,
       writes: browserChat,
+      task: () =>
+        data.missionChatTask?.status === 'loaded'
+          ? data.missionChatTask.task
+          : null,
     });
   });
 

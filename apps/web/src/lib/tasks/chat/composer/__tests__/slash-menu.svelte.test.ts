@@ -2,7 +2,7 @@ import { flushSync } from 'svelte';
 import { describe, expect, it } from 'vitest';
 import type { ChatKeyPress } from '#lib/tasks/chat/chat-enter-key.ts';
 import { ChatCommands } from '#lib/tasks/chat/composer/__tests__/support/chat-commands.ts';
-import type { SlashCommand } from '#lib/tasks/chat/composer/slash-commands.ts';
+import type { SlashCommand } from '#lib/api/tasks/task-chat-contracts.ts';
 import { SlashMenuSvelte } from '#lib/tasks/chat/composer/slash-menu.svelte.ts';
 
 /** @vitest-environment jsdom */

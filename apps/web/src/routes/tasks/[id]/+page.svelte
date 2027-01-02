@@ -9,6 +9,7 @@
   import { QuestionLiveEvents } from '#lib/questions/answering/closing/question-live-events.ts';
   import PageTitle from '#lib/shell/PageTitle.svelte';
   import TaskChat from '#lib/tasks-ui/TaskChat.svelte';
+  import { TaskChatLiveEvents } from '#lib/tasks/chat/task-chat-live-events.ts';
   import FollowUpBox from '#lib/tasks-ui/FollowUpBox.svelte';
   import ThreadTask from '#lib/tasks-ui/ThreadTask.svelte';
   import { TaskThreadDependencies } from '#lib/tasks/thread/task-thread-dependencies.ts';
@@ -27,6 +28,11 @@
     return data.thread.status === 'loaded' ? data.thread.thread.id : null;
   }
 
+  /** The chat task the page shows, or `null` with none loaded. */
+  function shownChatId(): string | null {
+    return data.chat?.status === 'loaded' ? data.chat.task.id : null;
+  }
+
   /** The questions of the chat the page shows, or `null` while that chat failed to load. */
   function shownQuestionIds(): string[] | null {
     if (!chatting) return [];
@@ -41,6 +47,7 @@
         TasksLiveEvents.updatedIn(openThreadId),
         TasksLiveEvents.threadChangedIn(openThreadId),
         QuestionLiveEvents.closedAmong(shownQuestionIds),
+        TaskChatLiveEvents.sessionOptionsUpdatedFor(shownChatId),
       ],
       refresh: () => TaskThreadRefresh.reload(),
     }).start(),

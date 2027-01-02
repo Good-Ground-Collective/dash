@@ -1,15 +1,5 @@
 import { z } from 'zod';
-
-/** A command or skill a chat can run, as its session reports it. */
-export interface SlashCommand {
-  /** What is typed after the `/`. */
-  name: string;
-  description: string;
-  /** What the command expects after its name. Empty when it takes no argument. */
-  argumentHint: string;
-  /** Other words that run the same command, without the `/`. */
-  aliases: readonly string[];
-}
+import type { SlashCommand } from '#lib/api/tasks/task-chat-contracts.ts';
 
 /**
  * A command the typed text was found in. `start` and `end` bound the part that matched, as

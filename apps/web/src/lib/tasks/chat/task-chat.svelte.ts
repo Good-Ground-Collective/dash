@@ -6,6 +6,11 @@ import type {
 import type { TranscriptEntry } from '#lib/api/tasks/task-chat-contracts.ts';
 import type { LiveEventStream } from '#lib/live/live-event-stream.ts';
 import { ChatLineStoreSvelte } from '#lib/tasks/chat/chat-line-store.svelte.ts';
+import { ChatCommandListSvelte } from '#lib/tasks/chat/composer/chat-command-list.svelte.ts';
+import {
+  ChatModelSvelte,
+  chatTaskReaderSchema,
+} from '#lib/tasks/chat/composer/chat-model.svelte.ts';
 import { ChatWaitingMessagesSvelte } from '#lib/tasks/chat/waiting/chat-waiting-messages.svelte.ts';
 import { ImageUploadError } from '#lib/tasks/chat/task-chat-errors.ts';
 import { TaskChatLiveEvents } from '#lib/tasks/chat/task-chat-live-events.ts';
@@ -22,6 +27,7 @@ export const taskChatSveltePropsSchema = z.object({
   writes: z.custom<TaskChatWrites>(
     (value) => value instanceof Object && 'send' in value,
   ),
+  task: chatTaskReaderSchema,
 });
 
 export type TaskChatSvelteProps = z.input<typeof taskChatSveltePropsSchema>;
@@ -38,6 +44,10 @@ export interface UnsentMessage {
  * One chat as its page shows it: the stored lines in order, the text the agent is writing now, and the owner's messages on their way. Streamed text lives here and nowhere else; only a finished line, announced by `task.transcript-updated`, makes the page read the transcript again, and the stored line replaces what was streamed. Read the properties inside a reactive scope.
  */
 export class TaskChatSvelte {
+  /** The model and effort of the chat, which the next message carries when the person picked one. */
+  readonly model: ChatModelSvelte;
+  /** The commands the message box can offer. */
+  readonly commandList: ChatCommandListSvelte;
   private readonly taskId: string;
   private readonly reads: TaskChatReads;
   private readonly writes: TaskChatWrites;
@@ -62,6 +72,11 @@ export class TaskChatSvelte {
       lines: this.lines,
       reads: valid.reads,
       writes: valid.writes,
+    });
+    this.model = new ChatModelSvelte({ task: valid.task });
+    this.commandList = new ChatCommandListSvelte({
+      taskId: valid.taskId,
+      reads: valid.reads,
     });
     this.readThrough = this.lines.all.at(-1)?.seq ?? 0;
   }
@@ -170,6 +185,15 @@ export class TaskChatSvelte {
           void this.waiting.reread(seq);
         },
       }),
+      stream.subscribe({
+        definition: TaskChatLiveEvents.SESSION_OPTIONS_UPDATED,
+        onEvent: ({ taskId }) => {
+          if (taskId === this.taskId) this.commandList.changed();
+        },
+        onOpen: ({ reconnected }) => {
+          if (reconnected) this.commandList.changed();
+        },
+      }),
     ];
     return () => {
       for (const stop of stops) stop();
@@ -209,7 +233,8 @@ export class TaskChatSvelte {
   /**
    * Says `text` in the chat with `images` attached. The images upload one after another, then the
    * message goes with their ids, and it shows at once. With `sendNow` a working agent reads it at
-   * once instead of after its current step. Resolves whether Mission Control took it, which is when
+   * once instead of after its current step. The message carries the model and effort the person
+   * picked, as they were when the send began. Resolves whether Mission Control took it, which is when
    * it is a stored line. A refused message, or an image that would not upload, leaves its reason in
    * `refusal`, and nothing is sent.
    */
@@ -224,15 +249,18 @@ export class TaskChatSvelte {
     this.refusedWith = null;
     let kept = false;
     try {
-      const imageIds = await this.upload(images);
-      const stored = await this.writes.send({
-        taskId: this.taskId,
-        text,
-        imageIds,
-        sendNow: options.sendNow ?? false,
+      await this.model.carry(async (settings) => {
+        const imageIds = await this.upload(images);
+        const stored = await this.writes.send({
+          taskId: this.taskId,
+          text,
+          imageIds,
+          sendNow: options.sendNow ?? false,
+          ...(settings !== undefined && { settings }),
+        });
+        this.lines.keep([stored]);
+        this.keepImages({ imageIds, imageUrls });
       });
-      this.lines.keep([stored]);
-      this.keepImages({ imageIds, imageUrls });
       kept = true;
       return true;
     } catch (error) {

@@ -139,6 +139,7 @@
       initial: untrack(() => entries),
       reads: browserChat,
       writes: browserChat,
+      task: () => task,
     });
   }
 </script>

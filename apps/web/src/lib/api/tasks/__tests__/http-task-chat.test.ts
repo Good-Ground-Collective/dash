@@ -9,11 +9,17 @@ import {
   ChatSamples,
   taskId,
 } from '#lib/tasks/chat/__tests__/support/chat-samples.ts';
+import { ChatCommands } from '#lib/tasks/chat/composer/__tests__/support/chat-commands.ts';
 
 const pagedPropsSchema = z.object({
   pageAt: z.custom<
     (page: number) => { entries: unknown[]; nextAfterSeq: number | null }
   >((value) => value instanceof Function),
+});
+
+const recordedPropsSchema = z.object({
+  body: z.custom<object>((value) => value instanceof Object),
+  status: z.int().default(200),
 });
 
 /** An `HttpTaskChat` over a fetch that records each address and answers the next page from `pageAt`. */
@@ -64,6 +70,72 @@ describe('HttpTaskChat.transcriptAfter', () => {
 
     expect(paged.asked).toHaveLength(transcriptPagesMax);
     expect(entries).toHaveLength(transcriptPagesMax);
+  });
+});
+
+/** An `HttpTaskChat` over a fetch that keeps each request and answers `body` with `status`. */
+class Recorded {
+  readonly asked: { url: string; body: unknown }[] = [];
+  readonly client: HttpTaskChat;
+
+  constructor(props: z.input<typeof recordedPropsSchema>) {
+    const { body, status } = recordedPropsSchema.parse(props);
+    this.client = new HttpTaskChat({
+      baseUrl: 'https://api.example.test',
+      fetch: async (input, init) => {
+        const sent = z.string().safeParse(init?.body);
+        this.asked.push({
+          url: String(input),
+          body: sent.success ? JSON.parse(sent.data) : null,
+        });
+        return Response.json(body, { status });
+      },
+    });
+  }
+}
+
+describe('HttpTaskChat.send settings', () => {
+  it.each([
+    ['posts the change of model and effort', { model: null, effort: 'max' }],
+    ['posts no settings without a change', undefined],
+  ] as const)('%s', async (_title, settings) => {
+    const recorded = new Recorded({ body: ChatSamples.entry(1, 'owner') });
+
+    await recorded.client.send({
+      taskId,
+      text: 'Hello',
+      ...(settings !== undefined && { settings }),
+    });
+
+    expect(recorded.asked[0]?.body).toStrictEqual({
+      text: 'Hello',
+      imageIds: [],
+      sendNow: false,
+      ...(settings !== undefined && { settings }),
+    });
+  });
+});
+
+describe('HttpTaskChat.commands', () => {
+  it('reads the commands of the chat', async () => {
+    const commands = [ChatCommands.of('compact', { aliases: ['c'] })];
+    const recorded = new Recorded({ body: { commands } });
+
+    expect(await recorded.client.commands({ taskId })).toEqual(commands);
+    expect(recorded.asked[0]?.url).toBe(
+      `https://api.example.test/api/tasks/${taskId}/commands`,
+    );
+  });
+
+  it('rejects for a Mission Control that has no commands route', async () => {
+    const recorded = new Recorded({
+      body: { code: 'NOT_FOUND' },
+      status: 404,
+    });
+
+    await expect(recorded.client.commands({ taskId })).rejects.toThrow(
+      MissionControlError,
+    );
   });
 });
 

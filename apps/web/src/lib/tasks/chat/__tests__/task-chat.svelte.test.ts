@@ -21,6 +21,7 @@ class Chats {
       initial: props.initial ?? [],
       reads: props.backend,
       writes: props.backend,
+      task: () => null,
     });
   }
 }

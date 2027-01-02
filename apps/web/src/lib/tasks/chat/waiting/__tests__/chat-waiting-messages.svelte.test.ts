@@ -34,6 +34,7 @@ class Waiting {
       initial: [entry(1, 'owner')],
       reads: backend,
       writes: backend,
+      task: () => null,
     });
     const stream = new ChatHandStream();
     chat.follow(stream);
