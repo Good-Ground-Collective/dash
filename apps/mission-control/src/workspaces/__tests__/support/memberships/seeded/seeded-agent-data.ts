@@ -7,6 +7,7 @@ export class SeededAgentData {
       ...SeededAgentData.benches(rows),
       ...SeededAgentData.agents(rows),
       ...SeededAgentData.tasks(rows),
+      ...SeededAgentData.taskSettings(rows),
     ];
   }
 
@@ -126,6 +127,13 @@ export class SeededAgentData {
         text: 'Go on',
         authorUserId: memberId,
       }),
+      rows.insert('task_session_options', {
+        taskId: taskId,
+        workspaceId: workspaceId,
+        models: '[]',
+        commands: '[]',
+        reportedAt: '2026-01-01T00:00:00Z',
+      }),
       rows.insert('task_image', {
         ownerUserId: ownerId,
         taskId: taskId,
@@ -134,6 +142,12 @@ export class SeededAgentData {
         bytes: 1,
         objectKey: `image-${tag}`,
       }),
+    ];
+  }
+
+  private static taskSettings(rows: SeededRows): string[] {
+    const { workspaceId, ownerId, memberId } = rows;
+    return [
       rows.insert('task_settings', {
         ownerUserId: ownerId,
         workspaceId: workspaceId,

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import type { SessionOptions } from '#src/tasks/contracts/session-options/session-options.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
 import type { MissionRunControl } from '#src/tasks/contracts/task-mission.ts';
 import type {
@@ -10,6 +11,7 @@ import type {
 import type { BenchPlace } from '#src/tasks/contracts/task-operations.ts';
 import { TaskLeaseLostError, TaskNotChatError } from '#src/tasks/errors.ts';
 import type { TaskChatMessageRepository } from '#src/tasks/repositories/task-chat-messages/task-chat-message-repository.ts';
+import type { TaskSessionOptionsRepository } from '#src/tasks/repositories/task-session-options/task-session-options-repository.ts';
 import type { TaskTranscriptRepository } from '#src/tasks/repositories/task-transcript/task-transcript-repository.ts';
 import type { MissionRunControlRepository } from '#src/tasks/repositories/tasks/mission-run-control-repository.ts';
 import type { ChatTaskRepository } from '#src/tasks/repositories/tasks/chat-task-repository.ts';
@@ -25,6 +27,7 @@ const fencedBenchTaskChatPropsSchema = z.object({
   events: z.custom<TaskChatEvents>(),
   controls: z.custom<Pick<MissionRunControlRepository, 'take'>>(),
   announcements: z.custom<TaskAnnouncements>(),
+  sessionOptions: z.custom<Pick<TaskSessionOptionsRepository, 'store'>>(),
 });
 
 /** The claim a bench holds a chat under. */
@@ -59,6 +62,10 @@ export interface BenchTaskChat {
   storeEntries(
     props: ChatClaim & { entries: NewTranscriptEntry[] },
   ): Promise<void>;
+  /** Stores the models, commands and current model the chat's session reports, replacing the report before, and tells the workspace. The report stays when the claim is released. Does not renew the lease. Rejects as `serve` does. */
+  reportSessionOptions(
+    props: ChatClaim & { options: SessionOptions },
+  ): Promise<void>;
   /** Tells the owner, and no one else, the text the agent just wrote. Nothing is stored, and the lease is not renewed. Rejects as `serve` does. */
   publishDelta(props: ChatClaim & { text: string }): Promise<void>;
 }
@@ -72,6 +79,7 @@ export class FencedBenchTaskChat implements BenchTaskChat {
   private readonly events: TaskChatEvents;
   private readonly controls: Pick<MissionRunControlRepository, 'take'>;
   private readonly announcements: TaskAnnouncements;
+  private readonly sessionOptions: Pick<TaskSessionOptionsRepository, 'store'>;
 
   constructor(props: z.input<typeof fencedBenchTaskChatPropsSchema>) {
     const parsed = fencedBenchTaskChatPropsSchema.parse(props);
@@ -82,6 +90,7 @@ export class FencedBenchTaskChat implements BenchTaskChat {
     this.events = parsed.events;
     this.controls = parsed.controls;
     this.announcements = parsed.announcements;
+    this.sessionOptions = parsed.sessionOptions;
   }
 
   async serve(
@@ -140,6 +149,20 @@ export class FencedBenchTaskChat implements BenchTaskChat {
     if (newest !== undefined) {
       this.events.transcriptUpdated({ task, seq: newest.seq });
     }
+  }
+
+  async reportSessionOptions(
+    props: ChatClaim & { options: SessionOptions },
+  ): Promise<void> {
+    const task = await this.holding(props);
+
+    await this.sessionOptions.store({
+      workspaceId: task.workspaceId,
+      taskId: task.id,
+      options: props.options,
+      now: new Date(),
+    });
+    this.events.sessionOptionsUpdated({ task });
   }
 
   async publishDelta(props: ChatClaim & { text: string }): Promise<void> {

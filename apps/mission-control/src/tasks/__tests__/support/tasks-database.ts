@@ -22,6 +22,8 @@ import { DrizzleBenchSlotRepository } from '#src/tasks/slots/repositories/bench-
 import { DrizzleResearchThreadRepository } from '#src/tasks/repositories/research-threads/research-thread-repository.ts';
 import { researchThreadTable } from '#src/tasks/repositories/research-threads/research-threads-table.ts';
 import { DrizzleTaskChatMessageRepository } from '#src/tasks/repositories/task-chat-messages/task-chat-message-repository.ts';
+import { DrizzleTaskSessionOptionsRepository } from '#src/tasks/repositories/task-session-options/task-session-options-repository.ts';
+import { taskSessionOptionsTable } from '#src/tasks/repositories/task-session-options/task-session-options-table.ts';
 import { DrizzleTaskImageRepository } from '#src/tasks/repositories/task-images/task-image-repository.ts';
 import { DrizzleTaskTranscriptRepository } from '#src/tasks/repositories/task-transcript/task-transcript-repository.ts';
 import { DrizzleTaskBenchSettingsRepository } from '#src/tasks/repositories/task-bench-settings/task-bench-settings-repository.ts';
@@ -43,6 +45,7 @@ const resetTables = [
   taskImageTable,
   taskChatMessageTable,
   taskTranscriptEntryTable,
+  taskSessionOptionsTable,
   taskTable,
   researchThreadTable,
   taskSettingsTable,
@@ -68,6 +71,7 @@ export class TasksDatabase implements TaskWorld {
   readonly transcript: DrizzleTaskTranscriptRepository;
   readonly chatMessages: DrizzleTaskChatMessageRepository;
   readonly images: DrizzleTaskImageRepository;
+  readonly sessionOptions: DrizzleTaskSessionOptionsRepository;
   readonly benchSettings: DrizzleTaskBenchSettingsRepository;
   readonly benchSlots: DrizzleBenchSlotRepository;
   readonly claudeTokens: TaskClaudeTokens;
@@ -114,6 +118,9 @@ export class TasksDatabase implements TaskWorld {
       database: this.database,
     });
     this.images = new DrizzleTaskImageRepository({ database: this.database });
+    this.sessionOptions = new DrizzleTaskSessionOptionsRepository({
+      database: this.database,
+    });
     this.starters = new DrizzleSessionStarters({ database: this.database });
   }
 

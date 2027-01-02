@@ -23,6 +23,7 @@ import { InMemoryMissionRunControls } from '#src/tasks/__tests__/support/mission
 import { InMemoryPreparationChats } from '#src/tasks/__tests__/support/preparation-chats/in-memory-preparation-chats.ts';
 import { InMemoryChatTasks } from '#src/tasks/__tests__/support/chat/in-memory-chat-tasks.ts';
 import { InMemoryTaskChatMessages } from '#src/tasks/__tests__/support/chat/in-memory-task-chat-messages.ts';
+import { InMemoryTaskSessionOptions } from '#src/tasks/__tests__/support/chat/in-memory-task-session-options.ts';
 import {
   InMemoryTaskTranscript,
   type HeldTranscriptLine,
@@ -64,6 +65,7 @@ export class InMemoryTaskWorld implements TaskWorld {
   readonly transcript: InMemoryTaskTranscript;
   readonly chatMessages: InMemoryTaskChatMessages;
   readonly images: InMemoryTaskImages;
+  readonly sessionOptions = new InMemoryTaskSessionOptions();
   readonly benchSettings: InMemoryTaskBenchSettings;
   readonly benchSlots: InMemoryBenchSlots;
   readonly claudeTokens: TaskClaudeTokens;

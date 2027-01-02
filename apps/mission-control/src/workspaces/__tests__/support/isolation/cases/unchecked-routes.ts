@@ -53,6 +53,7 @@ export const machineRoutes = {
   'POST /api/benches/:benchId/tasks/:taskId/deltas': benchKey,
   'POST /api/benches/:benchId/tasks/:taskId/lease': benchKey,
   'POST /api/benches/:benchId/tasks/:taskId/result': benchKey,
+  'PUT /api/benches/:benchId/tasks/:taskId/session-options': benchKey,
   'POST /api/benches/:benchId/tasks/:taskId/run-credentials': benchKey,
   'POST /api/benches/:benchId/tasks/:taskId/transcript': benchKey,
   'POST /api/benches/:benchId/tasks/:taskId/updates': benchKey,

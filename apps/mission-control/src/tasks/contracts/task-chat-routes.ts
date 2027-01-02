@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { agentQuestionStatuses } from '#src/questions/definitions/agent-question-status/agent-question-status.ts';
+import { sessionOptionsSchema } from '#src/tasks/contracts/session-options/session-options.ts';
 import { missionRunControlSchema } from '#src/tasks/contracts/task-mission.ts';
 import {
   taskParamsSchema,
@@ -235,3 +236,15 @@ export const benchChatDeltaBodySchema = z.object({
     .max(transcriptTextMax)
     .describe('The text the agent wrote since the last delta.'),
 });
+
+export const benchChatSessionOptionsBodySchema = sessionOptionsSchema.extend({
+  claimId: z.uuid(),
+});
+
+export const chatSessionOptionsViewSchema = sessionOptionsSchema.extend({
+  reportedAt: timestampSchema.describe('When the bench sent this report.'),
+});
+
+export type ChatSessionOptionsView = z.infer<
+  typeof chatSessionOptionsViewSchema
+>;

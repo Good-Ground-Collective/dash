@@ -63,6 +63,7 @@ export const requestScopedTables = [
   'task_transcript_entry',
   'task_chat_message',
   'task_image',
+  'task_session_options',
   'task_bench_settings',
   'mission_status',
   'mission_stop',

@@ -140,6 +140,7 @@ export class TaskServicesWorld {
       events: this.chatEvents,
       controls: this.world.missionRunControls,
       announcements,
+      sessionOptions: this.world.sessionOptions,
     });
     this.sweep = new EndingTaskSweep({
       tasks,

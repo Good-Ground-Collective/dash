@@ -245,3 +245,30 @@ describe('FencedBenchTaskChat deltas', () => {
     ).toEqual([]);
   });
 });
+
+describe('FencedBenchTaskChat session options', () => {
+  it('keeps the report once the chat has paused, and takes no other', async () => {
+    const { task, claimId } = await services.chatClaimed();
+    const claim = { ...foundingDesk, taskId: task.id, claimId };
+    const options = { models: [], commands: [], currentModel: 'opus' };
+    await services.benchChat.reportSessionOptions({ ...claim, options });
+    await services.benchQueue.update({
+      ...claim,
+      state: 'resumable',
+      sessionId: 'session',
+    });
+
+    await expect(
+      services.benchChat.reportSessionOptions({
+        ...claim,
+        options: { ...options, currentModel: null },
+      }),
+    ).rejects.toThrow(TaskLeaseLostError);
+    await expect(
+      services.world.sessionOptions.find({ ...founding, taskId: task.id }),
+    ).resolves.toMatchObject(options);
+    expect(services.chatEvents.sessionOptionUpdates).toEqual([
+      { taskId: task.id },
+    ]);
+  });
+});
