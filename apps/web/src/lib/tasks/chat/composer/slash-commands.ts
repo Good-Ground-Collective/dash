@@ -59,13 +59,6 @@ export class SlashCommands {
       .toSorted((a, b) => SlashCommands.rankOf(a) - SlashCommands.rankOf(b));
   }
 
-  /** Whether `typed` is exactly the name or an alias of a command that takes no argument. */
-  isWholeCommand(typed: string): boolean {
-    return this.commands.some((command) =>
-      SlashCommands.isWhole(command, typed),
-    );
-  }
-
   /** Whether `typed` is exactly `command`'s name or alias, and `command` takes no argument. */
   static isWhole(command: SlashCommand, typed: string): boolean {
     const { name, aliases, argumentHint } = command;

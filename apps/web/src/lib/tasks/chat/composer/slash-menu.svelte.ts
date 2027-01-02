@@ -59,7 +59,13 @@ export class SlashMenuSvelte {
     return this.matches.length > 0;
   }
 
-  /** The position of the highlighted row in `matches`, or `null` while the list is closed. */
+  /**
+   * The position of the highlighted row in `matches`, or `null` while the list is closed. It is the
+   * row Up or Down chose since the text last changed, while that command is still listed. Failing
+   * that, it is the command whose name is exactly the word after the `/`, or else the first with
+   * that word exactly as an alias, whether or not it takes an argument. Failing both, it is the
+   * first row.
+   */
   get highlighted(): number | null {
     const matches = this.matches;
     return matches.length === 0 ? null : this.rowIn(matches);
@@ -78,8 +84,9 @@ export class SlashMenuSvelte {
   }
 
   /**
-   * Takes in the box's text and cursor. New text highlights the first row again and reopens a
-   * dismissed list. An effect that calls this does not come to depend on the menu's state.
+   * Takes in the box's text and cursor. New text forgets the row Up or Down chose, so the highlight
+   * is placed as for an untouched list, and reopens a dismissed list. An effect that calls this
+   * does not come to depend on the menu's state.
    */
   follow(draft: SlashDraft): void {
     if (draft.text !== untrack(() => this.draft.text)) {
@@ -90,12 +97,11 @@ export class SlashMenuSvelte {
   }
 
   /**
-   * Up and Down move the highlight, round from either end. Tab inserts the highlighted command.
-   * So does Enter, except when the first word is exactly the name or an alias of a command that
-   * takes no argument, and either Up and Down have not moved the highlight or the highlighted
-   * command is that whole command. Escape closes the list. `null` means the box keeps the press:
-   * any press while the list is closed, one with a modifier held, and one made while a word is
-   * still being composed.
+   * Up and Down move the highlight from where `highlighted` puts it, round from either end. Tab
+   * inserts the highlighted command. So does Enter, except when the word after the `/` is exactly
+   * that command's name or an alias and it takes no argument. Escape closes the list. `null` means
+   * the box keeps the press: that Enter, to send, and also any press while the list is closed, one
+   * with a modifier held, one made while a word is still being composed, and any other key.
    */
   press(press: ChatKeyPress): SlashMenuPress | null {
     const typed = this.typed;
@@ -116,7 +122,7 @@ export class SlashMenuSvelte {
       case 'Tab':
         return this.insertMatch(match);
       case 'Enter':
-        return this.isSentAsTyped(typed, match.command)
+        return SlashCommands.isWhole(match.command, typed)
           ? null
           : this.insertMatch(match);
       default:
@@ -133,21 +139,19 @@ export class SlashMenuSvelte {
     return draft;
   }
 
-  /** Whether Enter is left to the box to send `typed`, with `highlighted` on the list. */
-  private isSentAsTyped(typed: string, highlighted: SlashCommand): boolean {
-    if (!this.slashCommands.isWholeCommand(typed)) return false;
-    return (
-      highlighted.name !== this.chosen ||
-      SlashCommands.isWhole(highlighted, typed)
-    );
-  }
-
-  /** The highlighted command's position in `matches`, or the first row when it is not there. */
+  /** The position in `matches` of the row `highlighted` describes. */
   private rowIn(matches: readonly SlashMatch[]): number {
-    const row = matches.findIndex(
-      ({ command }) => command.name === this.chosen,
+    const typed = this.typed;
+    const preferred: ((command: SlashCommand) => boolean)[] = [
+      ({ name }) => name === this.chosen,
+      ({ name }) => name === typed,
+      ({ aliases }) => aliases.some((alias) => alias === typed),
+    ];
+
+    const rows = preferred.map((isPreferred) =>
+      matches.findIndex(({ command }) => isPreferred(command)),
     );
-    return Math.max(row, 0);
+    return rows.find((row) => row !== -1) ?? 0;
   }
 
   private move(matches: readonly SlashMatch[], row: number): SlashMenuPress {

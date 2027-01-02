@@ -5,13 +5,7 @@ import { ChatCommands } from '#lib/tasks/chat/composer/__tests__/support/chat-co
 import type { SlashCommand } from '#lib/tasks/chat/composer/slash-commands.ts';
 import { SlashMenuSvelte } from '#lib/tasks/chat/composer/slash-menu.svelte.ts';
 
-/** What most menus here list. @vitest-environment jsdom, so that effects run. */
-const commands = [
-  ChatCommands.of('compact'),
-  ChatCommands.of('commit', { argumentHint: '[message]' }),
-  ChatCommands.of('config'),
-];
-
+/** @vitest-environment jsdom */
 class Presses {
   static of(key: string, held: Partial<ChatKeyPress> = {}): ChatKeyPress {
     return {
@@ -27,21 +21,27 @@ class Presses {
   }
 }
 
+/** What most menus here list. */
+const commands = [
+  ChatCommands.of('compact'),
+  ChatCommands.of('commit', { argumentHint: '[message]' }),
+  ChatCommands.of('config'),
+];
+
 class Menus {
-  /** A menu following `text`, with the cursor at its end unless told otherwise. */
+  /** A menu over the usual commands, following `text` with the cursor at its end unless told. */
   static typing(text: string, cursor = text.length): SlashMenuSvelte {
-    const menu = new SlashMenuSvelte({ commands: () => commands });
-    menu.follow({ text, cursor });
-    return menu;
+    return Menus.over(commands, text, cursor);
   }
 
-  /** A menu over other commands, following `text` with the cursor at its end. */
-  static reporting(
-    reported: readonly SlashCommand[],
+  /** A menu over `listed`, following `text` with the cursor at its end unless told otherwise. */
+  static over(
+    listed: readonly SlashCommand[],
     text: string,
+    cursor = text.length,
   ): SlashMenuSvelte {
-    const menu = new SlashMenuSvelte({ commands: () => reported });
-    menu.follow({ text, cursor: text.length });
+    const menu = new SlashMenuSvelte({ commands: () => listed });
+    menu.follow({ text, cursor });
     return menu;
   }
 }
@@ -109,32 +109,12 @@ describe('SlashMenuSvelte.press', () => {
 });
 
 describe('SlashMenuSvelte.press inserting', () => {
-  it.each([
-    {
-      title: 'inserts the highlighted command on Tab',
-      text: '/co',
-      key: 'Tab',
-      wanted: '/compact ',
-    },
-    {
-      title: 'inserts the highlighted command on Enter',
-      text: '/co',
-      key: 'Enter',
-      wanted: '/compact ',
-    },
-    {
-      title: 'inserts on Tab though the first word is a whole command',
-      text: '/compact',
-      key: 'Tab',
-      wanted: '/compact ',
-    },
-    {
-      title: 'inserts on Enter a whole command that takes an argument',
-      text: '/commit',
-      key: 'Enter',
-      wanted: '/commit ',
-    },
-  ])('$title', ({ text, key, wanted }) => {
+  it.each<[string, string, string, string]>([
+    ['inserts the highlighted row on Tab', '/co', 'Tab', '/compact '],
+    ['inserts the highlighted row on Enter', '/co', 'Enter', '/compact '],
+    ['inserts a whole command on Tab', '/compact', 'Tab', '/compact '],
+    ['inserts on Enter before an argument', '/commit', 'Enter', '/commit '],
+  ])('%s', (_title, text, key, wanted) => {
     const menu = Menus.typing(text);
 
     expect(menu.press(Presses.of(key))).toEqual({
@@ -163,34 +143,56 @@ const clearing = [
   ChatCommands.of('clear', { aliases: ['new'] }),
 ];
 
+describe('SlashMenuSvelte.highlighted on a command typed in full', () => {
+  it.each<[string, SlashCommand[]]>([
+    ['starts on an alias below the first row', clearing],
+    [
+      'starts on an alias though the command matched by its name',
+      [
+        ChatCommands.of('newsletter'),
+        ChatCommands.of('renew', { aliases: ['new'] }),
+      ],
+    ],
+    [
+      'starts on the name in that case, over an alias and another case',
+      [
+        ChatCommands.of('New'),
+        ChatCommands.of('new', { argumentHint: '[what]' }),
+        ChatCommands.of('renew', { aliases: ['new'] }),
+      ],
+    ],
+  ])('%s', (_title, listed) => {
+    expect(Menus.over(listed, '/new').highlighted).toBe(1);
+  });
+
+  it('returns to it when the chosen command is no longer listed', () => {
+    let listed = clearing;
+    const menu = new SlashMenuSvelte({ commands: () => listed });
+    menu.follow({ text: '/new', cursor: 4 });
+    menu.press(Presses.of('ArrowDown'));
+
+    listed = [ChatCommands.of('news'), ...clearing.slice(1)];
+
+    expect(menu.highlighted).toBe(1);
+  });
+
+  it('keeps the rows in their order', () => {
+    const names = Menus.over(clearing, '/new').matches.map(
+      ({ command }) => command.name,
+    );
+
+    expect(names).toEqual(['newsletter', 'clear']);
+  });
+});
+
 describe('SlashMenuSvelte.press Enter on a whole command', () => {
-  it.each([
-    {
-      title: 'sends a whole name left highlighted',
-      reported: reviews,
-      text: '/review',
-      keys: [],
-    },
-    {
-      title: 'sends a whole name the highlight came back to',
-      reported: reviews,
-      text: '/review',
-      keys: ['ArrowDown', 'ArrowUp'],
-    },
-    {
-      title: 'sends a whole alias while another command is first and unmoved',
-      reported: clearing,
-      text: '/new',
-      keys: [],
-    },
-    {
-      title: 'sends a whole alias once the highlight moves to its command',
-      reported: clearing,
-      text: '/new',
-      keys: ['ArrowDown'],
-    },
-  ])('$title', ({ reported, text, keys }) => {
-    const menu = Menus.reporting(reported, text);
+  it.each<[string, SlashCommand[], string, string[]]>([
+    ['sends a name left highlighted', reviews, '/review', []],
+    ['sends a name come back to', reviews, '/review', ['ArrowDown', 'ArrowUp']],
+    ['sends an alias below the first row', clearing, '/new', []],
+    ['sends an alias come back to', clearing, '/new', ['ArrowDown', 'ArrowUp']],
+  ])('%s', (_title, listed, text, keys) => {
+    const menu = Menus.over(listed, text);
     for (const key of keys) menu.press(Presses.of(key));
 
     expect(menu.press(Presses.of('Enter'))).toBeNull();
@@ -198,33 +200,49 @@ describe('SlashMenuSvelte.press Enter on a whole command', () => {
 });
 
 describe('SlashMenuSvelte.press Enter past a whole command', () => {
-  it.each([
-    {
-      title: 'inserts the command moved to from a whole name',
-      reported: reviews,
-      text: '/review',
-      keys: ['ArrowDown'],
-      wanted: '/security-review ',
-    },
-    {
-      title: 'inserts the other command moved back to from a whole alias',
-      reported: clearing,
-      text: '/new',
-      keys: ['ArrowDown', 'ArrowUp'],
-      wanted: '/newsletter ',
-    },
-    {
-      title: 'inserts a name typed in full that takes an argument',
-      reported: [
-        ChatCommands.of('review-pr'),
-        ChatCommands.of('review', { argumentHint: '[pr]' }),
+  const taking = { argumentHint: '[what]' };
+
+  it.each<[string, SlashCommand[], string, string[], string]>([
+    [
+      'inserts the row moved to from a name',
+      reviews,
+      '/review',
+      ['ArrowDown'],
+      '/security-review ',
+    ],
+    [
+      'inserts the row moved down to from an alias',
+      clearing,
+      '/new',
+      ['ArrowDown'],
+      '/newsletter ',
+    ],
+    [
+      'inserts the row moved up to from an alias',
+      clearing,
+      '/new',
+      ['ArrowUp'],
+      '/newsletter ',
+    ],
+    [
+      'inserts a name that takes an argument',
+      [ChatCommands.of('review-pr'), ChatCommands.of('review', taking)],
+      '/review',
+      [],
+      '/review ',
+    ],
+    [
+      'inserts the command of an alias that takes an argument',
+      [
+        ChatCommands.of('newsletter'),
+        ChatCommands.of('clear', { aliases: ['new'], ...taking }),
       ],
-      text: '/review',
-      keys: [],
-      wanted: '/review ',
-    },
-  ])('$title', ({ reported, text, keys, wanted }) => {
-    const menu = Menus.reporting(reported, text);
+      '/new',
+      [],
+      '/clear ',
+    ],
+  ])('%s', (_title, listed, text, keys, wanted) => {
+    const menu = Menus.over(listed, text);
     for (const key of keys) menu.press(Presses.of(key));
 
     expect(menu.press(Presses.of('Enter'))).toEqual({
@@ -236,7 +254,7 @@ describe('SlashMenuSvelte.press Enter past a whole command', () => {
 
 describe('SlashMenuSvelte.press with a name reported twice', () => {
   it('visits every listed row going down', () => {
-    const menu = Menus.reporting(
+    const menu = Menus.over(
       [
         ChatCommands.of('deploy'),
         ChatCommands.of('deploy'),
@@ -282,12 +300,6 @@ describe('SlashMenuSvelte.follow in an effect', () => {
 });
 
 describe('SlashMenuSvelte.press on a closed or finished list', () => {
-  it('leaves Enter to the box on a whole command that takes no argument', () => {
-    const menu = Menus.typing('/compact');
-
-    expect(menu.press(Presses.of('Enter'))).toBeNull();
-  });
-
   it('stays closed after Escape until the text changes', () => {
     const menu = Menus.typing('/co');
 
@@ -309,11 +321,7 @@ describe('SlashMenuSvelte.press leaving a press to the box', () => {
     ['leaves Alt+Enter', 'Enter', { altKey: true }],
     ['leaves Shift+Tab', 'Tab', { shiftKey: true }],
     ['leaves Enter while a word is composed', 'Enter', { isComposing: true }],
-    [
-      'leaves the Enter marked only with key code 229',
-      'Enter',
-      { keyCode: 229 },
-    ],
+    ['leaves Enter with key code 229', 'Enter', { keyCode: 229 }],
     ['leaves Tab while a word is composed', 'Tab', { isComposing: true }],
     [
       'leaves Down while a word is composed',

@@ -127,24 +127,28 @@ describe('SlashCommands with a name reported twice', () => {
   it("does not find it by the later one's alias", () => {
     expect(twice.matching('ship')).toEqual([]);
   });
-
-  it("does not take the later one's lack of an argument", () => {
-    expect(twice.isWholeCommand('deploy')).toBe(false);
-  });
 });
 
-describe('SlashCommands.isWholeCommand', () => {
+describe('SlashCommands.isWhole', () => {
+  const clear = ChatCommands.of('clear', { aliases: ['reset'] });
+  const review = ChatCommands.of('review', { argumentHint: '[pr]' });
+
   it.each([
-    { title: 'accepts a whole name', typed: 'clear', wanted: true },
-    { title: 'accepts a whole alias', typed: 'reset', wanted: true },
-    { title: 'rejects part of a name', typed: 'clea', wanted: false },
-    { title: 'rejects a name in another case', typed: 'Clear', wanted: false },
+    { title: 'accepts a whole name', command: clear, typed: 'clear' },
+    { title: 'accepts a whole alias', command: clear, typed: 'reset' },
+  ])('$title', ({ command, typed }) => {
+    expect(SlashCommands.isWhole(command, typed)).toBe(true);
+  });
+
+  it.each([
+    { title: 'rejects part of a name', command: clear, typed: 'clea' },
+    { title: 'rejects a name in another case', command: clear, typed: 'Clear' },
     {
       title: 'rejects a command that takes an argument',
+      command: review,
       typed: 'review',
-      wanted: false,
     },
-  ])('$title', ({ typed, wanted }) => {
-    expect(commands.isWholeCommand(typed)).toBe(wanted);
+  ])('$title', ({ command, typed }) => {
+    expect(SlashCommands.isWhole(command, typed)).toBe(false);
   });
 });
