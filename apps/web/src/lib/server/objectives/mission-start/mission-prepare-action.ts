@@ -8,12 +8,10 @@ import { z } from 'zod';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
 import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import { HttpObjectiveMissionStarts } from '#lib/api/objective-missions/http-objective-mission-starts.ts';
-import {
-  preparationRepositorySchema,
-  preparationStartRequestSchema,
-} from '#lib/api/objective-missions/objective-mission-contracts.ts';
+import { preparationStartRequestSchema } from '#lib/api/objective-missions/objective-mission-contracts.ts';
 import {
   chosenIdSchema,
+  chosenRepositorySchema,
   networkChoiceSchema,
 } from '#lib/server/objectives/mission-start/mission-form-fields.ts';
 import { TaskRefusals } from '#lib/server/tasks/task-refusals.ts';
@@ -46,10 +44,7 @@ const sheetRefusals = new Map<string, string>([
 const preparationFormSchema = preparationStartRequestSchema.extend({
   benchId: chosenIdSchema,
   network: networkChoiceSchema,
-  repository: z.preprocess(
-    (value) => value || undefined,
-    preparationRepositorySchema.optional(),
-  ),
+  repository: chosenRepositorySchema,
 });
 
 /** The Objective page's `?/prepareMission` form action: opens the objective's preparation chat. */

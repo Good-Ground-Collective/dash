@@ -17,6 +17,7 @@ const startVisitPropsSchema = z.object({
   tickets: z.string().default('3'),
   hostConfirmed: z.string().optional(),
   network: z.string().optional(),
+  repository: z.string().optional(),
 });
 
 /** One submit of the Start mission form, recording what reached Mission Control. */
@@ -42,6 +43,9 @@ class StartVisit {
     }
     if (this.props.network !== undefined) {
       form.set('network', this.props.network);
+    }
+    if (this.props.repository !== undefined) {
+      form.set('repository', this.props.repository);
     }
     return {
       params: { id: 'E_1' },
@@ -208,6 +212,54 @@ describe('MissionControlMissionStartAction on a run on the host', () => {
 
     await expect(action.startMission(event)).resolves.toMatchObject({
       status: 409,
+      data: { missionStart: { message } },
+    });
+  });
+});
+
+describe('MissionControlMissionStartAction on a picked repository', () => {
+  it.each([
+    ['orchard/sync', 'orchard/sync'],
+    ['', undefined],
+  ])('sends the repository field %j as %j', async (repository, sent) => {
+    const visit = new StartVisit({
+      answer: () =>
+        Response.json({ threadId, taskId: threadId }, { status: 201 }),
+      repository,
+    });
+
+    await expect(action.startMission(visit.event)).rejects.toMatchObject({
+      status: 303,
+    });
+    expect(
+      z.object({ repository: z.string().optional() }).parse(visit.bodies[0])
+        .repository,
+    ).toBe(sent);
+  });
+
+  it.each([
+    ['MISSION_REPOSITORY_REQUIRED', 422, 'Choose a repository.'],
+    ['MISSION_REPOSITORY_UNAVAILABLE', 422, 'That repository isn’t available.'],
+    [
+      'MISSION_REPOSITORY_NOT_COVERED',
+      409,
+      'The agent’s GitHub identity doesn’t cover that repository.',
+    ],
+    ['MISSION_BASE_BRANCH_REQUIRED', 422, 'Choose a base branch.'],
+    [
+      'AGENT_GITHUB_APP_NOT_CONNECTED',
+      404,
+      'That agent has no GitHub identity.',
+    ],
+    ['AGENT_GITHUB_APP_REFUSED', 409, 'GitHub refused the agent’s identity.'],
+    ['GITHUB_UNREACHABLE', 502, 'GitHub didn’t answer. Try again.'],
+  ])('words %s', async (code, status, message) => {
+    const { event } = new StartVisit({
+      answer: () => Response.json({ code }, { status }),
+    });
+
+    await expect(action.startMission(event)).resolves.toMatchObject({
+      status,
       data: { missionStart: { message } },
     });
   });

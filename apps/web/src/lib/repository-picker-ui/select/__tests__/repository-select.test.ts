@@ -6,8 +6,8 @@ class Drawn {
   static of(props: {
     repositories: string[] | null;
     suggested?: string[];
-    form?: string;
     workspaceId?: string | null;
+    describedBy?: string;
   }): string {
     return render(RepositorySelect, {
       props: { id: 'repository', workspaceId: 'workspace-1', ...props },
@@ -49,11 +49,16 @@ describe('RepositorySelect', () => {
     expect(html).not.toContain('disabled');
   });
 
-  it('posts with a form it sits outside of', () => {
-    const html = Drawn.of({ repositories: [], form: 'prepare' });
+  it('posts the choice as the repository', () => {
+    const html = Drawn.of({ repositories: [] });
 
-    expect(html).toMatch(/<select[^>]* form="prepare"/u);
     expect(html).toMatch(/<select[^>]* name="repository"/u);
+  });
+
+  it('is described by the text it is given', () => {
+    const html = Drawn.of({ repositories: [], describedBy: 'detail' });
+
+    expect(html).toMatch(/<select[^>]* aria-describedby="detail"/u);
   });
 
   it.each([

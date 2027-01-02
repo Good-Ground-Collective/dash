@@ -50,7 +50,7 @@ export class MissionPreparationDriver {
   }
 
   repositorySelect(): Locator {
-    return this.start.ticketRow().getByRole('combobox', { name: 'Repository' });
+    return this.start.sheet().getByRole('combobox', { name: 'Repository' });
   }
 
   /** Picks the first repository offered, once the list is there, and answers its name. */
@@ -72,15 +72,6 @@ export class MissionPreparationDriver {
 
   trackerLink(): Locator {
     return this.start.ticketRow().getByRole('link', { name: 'Open on GitHub' });
-  }
-
-  /** The repository list ends before the blocked row's status pill begins. */
-  async expectListAbovePill(): Promise<void> {
-    const list = await this.repositorySelect().boundingBox();
-    const pill = await this.blockedPill().boundingBox();
-    expect((list?.y ?? 0) + (list?.height ?? 0)).toBeLessThanOrEqual(
-      pill?.y ?? 0,
-    );
   }
 
   /** The blocked row's status pill and the button are centred on one line. */
