@@ -115,7 +115,9 @@ describe('AppConfig flight-rules login secret', () => {
         }),
     ).toThrow(/at least 32 characters/u);
   });
+});
 
+describe('AppConfig flight-rules login secret reuse', () => {
   it.each([
     ['BETTER_AUTH_SECRET', sharedSecret, {}],
     ['DATABASE_URL', baseEnv.DATABASE_URL, {}],
@@ -137,6 +139,11 @@ describe('AppConfig flight-rules login secret', () => {
       'APNS_PRIVATE_KEY',
       ApnsEnvironmentValues.PRIVATE_KEY,
       ApnsEnvironmentValues.environment(),
+    ],
+    [
+      'ARTIFACT_S3_ACCESS_KEY_ID',
+      sharedSecret,
+      ArtifactStorageEnvironmentValues.environment(),
     ],
     [
       'ARTIFACT_S3_SECRET_ACCESS_KEY',

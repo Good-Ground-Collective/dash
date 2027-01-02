@@ -410,7 +410,15 @@ Pull requests run `image-check` for each app, so a broken image fails before mer
 
    - Create an OAuth 2.0 integration.
    - Under Authorization, set the callback URL to `https://dash.doublel.studio/mc/oauth/flight-rules/atlassian/callback`. An app has one callback, so a test host needs an app of its own.
-   - Under Permissions, add the Jira scopes `read:jira-work`, `write:jira-work` and `read:jira-user`, and the Confluence scopes `read:confluence-content.all`, `write:confluence-content`, `read:confluence-space.summary` and `search:confluence`. `offline_access` is needed too, but it is asked for at sign-in rather than added there. Changing the scopes later makes everyone approve the app again.
+   - Under Permissions, add the Jira scopes `read:jira-work`, `write:jira-work` and `read:jira-user`, and these Confluence scopes. `offline_access` is needed too, but it is asked for at sign-in rather than added there. Changing the scopes later makes everyone approve the app again.
+     - `read:page:confluence` and `write:page:confluence`
+     - `read:space:confluence`
+     - `read:comment:confluence` and `write:comment:confluence`
+     - `read:attachment:confluence` and `write:attachment:confluence`
+     - `read:content-details:confluence`
+
+     The Confluence list is the one [flight-rules documents for its Confluence commands](https://github.com/Good-Ground-Collective/flight-rules#confluence-scopes). It hasn't been tried on a real site yet.
+
    - Under Distribution, turn on sharing, so people other than you can approve the app. Until Atlassian reviews it, they see a warning.
 
    Then set the three values. The client ID, from the app's Settings, is public, so it is a variable; the client secret and the login secret are secrets. The login secret seals the logins handed to flight-rules users. It needs at least 32 characters and must differ from every other Dash secret, and replacing it signs out everyone who uses the service without touching Dash's own sign-in. Mission Control starts without the three, with the service off, and refuses to start with only some of them set, so all three go in before the next deploy. It reads them without the `DASH_` prefix, as `FLIGHT_RULES_ATLASSIAN_CLIENT_ID`, `FLIGHT_RULES_ATLASSIAN_CLIENT_SECRET` and `FLIGHT_RULES_LOGIN_SECRET`:
