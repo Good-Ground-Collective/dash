@@ -29,4 +29,19 @@ export class ObjectivesLiveEvents {
     name: 'objectives.overlay-changed',
     schema: z.object({ nodeId: z.string().min(1) }),
   };
+
+  /**
+   * The synced event for one connection. It keeps the `objectives.synced` name, and its schema
+   * rejects other connections' events.
+   */
+  static syncedFor(
+    connectionId: string,
+  ): LiveEventDefinition<{ connectionId: string }> {
+    return {
+      name: ObjectivesLiveEvents.SYNCED.name,
+      schema: ObjectivesLiveEvents.SYNCED.schema.refine(
+        (synced) => synced.connectionId === connectionId,
+      ),
+    };
+  }
 }

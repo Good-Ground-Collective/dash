@@ -19,6 +19,8 @@ const fallbackBranch = 'main';
 /** What the Start mission sheet is filled from. A part that could not be read is `null`. */
 export interface MissionStartOffer {
   objectiveId: string;
+  /** The tracker connection the objective is read through. */
+  connectionId: string;
   kind: 'initiative' | 'epic';
   title: string;
   /** The initiative an epic belongs to, `null` for an initiative or an epic standing alone. */
@@ -92,6 +94,7 @@ export class MissionStartOffers {
 
     return {
       objectiveId: objective.id,
+      connectionId: objective.connectionId,
       kind,
       title: objective.title,
       initiativeTitle: parents[0]?.title ?? null,
