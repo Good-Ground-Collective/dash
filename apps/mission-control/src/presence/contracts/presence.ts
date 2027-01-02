@@ -1,11 +1,15 @@
 import { z } from 'zod';
 
 export const presenceSchema = z.object({
-  away: z.boolean().describe('Whether the person has turned on I’m away.'),
+  away: z
+    .boolean()
+    .describe('Whether the person is away. Every answer says they are.'),
   updatedAt: z.iso
     .datetime({ offset: true })
     .nullable()
-    .describe('When the person last switched it. Null while they never have.'),
+    .describe(
+      'When it was last switched. Always null, as nothing switches it.',
+    ),
 });
 
 export type Presence = z.infer<typeof presenceSchema>;

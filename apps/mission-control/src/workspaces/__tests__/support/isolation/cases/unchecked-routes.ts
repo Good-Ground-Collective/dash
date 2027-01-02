@@ -1,8 +1,6 @@
 /** Person-facing routes that return and change nothing of a workspace, each with why. */
 export const personalRoutes = {
   'GET /healthz': 'liveness, with no data',
-  'GET /api/people/me/presence': 'the person’s own presence',
-  'PUT /api/people/me/presence': 'the person’s own presence',
   'POST /api/people/me/time-zone': 'the person’s own time zone',
   'GET /api/push/public-key': 'the deployment’s public key',
   'POST /api/push/subscriptions': 'the person’s own push channel',

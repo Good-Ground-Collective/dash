@@ -2,66 +2,24 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
 import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
-import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
-import type { AuthModule } from '#src/auth/module.ts';
-import type { Identity } from '#src/auth/services/identity/identity.ts';
-import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
-import type { Database } from '#src/platform/services/database/database.ts';
 import { PresenceRoutes } from '#src/presence/exposures/presence-routes/presence-routes.ts';
-import {
-  DrizzleUserPresenceRepository,
-  type UserPresenceRepository,
-} from '#src/presence/repositories/user-presence/user-presence-repository.ts';
-import { PublishingPresenceKeeping } from '#src/presence/services/presence-keeping/presence-keeping.ts';
 
 const presenceModulePropsSchema = z.object({
-  presence: z.custom<UserPresenceRepository>(),
-  liveEvents: z.custom<LiveEvents>(),
   authentication: z.custom<AgentAuthentication>(),
-  principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
-  identity: z.custom<Pick<Identity, 'session'>>(),
 });
 
 /**
- * Whether each person is away: the switch behind sending agent questions to Dash. The web app,
- * the phone and the CLI all change it, and every forwarder reads it for the owner of its key.
- * A change reaches the person's open tabs as `presence.updated`.
+ * Whether a person is away, which sent their agents' questions to Dash. Everyone now is, and no
+ * one can change it; older forwarders still ask, for the owner of their key.
  */
 export class PresenceModule implements HttpModule {
   readonly plugin: FastifyPluginAsyncZod;
 
   constructor(input: z.input<typeof presenceModulePropsSchema>) {
-    const props = presenceModulePropsSchema.parse(input);
-    const routes = new PresenceRoutes({
-      presence: new PublishingPresenceKeeping({
-        presence: props.presence,
-        liveEvents: props.liveEvents,
-      }),
-      authentication: props.authentication,
-      principals: props.principals,
-      identity: props.identity,
-    });
+    const routes = new PresenceRoutes(presenceModulePropsSchema.parse(input));
     this.plugin = async (app) => {
       routes.register(app);
     };
-  }
-
-  /** Wires the module from what the composition root already holds. */
-  static on(props: {
-    database: Database;
-    liveEvents: LiveEvents;
-    auth: Pick<AuthModule, 'identity' | 'agentAuthentication'>;
-    servicePrincipals: Pick<ServicePrincipalRepository, 'find'>;
-  }): PresenceModule {
-    return new PresenceModule({
-      presence: new DrizzleUserPresenceRepository({
-        database: props.database,
-      }),
-      liveEvents: props.liveEvents,
-      authentication: props.auth.agentAuthentication,
-      principals: props.servicePrincipals,
-      identity: props.auth.identity,
-    });
   }
 }

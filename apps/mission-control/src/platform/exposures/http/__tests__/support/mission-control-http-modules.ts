@@ -67,7 +67,6 @@ export class MissionControlHttpModules {
       workflows: this.workflows,
       strandedWorkflows,
       liveEvents: sources.liveEvents,
-      servicePrincipals: sources.servicePrincipals,
       connectionRepository: sources.connectionRepository,
       auth: sources.auth,
       workspaces: sources.workspaces,

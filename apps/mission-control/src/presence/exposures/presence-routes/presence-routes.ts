@@ -3,82 +3,39 @@ import { z } from 'zod';
 
 import { AgentMismatchError } from '#src/agents/errors.ts';
 import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
-import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
-import type { Identity } from '#src/auth/services/identity/identity.ts';
-import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
 import { EntityTag } from '#src/benches/services/entity-tag/entity-tag.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 import {
+  type Presence,
   presenceReporterParamsSchema,
   presenceSchema,
   presenceUpdateSchema,
 } from '#src/presence/contracts/presence.ts';
-import {
-  PresenceOwnerNotFoundError,
-  PresenceSignInRequiredError,
-} from '#src/presence/errors.ts';
-import type { PresenceKeeping } from '#src/presence/services/presence-keeping/presence-keeping.ts';
-import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 const presenceRoutesPropsSchema = z.object({
-  presence: z.custom<PresenceKeeping>(),
   authentication: z.custom<AgentAuthentication>(),
-  principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
-  identity: z.custom<Pick<Identity, 'session'>>(),
 });
 
+const everyoneIsAway: Presence = { away: true, updatedAt: null };
+const everyoneIsAwayTag = EntityTag.of(everyoneIsAway);
+
 /**
- * Whether a person is away, which decides whether their agents' questions go to Dash.
- * `GET` and `PUT /api/people/me/presence` are for the signed-in person, and the `PUT` takes JSON
- * from a Dash web origin only, which `HttpServer` enforces. `GET` and `PUT /api/agents/:reporterName/presence` are for a key
- * with `heartbeat:write`, and read or write the flag of the person who owns the key. Every key
- * `GET` carries an `ETag`, and one sent back in `If-None-Match` answers 304 while nothing changed.
+ * The away check, which older hooks and bench daemons still make to decide whether a question
+ * goes to Dash. Everyone is away: `GET` and `PUT /api/agents/:reporterName/presence`, for a key
+ * with `heartbeat:write`, always answer so, and the `PUT` stores nothing, whatever it asks for.
+ * Those clients cache the last answer without checking its age, so a missing route would leave
+ * them on it for good. The `GET` carries an `ETag`, and one sent back in `If-None-Match` answers
+ * 304.
  */
 export class PresenceRoutes {
-  private readonly presence: PresenceKeeping;
   private readonly authentication: AgentAuthentication;
-  private readonly principals: Pick<ServicePrincipalRepository, 'find'>;
-  private readonly person: SignedInPerson;
 
   constructor(input: z.input<typeof presenceRoutesPropsSchema>) {
-    const props = presenceRoutesPropsSchema.parse(input);
-    this.presence = props.presence;
-    this.authentication = props.authentication;
-    this.principals = props.principals;
-    this.person = new SignedInPerson({ identity: props.identity });
+    this.authentication = presenceRoutesPropsSchema.parse(input).authentication;
   }
 
   register(app: ZodFastifyInstance): void {
-    this.registerPersonRoutes(app);
-    this.registerKeyRoutes(app);
-  }
-
-  private registerPersonRoutes(app: ZodFastifyInstance): void {
-    app.get(
-      '/api/people/me/presence',
-      { schema: { response: { 200: presenceSchema } } },
-      async (request) =>
-        this.presence.read({ userId: await this.signedIn(request) }),
-    );
-
-    app.put(
-      '/api/people/me/presence',
-      {
-        config: RouteWrites.browser(),
-        schema: {
-          body: presenceUpdateSchema,
-          response: { 200: presenceSchema },
-        },
-      },
-      async (request) =>
-        this.presence.setAway({
-          userId: await this.signedIn(request),
-          away: request.body.away,
-        }),
-    );
-  }
-
-  private registerKeyRoutes(app: ZodFastifyInstance): void {
     app.get(
       '/api/agents/:reporterName/presence',
       {
@@ -89,18 +46,19 @@ export class PresenceRoutes {
         },
       },
       async (request, reply) => {
-        const userId = await this.ownerOf(request, request.params.reporterName);
-        const stored = await this.presence.read({ userId });
-        const tag = EntityTag.of(stored);
+        this.assertReportsAs(request, request.params.reporterName);
 
-        reply.header('etag', tag);
+        reply.header('etag', everyoneIsAwayTag);
         reply.header('cache-control', 'private, no-cache');
         if (
-          EntityTag.matches({ header: request.headers['if-none-match'], tag })
+          EntityTag.matches({
+            header: request.headers['if-none-match'],
+            tag: everyoneIsAwayTag,
+          })
         ) {
           return reply.code(304).send(null);
         }
-        return stored;
+        return everyoneIsAway;
       },
     );
 
@@ -108,7 +66,7 @@ export class PresenceRoutes {
       '/api/agents/:reporterName/presence',
       {
         config: RouteWrites.machine(
-          "An agent forwarder sets I'm away with a heartbeat:write API key.",
+          "An older agent forwarder sends I'm away with a heartbeat:write API key.",
         ),
         onRequest: this.authentication.require('heartbeat:write'),
         schema: {
@@ -117,41 +75,20 @@ export class PresenceRoutes {
           response: { 200: presenceSchema },
         },
       },
-      async (request) =>
-        this.presence.setAway({
-          userId: await this.ownerOf(request, request.params.reporterName),
-          away: request.body.away,
-        }),
+      async (request) => {
+        this.assertReportsAs(request, request.params.reporterName);
+        return everyoneIsAway;
+      },
     );
   }
 
-  private async signedIn(request: FastifyRequest): Promise<string> {
-    const userId = await this.person.of(request);
-    if (userId === null) {
-      throw new PresenceSignInRequiredError();
-    }
-    return userId;
-  }
-
-  private async ownerOf(
-    request: FastifyRequest,
-    reporterName: string,
-  ): Promise<string> {
-    const caller = this.authentication.caller(request);
-    if (
-      caller.account.kind === 'agent' &&
-      caller.account.agentName !== reporterName
-    ) {
+  private assertReportsAs(request: FastifyRequest, reporterName: string): void {
+    const { account } = this.authentication.caller(request);
+    if (account.kind === 'agent' && account.agentName !== reporterName) {
       throw new AgentMismatchError({
-        own: caller.account.agentName,
+        own: account.agentName,
         named: reporterName,
       });
     }
-
-    const principal = await this.principals.find({ id: caller.principalId });
-    if (principal === null) {
-      throw new PresenceOwnerNotFoundError();
-    }
-    return principal.ownerUserId;
   }
 }
