@@ -39,15 +39,14 @@ const taskChatRoutesPropsSchema = z.object({
  * For the chats of the signed-in person's active workspace, whoever started them: read a chat with
  * the questions its agent asked and the models it offers, read the commands it offers and its
  * transcript a page at a time, say something in it, edit a message of one's own that its bench has
- * not fetched, and interrupt it. A task of another
- * workspace answers 404, a person with no active workspace gets 409, and a message, edit or
- * interrupt for a chat that ended answers 409, as does a message or edit from someone else after
- * the starter left the workspace, and an edit of a message the bench has fetched. An edit of a line
- * that is not the person's own message answers 404. Interrupting a chat one started works from any
- * workspace and with none, so a person can always stop their own work. A message naming more than
- * 4 images, or one not uploaded for the chat, answers 422. A message whose settings name a model or
- * an effort, for a chat whose bench does not take settings, answers 422
- * `TASK_BENCH_NO_CHAT_SETTINGS`, and nothing is stored.
+ * not fetched, and interrupt it. A task of another workspace answers 404, a person with no active
+ * workspace gets 409, and a message, edit or interrupt for a chat that ended answers 409, as does a
+ * message or edit from someone else after the starter left the workspace, and an edit of a message
+ * the bench has fetched. An edit of a line that is not the person's own message answers 404.
+ * Interrupting a chat one started works from any workspace and with none, so a person can always
+ * stop their own work. A message naming more than 4 images, or one not uploaded for the chat,
+ * answers 422. A message whose settings name a model or an effort, for a chat whose bench does not
+ * take settings, answers 422 `TASK_BENCH_NO_CHAT_SETTINGS`, and nothing is stored.
  */
 export class TaskChatRoutes {
   private readonly chats: OwnedTaskChats;

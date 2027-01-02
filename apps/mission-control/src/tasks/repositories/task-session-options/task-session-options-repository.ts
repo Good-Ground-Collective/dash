@@ -15,10 +15,8 @@ const drizzleTaskSessionOptionsRepositoryPropsSchema = z.object({
   database: z.custom<Database>(),
 });
 
-/** The chat whose lists are read. */
 const askingChat = alias(taskTable, 'asking_chat');
 
-/** The chat that sent a report. */
 const reportingChat = alias(taskTable, 'reporting_chat');
 
 const ownReport = eq(reportingChat.id, askingChat.id);
