@@ -180,17 +180,33 @@ export class AtlassianSignInFlow implements SignInFlow {
     step: SignInStep;
     ask: () => Promise<ScopedUserGrant>;
   }): Promise<RenewableGrant> {
-    const { step } = props;
-    try {
-      const grant = await props.ask();
-      const { refreshToken, accessTokenExpiresAt } = grant;
-      if (refreshToken === null || accessTokenExpiresAt === null) {
-        throw new SignInAnswerUnexpectedError({
+    const grant = await this.askAtlassian(props);
+
+    const { refreshToken, accessTokenExpiresAt } = grant;
+    if (refreshToken === null || accessTokenExpiresAt === null) {
+      throw new AtlassianUnavailableError({
+        step: props.step,
+        failure: new SignInAnswerUnexpectedError({
           provider: 'jira',
           status: 200,
-        });
-      }
-      return { ...grant, refreshToken, accessTokenExpiresAt };
+        }),
+      });
+    }
+
+    return { ...grant, refreshToken, accessTokenExpiresAt };
+  }
+
+  /**
+   * The grant Atlassian answers with. A refusal, a timeout, no connection or an unexpected answer
+   * is thrown as this service's error for the step. Any other error is rethrown.
+   */
+  private async askAtlassian(props: {
+    step: SignInStep;
+    ask: () => Promise<ScopedUserGrant>;
+  }): Promise<ScopedUserGrant> {
+    const { step, ask } = props;
+    try {
+      return await ask();
     } catch (error) {
       if (error instanceof GrantRevokedError) {
         throw step === 'renewal'

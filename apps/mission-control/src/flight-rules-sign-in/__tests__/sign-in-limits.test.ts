@@ -10,8 +10,8 @@ import {
 } from '#src/flight-rules-sign-in/__tests__/support/served-sign-in.ts';
 import { SealedSignInLogin } from '#src/flight-rules-sign-in/services/sign-in-login/sign-in-login.ts';
 
-/** Logins to renew without the calls of a sign-in. */
-class RenewableLogins {
+/** Issues logins without the calls of a sign-in, and renews them. */
+class LoginRenewer {
   /** A login with an id of its own for each `index`. */
   static numbered(index: number): string {
     const logins = new SealedSignInLogin({
@@ -29,7 +29,7 @@ class RenewableLogins {
   static async renew(served: ServedSignIn, calls: number): Promise<number[]> {
     const statuses = new Set<number>();
     for (let call = 0; call < calls; call += 1) {
-      const login = RenewableLogins.numbered(Math.floor(call / 10));
+      const login = LoginRenewer.numbered(Math.floor(call / 10));
       statuses.add((await served.renew({ login })).statusCode);
     }
     return [...statuses];
@@ -134,7 +134,7 @@ describe('the flight-rules sign-in limit per sign-in', () => {
 
 describe('the flight-rules renewal limit per login', () => {
   it('allows 10 renewals in 15 minutes for a login id, across its renewed logins', async () => {
-    let login = RenewableLogins.numbered(1);
+    let login = LoginRenewer.numbered(1);
     for (let call = 0; call < 10; call += 1) {
       const response = await served.renew({ login });
       expect(response.statusCode).toBe(200);
@@ -152,43 +152,43 @@ describe('the flight-rules renewal limit per login', () => {
     expect(refused.headers['retry-after']).toBe('600');
     expect(refused.headers).toMatchObject(signInPrivateHeaders);
     expect(served.atlassian.renewals).toHaveLength(10);
-    const other = await served.renew({ login: RenewableLogins.numbered(2) });
+    const other = await served.renew({ login: LoginRenewer.numbered(2) });
     expect(other.statusCode).toBe(200);
     vi.advanceTimersByTime(10 * 60 * 1000);
     expect((await served.renew({ login })).statusCode).toBe(200);
   });
 
   it('counts no refused login', async () => {
-    const login = RenewableLogins.numbered(0);
+    const login = LoginRenewer.numbered(0);
     for (let call = 0; call < 310; call += 1) {
       await served.renew({ login, verifier: 'w'.repeat(43) });
     }
 
-    expect(await RenewableLogins.renew(served, 300)).toEqual([200]);
+    expect(await LoginRenewer.renew(served, 300)).toEqual([200]);
   });
 });
 
 describe('the flight-rules renewal limit overall', () => {
   it('allows 300 renewals a minute', async () => {
-    expect(await RenewableLogins.renew(served, 300)).toEqual([200]);
+    expect(await LoginRenewer.renew(served, 300)).toEqual([200]);
 
-    const refused = await served.renew({ login: RenewableLogins.numbered(30) });
+    const refused = await served.renew({ login: LoginRenewer.numbered(30) });
 
     expect(refused.statusCode).toBe(429);
     expect(refused.headers['retry-after']).toBe('60');
     expect(served.atlassian.renewals).toHaveLength(300);
     vi.advanceTimersByTime(60_000);
-    const later = await served.renew({ login: RenewableLogins.numbered(30) });
+    const later = await served.renew({ login: LoginRenewer.numbered(30) });
     expect(later.statusCode).toBe(200);
   });
 
   it('counts no call refused by the limit of one login', async () => {
-    const login = RenewableLogins.numbered(100);
+    const login = LoginRenewer.numbered(100);
     for (let call = 0; call < 320; call += 1) {
       await served.renew({ login });
     }
 
-    expect(await RenewableLogins.renew(served, 290)).toEqual([200]);
+    expect(await LoginRenewer.renew(served, 290)).toEqual([200]);
   });
 
   it('is not used up by full start, callback and token limits', async () => {
@@ -199,22 +199,24 @@ describe('the flight-rules renewal limit overall', () => {
         await served.token({ ticket });
       }
     }
+    const unused = await served.ticket();
     for (let call = 0; call < 120; call += 1) {
       await served.start();
       await served.callback({ state });
     }
     expect((await served.start()).statusCode).toBe(429);
     expect((await served.callback({ state })).statusCode).toBe(429);
+    expect((await served.token({ ticket: unused })).statusCode).toBe(429);
 
-    const renewed = await served.renew({ login: RenewableLogins.numbered(0) });
+    const renewed = await served.renew({ login: LoginRenewer.numbered(0) });
 
     expect(renewed.statusCode).toBe(200);
   });
 
   it('leaves start, callback and token open when it is full', async () => {
-    await RenewableLogins.renew(served, 300);
+    await LoginRenewer.renew(served, 300);
     expect(
-      (await served.renew({ login: RenewableLogins.numbered(30) })).statusCode,
+      (await served.renew({ login: LoginRenewer.numbered(30) })).statusCode,
     ).toBe(429);
 
     const signedIn = await served.token({ ticket: await served.ticket() });

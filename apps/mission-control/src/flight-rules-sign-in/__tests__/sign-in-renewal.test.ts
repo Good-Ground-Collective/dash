@@ -193,6 +193,23 @@ describe('a flight-rules renewal when Atlassian is down', () => {
   });
 });
 
+describe('a flight-rules renewal that fails unexpectedly', () => {
+  it('answers a private internal error that says nothing of the failure', async () => {
+    const login = await served.login();
+    served.atlassian.failure = new TypeError(`leaked ${atlassianRefreshToken}`);
+
+    const response = await served.renew({ login });
+
+    expect(response.statusCode).toBe(500);
+    expect(response.json()).toEqual({
+      statusCode: 500,
+      code: 'INTERNAL_ERROR',
+      message: 'The sign-in failed.',
+    });
+    expect(response.headers).toMatchObject(signInPrivateHeaders);
+  });
+});
+
 describe('a malformed flight-rules renewal', () => {
   it.each([
     ['no login', 'application/json', '{"verifier":"v"}', 400],
