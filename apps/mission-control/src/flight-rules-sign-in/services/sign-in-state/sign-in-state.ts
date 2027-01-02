@@ -19,7 +19,7 @@ const lifetimeSeconds = 10 * 60;
 
 /** The `state` sent to Atlassian, which comes back on the callback. */
 export interface SignInState {
-  /** A new state with a fresh nonce. */
+  /** A new state with a fresh nonce. Its contents are not validated here: `read` refuses contents that fail the schema. */
   issue(request: Omit<SignInStateContents, 'nonce'>): IssuedSignInState;
   /** Throws `SignInRefusedError` unless the state is unchanged and unexpired. */
   read(state: string): SignInStateContents;

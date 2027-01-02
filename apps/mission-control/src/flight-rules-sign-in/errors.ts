@@ -1,7 +1,7 @@
 /**
- * A state, ticket or login was not accepted. Every refusal is this one error, with no cause and
- * no detail, so neither the caller nor a log learns why. Fastify answers with `statusCode` and
- * `code`.
+ * A state, ticket or login was not accepted. Every refusal is this one class, with the same
+ * message, `statusCode` and `code`, and no cause or detail. Fastify answers with `statusCode`
+ * and `code`.
  */
 export class SignInRefusedError extends Error {
   override name = 'SignInRefusedError';

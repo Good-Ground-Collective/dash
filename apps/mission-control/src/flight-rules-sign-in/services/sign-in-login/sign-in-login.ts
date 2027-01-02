@@ -18,7 +18,7 @@ const context = 'flight-rules-sign-in/login';
 
 /** What the computer that started keeps, and gives back to renew its access. */
 export interface SignInLogin {
-  /** A login stamped with the time it was issued. */
+  /** A login stamped with the time it was issued. Its contents are not validated here: `open` refuses contents that fail the schema. */
   issue(login: Omit<SignInLoginContents, 'issuedAt'>): string;
   /** Throws `SignInRefusedError` unless the login is unchanged and `verifier` is the one its challenge was made from. It does not compare `appId`. */
   open(props: { login: string; verifier: string }): SignInLoginContents;

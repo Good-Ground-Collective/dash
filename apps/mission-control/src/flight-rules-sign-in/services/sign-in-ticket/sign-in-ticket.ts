@@ -20,6 +20,7 @@ const context = 'flight-rules-sign-in/ticket';
 
 /** What the browser carries back to the computer that started, to trade for a login. */
 export interface SignInTicket {
+  /** A new ticket. Its contents are not validated here: `open` refuses contents that fail the schema. */
   issue(props: {
     code: string;
     /** The state Atlassian handed back with the code. */
