@@ -4,6 +4,7 @@ import { TaskBenchNoChatSettingsError } from '#src/tasks/chat/errors.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
 import type { TranscriptEntry } from '#src/tasks/contracts/task-transcript.ts';
 import type { TaskRequester } from '#src/tasks/contracts/task-requester.ts';
+import { NamedChatSettings } from '#src/tasks/definitions/task-chat-settings/named-chat-settings.ts';
 import type { ChatMessageSettings } from '#src/tasks/definitions/task-chat-settings/task-chat-settings.ts';
 import {
   TaskMessageAlreadyTakenError,
@@ -56,7 +57,7 @@ const storedOwnedTaskChatsPropsSchema = z.object({
 });
 
 export interface OwnedTaskChats {
-  /** Says something in a chat of the workspace: the line joins the transcript with its author, and the message waits for the bench until it acknowledges it. `settings` travels with the message and changes the model and effort the chat holds. A `resumable` chat is queued again, to run on its starter's Claude token; the listeners hear of it, as they do when only its model or effort changed. Rejects with `TaskNotFoundError` for a task that is not of the workspace, with `TaskNotChatError` for one that is not a chat, with `TaskAlreadyEndedError` for a chat that ended, with `TaskStarterLeftError` when someone else writes after the starter left, with `TaskBenchNoChatSettingsError` for settings the chat's bench does not take, and with `TaskImageRefusedError` for more than 4 images or one not uploaded for this chat. */
+  /** Says something in a chat of the workspace: the line joins the transcript with its author, and the message waits for the bench until it acknowledges it. `settings` travels with the message and changes the model and effort the chat holds. A `resumable` chat is queued again, to run on its starter's Claude token; the listeners hear of it, as they do when only its model or effort changed. Rejects with `TaskNotFoundError` for a task that is not of the workspace, with `TaskNotChatError` for one that is not a chat, with `TaskAlreadyEndedError` for a chat that ended, with `TaskStarterLeftError` when someone else writes after the starter left, with `TaskBenchNoChatSettingsError` for settings that name a model or an effort when the chat's bench does not take them, and with `TaskImageRefusedError` for more than 4 images or one not uploaded for this chat. */
   send(
     props: TaskRequester & {
       taskId: string;
@@ -152,7 +153,7 @@ export class StoredOwnedTaskChats implements OwnedTaskChats {
       workspaceId: task.workspaceId,
     });
     if (
-      props.settings !== undefined &&
+      NamedChatSettings.fields(props.settings ?? null).length > 0 &&
       !(await this.chatSettings.supportedByBenchOf(task))
     ) {
       throw new TaskBenchNoChatSettingsError();

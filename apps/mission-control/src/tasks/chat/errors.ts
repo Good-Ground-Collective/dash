@@ -1,4 +1,4 @@
-/** Settings were sent with a message to a chat whose bench does not report that it takes them, or was removed. Nothing was stored. Fastify answers with `statusCode` and `code`. */
+/** Settings that name a model or an effort were sent with a message to a chat whose bench does not report that it takes them, or was removed. Nothing was stored. Fastify answers with `statusCode` and `code`. */
 export class TaskBenchNoChatSettingsError extends Error {
   override name = 'TaskBenchNoChatSettingsError';
   readonly statusCode = 422;

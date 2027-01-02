@@ -15,6 +15,7 @@ export class OwnedChatSettingsCases {
   static define(services: () => TaskServicesWorld): void {
     describe('StoredOwnedTaskChats settings', () => {
       OwnedChatSettingsCases.refusesBenches(services);
+      OwnedChatSettingsCases.takesEmptySettings(services);
       OwnedChatSettingsCases.announcesChanges(services);
     });
   }
@@ -63,6 +64,25 @@ export class OwnedChatSettingsCases {
         });
       },
     );
+  }
+
+  private static takesEmptySettings(services: () => TaskServicesWorld): void {
+    it('stores a message with empty settings for a bench that does not take settings, and keeps the chat’s choice', async () => {
+      const { task } = await services().chatClaimed();
+
+      await OwnedChatSettingsCases.send(services(), task.id, {});
+
+      expect(
+        await services().world.chatMessages.pending({
+          ...founding,
+          taskId: task.id,
+        }),
+      ).toMatchObject([{ text: 'Think harder.' }]);
+      expect(await services().stored(task.id)).toMatchObject({
+        model: null,
+        effort: null,
+      });
+    });
   }
 
   private static announcesChanges(services: () => TaskServicesWorld): void {

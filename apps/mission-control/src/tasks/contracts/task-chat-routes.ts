@@ -46,7 +46,7 @@ export const chatMessageBodySchema = z.object({
   settings: chatMessageSettingsSchema
     .optional()
     .describe(
-      "A change of the chat's model and effort that travels with this message. Refused with 422 when the chat's bench does not take settings.",
+      "A change of the chat's model and effort that travels with this message. When it names a model or an effort, it is refused with 422 if the chat's bench does not take settings.",
     ),
 });
 
