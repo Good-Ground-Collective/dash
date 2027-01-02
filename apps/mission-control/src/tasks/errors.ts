@@ -27,6 +27,21 @@ export class TaskOwnershipError extends Error {
   }
 }
 
+/** The workspace already has a preparation chat for this objective that has not ended, perhaps a colleague's. Nothing was stored. Fastify answers with `statusCode` and `code`. */
+export class PreparationChatAlreadyOpenError extends Error {
+  override name = 'PreparationChatAlreadyOpenError';
+  readonly statusCode = 409;
+  readonly code = 'PREPARATION_CHAT_ALREADY_OPEN';
+  readonly threadId: string;
+  readonly taskId: string;
+
+  constructor(props: { threadId: string; taskId: string }) {
+    super('A preparation chat is already open for this objective.');
+    this.threadId = props.threadId;
+    this.taskId = props.taskId;
+  }
+}
+
 /** The task is unknown, or of a workspace the signed-in person can't reach it in. Fastify answers with `statusCode` and `code`. */
 export class TaskNotFoundError extends Error {
   override name = 'TaskNotFoundError';

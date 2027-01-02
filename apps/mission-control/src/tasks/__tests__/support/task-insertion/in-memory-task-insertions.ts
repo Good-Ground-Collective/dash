@@ -7,7 +7,11 @@ import type {
   ResearchThread,
   Task,
 } from '#src/tasks/contracts/task.ts';
-import { TaskOwnershipError } from '#src/tasks/errors.ts';
+import { openTaskStates } from '#src/tasks/definitions/task-states/task-states.ts';
+import {
+  PreparationChatAlreadyOpenError,
+  TaskOwnershipError,
+} from '#src/tasks/errors.ts';
 import { InMemoryResearchThreads } from '#src/tasks/__tests__/support/in-memory-research-threads.ts';
 import { TaskLeases } from '#src/tasks/__tests__/support/task-leases.ts';
 import type {
@@ -45,6 +49,7 @@ export class InMemoryTaskInsertions implements TaskInsertionRepository {
       throw new TaskOwnershipError({ subject: 'thread' });
     }
     this.requireBench(task);
+    this.requireNoOpenPreparation(task);
 
     if (thread.status === 'answered') {
       thread.status = 'open';
@@ -56,6 +61,7 @@ export class InMemoryTaskInsertions implements TaskInsertionRepository {
       authorUserId: task.authorUserId ?? task.ownerUserId,
       slotWeight: task.slotWeight ?? 1,
       mission: task.mission ?? null,
+      preparationObjectiveId: task.preparationObjectiveId ?? null,
       claudeTokenPinId: task.claudeTokenPinId ?? null,
       network: task.network ?? 'internet',
       id: randomUUID(),
@@ -67,6 +73,7 @@ export class InMemoryTaskInsertions implements TaskInsertionRepository {
 
   async insertInNewThread(props: NewThreadTask): Promise<StartedThreadTask> {
     this.requireBench(props.task);
+    this.requireNoOpenPreparation(props.task);
 
     const thread = await new InMemoryResearchThreads({
       stored: this.threads,
@@ -79,6 +86,24 @@ export class InMemoryTaskInsertions implements TaskInsertionRepository {
       thread,
       task: await this.insert({ ...props.task, threadId: thread.id }),
     };
+  }
+
+  private requireNoOpenPreparation(
+    task: Pick<NewTask, 'preparationObjectiveId' | 'workspaceId'>,
+  ): void {
+    const open = [...this.stored.values()].find(
+      (stored) =>
+        stored.workspaceId === task.workspaceId &&
+        stored.preparationObjectiveId !== null &&
+        stored.preparationObjectiveId === task.preparationObjectiveId &&
+        openTaskStates.some((state) => state === stored.state),
+    );
+    if (open !== undefined) {
+      throw new PreparationChatAlreadyOpenError({
+        threadId: open.threadId,
+        taskId: open.id,
+      });
+    }
   }
 
   private requireBench(task: Pick<NewTask, 'benchId' | 'workspaceId'>): void {

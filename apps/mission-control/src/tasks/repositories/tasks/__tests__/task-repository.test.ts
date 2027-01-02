@@ -14,6 +14,8 @@ import { OwnershipCases } from '#src/tasks/__tests__/support/cases/ownership-cas
 import { BenchLimitCases } from '#src/tasks/__tests__/support/cases/bench-limit-cases.ts';
 import { RevokedRunCases } from '#src/tasks/__tests__/support/cases/revoked-runs/revoked-run-cases.ts';
 import { RevokedRunSweepCases } from '#src/tasks/__tests__/support/cases/revoked-runs/revoked-run-sweep-cases.ts';
+import { PreparationChatCases } from '#src/tasks/__tests__/support/cases/preparation-chats/preparation-chat-cases.ts';
+import { PreparationColumnCases } from '#src/tasks/__tests__/support/cases/preparation-chats/preparation-column-cases.ts';
 import { SweepCases } from '#src/tasks/__tests__/support/cases/sweep-cases.ts';
 import { TaskCases } from '#src/tasks/__tests__/support/cases/task-cases.ts';
 import { WorkspaceCases } from '#src/tasks/__tests__/support/cases/workspaces/workspace-cases.ts';
@@ -49,11 +51,13 @@ TaskWorlds.behaves({
     RevokedRunSweepCases.define(world);
     BenchLimitCases.define(world);
     TaskCases.define(world);
+    PreparationChatCases.define(world);
     OwnershipCases.define(world);
     WorkspaceCases.define(world);
   },
   databaseCases: (database) => {
     AgentTaskCases.define(database);
+    PreparationColumnCases.define(database);
 
     it('lets one of two concurrent claims for the same task win', async () => {
       const task = await TaskQueueing.queue(database());

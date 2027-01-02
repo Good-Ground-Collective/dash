@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import type { ServicePrincipal } from '#src/auth/contracts/principal.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
+import { flightRulesPluginId } from '#src/benches/definitions/flight-rules-plugin/flight-rules-plugin.ts';
 import type { BenchStateRepository } from '#src/benches/repositories/bench-states/bench-state-repository.ts';
 import type { TaskBenchView } from '#src/tasks/contracts/task-routes.ts';
 import type { MissionReadinessCheck } from '#src/tasks/missions/contracts/mission-readiness-check.ts';
@@ -22,8 +23,6 @@ const agentBenchCheckPropsSchema = z.object({
   states: z.custom<Pick<BenchStateRepository, 'find'>>(),
   settings: z.custom<Pick<TaskSettingsRepository, 'get'>>(),
 });
-
-const flightRulesPlugin = 'flight-rules@flight-rules';
 
 /** The bench the mission would run on can take it now and has room for it. */
 export class AgentBenchCheck implements MissionReadinessCheck {
@@ -66,7 +65,7 @@ export class AgentBenchCheck implements MissionReadinessCheck {
       ? { status: 'pass', detail: null }
       : {
           status: 'warn',
-          detail: `“${bench.name}” does not list the ${flightRulesPlugin} plugin.`,
+          detail: `“${bench.name}” does not list the ${flightRulesPluginId} plugin.`,
         };
   }
 
@@ -96,7 +95,8 @@ export class AgentBenchCheck implements MissionReadinessCheck {
             benchId: principal.benchId,
           });
     return (
-      state?.info?.plugins?.some(({ id }) => id === flightRulesPlugin) ?? false
+      state?.info?.plugins?.some(({ id }) => id === flightRulesPluginId) ??
+      false
     );
   }
 

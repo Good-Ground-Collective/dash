@@ -1,0 +1,3 @@
+ALTER TABLE "task" ADD COLUMN "preparation_objective_id" text;--> statement-breakpoint
+CREATE UNIQUE INDEX "task_open_preparation_idx" ON "task" USING btree ("workspace_id","preparation_objective_id") WHERE "task"."preparation_objective_id" is not null and "task"."state" in ('queued', 'running', 'waiting_on_you', 'resumable');--> statement-breakpoint
+ALTER TABLE "task" ADD CONSTRAINT "task_preparation_check" CHECK ("task"."preparation_objective_id" is null or ("task"."kind" = 'chat' and "task"."mission_objective_id" is null));

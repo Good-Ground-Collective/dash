@@ -1,4 +1,5 @@
 import type { HarnessPublication as ReleasePublication } from '#src/benches/definitions/bench-harness-releases/bench-harness-releases.ts';
+import { flightRulesPluginId } from '#src/benches/definitions/flight-rules-plugin/flight-rules-plugin.ts';
 
 /** The id the bench daemon goes by in a bench's tooling view. */
 export const benchDaemonToolId = 'bench-daemon';
@@ -26,7 +27,7 @@ export const benchToolingReleases = new Map<string, ReleasePublication>([
     },
   ],
   [
-    'flight-rules@flight-rules',
+    flightRulesPluginId,
     {
       kind: 'github-file',
       repository: 'Good-Ground-Collective/flight-rules',

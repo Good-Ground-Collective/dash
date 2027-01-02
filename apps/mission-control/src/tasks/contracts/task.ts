@@ -185,6 +185,12 @@ export const taskSchema = z.object({
   mission: taskMissionSchema
     .nullable()
     .describe('The mission the chat runs, or `null` for any other task.'),
+  preparationObjectiveId: z
+    .string()
+    .nullable()
+    .describe(
+      'The objective, as `GET /objectives` names it, whose planning the chat prepares, or `null` for any other task.',
+    ),
   claudeTokenPinId: z
     .uuid()
     .nullable()
@@ -231,6 +237,12 @@ export const newTaskSchema = taskSchema
     mission: taskMissionSchema
       .optional()
       .describe('Left out, the task is not a mission.'),
+    preparationObjectiveId: z
+      .string()
+      .optional()
+      .describe(
+        'Left out, the task prepares no objective. Only a chat that is no mission may name one.',
+      ),
     claudeTokenPinId: z
       .uuid()
       .optional()
