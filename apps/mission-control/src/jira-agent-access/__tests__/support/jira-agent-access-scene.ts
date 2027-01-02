@@ -42,6 +42,7 @@ const minute = 60 * 1000;
 const jiraAgentAccessScenePropsSchema = z.object({
   harness: z.custom<ConnectionsHarness>(),
   withApp: z.boolean().default(true),
+  installUrl: z.string().nullable().default(null),
 });
 
 /**
@@ -60,7 +61,8 @@ export class JiraAgentAccessScene {
   private app: ZodFastifyInstance | undefined;
 
   constructor(props: z.input<typeof jiraAgentAccessScenePropsSchema>) {
-    const { harness, withApp } = jiraAgentAccessScenePropsSchema.parse(props);
+    const { harness, withApp, installUrl } =
+      jiraAgentAccessScenePropsSchema.parse(props);
     this.harness = harness;
     const { signIn, permissions, vault } = harness.serviceAccounts;
     const rules = new JiraAppInstallRules({});
@@ -87,6 +89,7 @@ export class JiraAgentAccessScene {
       serviceAccounts: vault,
       serviceAccountLogins: harness.module.jiraServiceAccountLogins,
       appConnections: this.appConnections,
+      installUrl,
       appSites: withApp
         ? new InstalledJiraAppSites({
             installs: this.installs,
@@ -236,7 +239,7 @@ export class JiraAgentAccessScene {
   static readonly APP_URL = `/api/jira/agent-access/${fakeJiraSite}/app`;
 
   static async started(
-    props: { withApp?: boolean } = {},
+    props: { withApp?: boolean; installUrl?: string } = {},
   ): Promise<JiraAgentAccessScene> {
     const { harness } = await JiraServiceAccountScene.connected();
     return new JiraAgentAccessScene({ ...props, harness });

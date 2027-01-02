@@ -87,7 +87,7 @@ test.beforeEach(async () => {
   expect(created.status()).toBe(201);
 });
 
-test('an agent with no App offers Connect, and Jira is for later', async () => {
+test('an agent with no App offers Connect, and Jira with no sites is not connected', async () => {
   await AgentIdentity.open();
 
   const github = AgentIdentity.row('GitHub App');
@@ -95,9 +95,48 @@ test('an agent with no App offers Connect, and Jira is for later', async () => {
   await expect(github.getByRole('button', { name: 'Connect' })).toBeVisible();
 
   const jira = AgentIdentity.row('Jira');
-  await expect(jira).toContainText('Later');
-  await expect(jira).toHaveAttribute('aria-disabled', 'true');
-  await expect(jira.getByRole('button')).toHaveCount(0);
+  await expect(jira).toContainText('Not connected');
+  await expect(jira.getByRole('link', { name: 'Jira settings' })).toBeVisible();
+});
+
+test('each Jira site has a row saying what agents use on it', async () => {
+  await page.request.post(`${missionControl}/api/jira/sites`, {
+    data: {
+      site: 'example-synthetic',
+      email: 'dev@example.com',
+      token: 'synthetic-token',
+    },
+  });
+  await page.request.post(`${missionControl}/__stub/jira-agent-access`, {
+    data: {
+      sites: [
+        {
+          site: 'example-synthetic.atlassian.net',
+          installed: true,
+          connection: { missingPermissions: ['add-comments'] },
+        },
+      ],
+    },
+  });
+  await AgentIdentity.open();
+
+  const jira = AgentIdentity.row('Jira, example-synthetic.atlassian.net');
+  await expect(jira).toContainText('Agents use the Dash app.');
+  await expect(jira).toContainText('Lacks Add Comments');
+  await expect(jira).toContainText('Lacks permissions');
+  await expect(
+    jira.getByRole('link', { name: /^Jira settings/u }),
+  ).toHaveAttribute('href', '/settings/integrations/jira');
+});
+
+test('an older Mission Control leaves Jira off the agent page', async () => {
+  await page.request.post(`${missionControl}/__stub/jira-agent-access`, {
+    data: { older: true },
+  });
+  await AgentIdentity.open();
+
+  await expect(AgentIdentity.row('GitHub App')).toBeVisible();
+  await expect(AgentIdentity.row('Jira')).toHaveCount(0);
 });
 
 test('an App is connected, and the key never comes back', async () => {

@@ -5,6 +5,7 @@ import { WebPushEnvironmentValues } from '#src/platform/definitions/config/__tes
 import { AppConfig } from '#src/platform/definitions/config/app-config.ts';
 
 const appId = 'ari:cloud:ecosystem::app/00000000-0000-4000-8000-000000000001';
+const installUrl = 'https://developer.atlassian.com/console/install/synthetic';
 const tokenSecret = 'jira-token-secret-that-is-long-enough-here';
 const productionEnv = {
   ...ArtifactStorageEnvironmentValues.environment(),
@@ -62,6 +63,7 @@ describe('AppConfig Jira app', () => {
         appId,
         environment: 'PRODUCTION',
         tokenSecret,
+        installUrl: null,
       });
     },
   );
@@ -94,5 +96,41 @@ describe('AppConfig Jira app', () => {
           [name]: value,
         }),
     ).toThrow(new RegExp(name, 'u'));
+  });
+});
+
+describe('AppConfig Jira app install link', () => {
+  it.each([
+    ['as given', installUrl, installUrl],
+    ['as none when empty', '', null],
+  ])('takes the install link %s', (_title, value, installed) => {
+    const config = new AppConfig({
+      ...productionEnv,
+      JIRA_APP_ID: appId,
+      JIRA_APP_INSTALL_URL: value,
+    });
+
+    expect(config.jiraApp?.installUrl).toBe(installed);
+  });
+
+  it('has no app from an install link alone', () => {
+    const config = new AppConfig({
+      ...productionEnv,
+      JIRA_APP_INSTALL_URL: installUrl,
+    });
+
+    expect(config.jiraApp).toBeNull();
+  });
+
+  it('refuses one that is not https', () => {
+    expect(
+      () =>
+        new AppConfig({
+          ...productionEnv,
+          JIRA_APP_ID: appId,
+          JIRA_APP_INSTALL_URL:
+            'http://developer.atlassian.com/console/install',
+        }),
+    ).toThrow(/JIRA_APP_INSTALL_URL/u);
   });
 });

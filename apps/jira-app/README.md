@@ -36,7 +36,7 @@ The Forge CLI's version is pinned in `forge-cli/package.json`, and its dependenc
 
 2. **Icon.** In the [developer console](https://developer.atlassian.com/console/myapps/), open the app, then Settings, and upload `icon.png` as its icon.
 
-3. **Install link.** This needs a first production deploy. In the console, open the app, then Distribution, then Distribution controls, and choose Edit. Pick "Sharing" (anyone with the link) or "Sharing within organization", fill in the details, pick Jira, save, and copy the installation link. Whoever installs must be an admin of their Jira site. "Generate new link" disables the old link for good.
+3. **Install link.** This needs a first production deploy. In the console, open the app, then Distribution, then Distribution controls, and choose Edit. Pick "Sharing" (anyone with the link) or "Sharing within organization", fill in the details, pick Jira, save, and copy the installation link. Whoever installs must be an admin of their Jira site. "Generate new link" disables the old link for good. Give Dash the link, so Settings can offer it: `gh variable set DASH_JIRA_APP_INSTALL_URL --env production`, then deploy.
 
 ## When a deploy stops
 
