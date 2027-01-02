@@ -1,20 +1,11 @@
-import {
-  type Capabilities,
-  type Capability,
-  CapabilitySet,
-  connectFlowCapability,
-  followableProjectsCapability,
-  guestTokenCapability,
-  InMemoryIntegrationRegistry,
-  type Integration,
-  projectsTokenCapability,
-} from '@dash/integrations-core';
+import { InMemoryIntegrationRegistry } from '@dash/integrations-core';
 
 import { vi } from 'vitest';
 
 import type { PrincipalSession } from '#src/auth/services/identity/identity.ts';
 import type { ConnectListener } from '#src/connections/contracts/connect-listener.ts';
 import { FakeConnectFlow } from '#src/connections/__tests__/support/fake-connect-flow.ts';
+import { FakeGithubIntegration } from '#src/connections/__tests__/support/fake-integrations/fake-github-integration.ts';
 import {
   FakeFollowableProjects,
   InMemoryGithubProjectFollowRepository,
@@ -37,6 +28,7 @@ import {
   InMemoryWebhookDeliveryRepository,
 } from '#src/connections/__tests__/support/in-memory-connections.ts';
 import { InMemoryInstallRequests } from '#src/connections/__tests__/support/install-requests/in-memory-install-requests.ts';
+import { JiraServiceAccountFakes } from '#src/connections/__tests__/support/jira-service-accounts/jira-service-account-fakes.ts';
 import {
   FakeJiraIntegration,
   FakeSiteCredentialInspector,
@@ -79,30 +71,6 @@ export const jiraTokenSecret =
 export const githubGuestTokenSecret =
   'github-guest-secret-that-is-at-least-32-characters';
 export const fixedNow = new Date('2026-11-26T12:00:00Z');
-
-/** Offers the fake connect flow and token inspector as the `github` provider, so routes sit where GitHub's will. */
-class FakeIntegration implements Integration {
-  readonly id = 'github';
-  readonly provider = 'github';
-  private readonly capabilities: Capabilities;
-
-  constructor(props: {
-    flow: FakeConnectFlow;
-    inspector: FakeProjectsTokenInspector;
-    projects: FakeFollowableProjects;
-    guestInspector: FakeGuestTokenInspector;
-  }) {
-    this.capabilities = CapabilitySet.empty()
-      .with(connectFlowCapability, props.flow)
-      .with(projectsTokenCapability, props.inspector)
-      .with(followableProjectsCapability, props.projects)
-      .with(guestTokenCapability, props.guestInspector);
-  }
-
-  capability<T extends object>(capability: Capability<T>): T | undefined {
-    return this.capabilities.get(capability);
-  }
-}
 
 /** What every signed-in person's session holds besides who they are. */
 const sessionDetails = {
@@ -162,6 +130,9 @@ export class ConnectionsHarness {
     webhooks: this.jiraWebhookRows,
     cipher: new AesGcmTokenCipher({ secret: jiraTokenSecret }),
   });
+  readonly serviceAccounts = new JiraServiceAccountFakes({
+    secret: jiraTokenSecret,
+  });
   readonly webhookAdministration = new FakeSiteWebhookAdministration();
   readonly jiraFollowRows = new InMemoryJiraFollowRepository();
   readonly followableWorkSearch = new FakeFollowableWorkSearch();
@@ -172,6 +143,8 @@ export class ConnectionsHarness {
   readonly projectFollowListener = new RecordingGithubProjectFollowListener();
   readonly webhookEvents = new InMemoryWebhookEventRegistry();
   readonly module: ConnectionsModule;
+  /** Who is signed in and what they may do, as the module was given it. */
+  readonly guards;
   private app: ZodFastifyInstance | undefined;
 
   private readonly logLevel: 'info' | 'silent';
@@ -182,13 +155,21 @@ export class ConnectionsHarness {
       this.join({ userId, workspaceId, role: 'owner' });
     }
     const identity = ConnectionsHarness.identity();
+    this.guards = {
+      identity,
+      workspaces: this.workspaces,
+      authorization: new RoleBasedWorkspaceAuthorization({
+        identity,
+        workspaces: this.workspaces,
+      }),
+    };
     this.module = new ConnectionsModule({
       registry: new InMemoryIntegrationRegistry({
         integrations:
           props.offerFlow === false
             ? []
             : [
-                new FakeIntegration({
+                new FakeGithubIntegration({
                   flow: this.flow,
                   inspector: this.projectsTokenInspector,
                   projects: this.followableProjects,
@@ -198,15 +179,11 @@ export class ConnectionsHarness {
                   inspector: this.siteCredentialInspector,
                   finder: this.followableWorkSearch,
                   administration: this.webhookAdministration,
+                  serviceAccounts: this.serviceAccounts,
                 }),
               ],
       }),
-      identity,
-      workspaces: this.workspaces,
-      authorization: new RoleBasedWorkspaceAuthorization({
-        identity,
-        workspaces: this.workspaces,
-      }),
+      ...this.guards,
       connections: this.connections,
       linkedAccounts: this.linkedAccounts,
       unlinkedRuns: () => this.unlinkedRuns,
@@ -217,6 +194,7 @@ export class ConnectionsHarness {
       projectsTokenVault: this.projectsTokenVault,
       jiraSiteVault: this.jiraSiteVault,
       jiraWebhookVault: this.jiraWebhookVault,
+      jiraServiceAccountVault: this.serviceAccounts.vault,
       githubGuestVault: this.githubGuestVault,
       jiraFollowing: {
         repository: this.jiraFollowRows,

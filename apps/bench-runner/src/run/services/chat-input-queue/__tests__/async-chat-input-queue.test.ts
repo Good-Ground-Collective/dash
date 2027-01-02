@@ -26,7 +26,7 @@ describe('AsyncChatInputQueue', () => {
     expect(message?.origin).toEqual({ kind: 'auto-continuation' });
   });
 
-  it('stamps each message as human input with text then image blocks', async () => {
+  it('stamps each message as human input with image then text blocks', async () => {
     const queue = new AsyncChatInputQueue();
     queue.push({
       text: 'Look',
@@ -42,7 +42,6 @@ describe('AsyncChatInputQueue', () => {
         message: {
           role: 'user',
           content: [
-            { type: 'text', text: 'Look' },
             {
               type: 'image',
               source: {
@@ -51,6 +50,7 @@ describe('AsyncChatInputQueue', () => {
                 data: 'AAAA',
               },
             },
+            { type: 'text', text: 'Look' },
           ],
         },
         parent_tool_use_id: null,

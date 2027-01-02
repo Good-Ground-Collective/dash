@@ -1,4 +1,8 @@
-import { eq } from 'drizzle-orm';
+import type {
+  SiteAppEnvironment,
+  SitePermission,
+} from '@dash/integrations-core';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { JiraAppInstall } from '#src/jira-app/contracts/jira-app-install.ts';
@@ -24,9 +28,20 @@ export interface JiraAppInstallRepository {
     installationId: string,
     change: JiraAppInstallChange<Next>,
   ): Promise<Next>;
+  /**
+   * The site's install in one environment, with that cloud id unless null: the newest of
+   * those in use, else the newest removed one.
+   */
+  findForSite(props: {
+    site: string;
+    cloudId: string | null;
+    environment: SiteAppEnvironment;
+  }): Promise<JiraAppInstall | null>;
+  /** Keeps the app's account, and what its check learned when there is an answer. */
   saveAccount(props: {
     installationId: string;
     accountId: string;
+    checked?: { missingPermissions: SitePermission[]; checkedAt: Date };
   }): Promise<void>;
 }
 
@@ -58,13 +73,40 @@ export class DrizzleJiraAppInstallRepository implements JiraAppInstallRepository
     );
   }
 
+  async findForSite(props: {
+    site: string;
+    cloudId: string | null;
+    environment: SiteAppEnvironment;
+  }): Promise<JiraAppInstall | null> {
+    const { site, cloudId, environment } = props;
+    const [found] = await this.database.system
+      .select()
+      .from(jiraAppInstallTable)
+      .where(
+        and(
+          eq(jiraAppInstallTable.site, site),
+          eq(jiraAppInstallTable.environment, environment),
+          cloudId === null
+            ? undefined
+            : eq(jiraAppInstallTable.cloudId, cloudId),
+        ),
+      )
+      .orderBy(
+        sql`${jiraAppInstallTable.removedAt} IS NOT NULL`,
+        desc(jiraAppInstallTable.installedAt),
+      )
+      .limit(1);
+    return found ?? null;
+  }
+
   async saveAccount(props: {
     installationId: string;
     accountId: string;
+    checked?: { missingPermissions: SitePermission[]; checkedAt: Date };
   }): Promise<void> {
     await this.database.system
       .update(jiraAppInstallTable)
-      .set({ accountId: props.accountId })
+      .set({ accountId: props.accountId, ...props.checked })
       .where(eq(jiraAppInstallTable.installationId, props.installationId));
   }
 

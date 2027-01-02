@@ -10,10 +10,13 @@ import {
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 
+import { FakeServiceAccountSignIn } from '#src/connections/__tests__/support/jira-service-accounts/fake-service-account-sign-in.ts';
+import { FakeSitePermissionReader } from '#src/connections/__tests__/support/jira-service-accounts/fake-site-permission-reader.ts';
 import { JiraAppDatabase } from '#src/jira-app/__tests__/support/jira-app-database.ts';
 import { JiraAppInstallRules } from '#src/jira-app/definitions/jira-app-install-rules/jira-app-install-rules.ts';
 import { DrizzleJiraAppInstallRepository } from '#src/jira-app/repositories/jira-app-installs/jira-app-install-repository.ts';
 import { DbosJiraAppAccountLookup } from '#src/jira-app/services/jira-app-account-lookup/jira-app-account-lookup.ts';
+import { AtlassianJiraAppInstallCheck } from '#src/jira-app/services/jira-app-install-check/jira-app-install-check.ts';
 import { AesGcmJiraAppLoginSeal } from '#src/jira-app/services/jira-app-login-seal/jira-app-login-seal.ts';
 import type { PostgresDatabase } from '#src/platform/services/database/database.ts';
 import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
@@ -113,7 +116,17 @@ beforeAll(async () => {
   });
   database = created.database;
   installs = new DrizzleJiraAppInstallRepository({ database });
-  lookup = new DbosJiraAppAccountLookup({ installs, inspector, seal, rules });
+  const signIn = new FakeServiceAccountSignIn();
+  signIn.cloudId = 'other';
+  const installCheck = new AtlassianJiraAppInstallCheck({
+    installs,
+    inspector,
+    permissions: new FakeSitePermissionReader(),
+    signIn,
+    seal,
+    rules,
+  });
+  lookup = new DbosJiraAppAccountLookup({ installCheck, rules });
   lookup.registerWorkflows();
   runtime = new DbosWorkflowRuntime({
     databaseUrl: created.url,
@@ -142,6 +155,8 @@ describe.skipIf(databaseUrl === null)('the Jira app account lookup', () => {
     expect(await Lookups.of('accepted')).toHaveLength(1);
     await expect(installs.find('accepted')).resolves.toMatchObject({
       accountId: 'app-account',
+      missingPermissions: [],
+      checkedAt: expect.any(Date),
     });
   });
 

@@ -4,6 +4,8 @@ export const jiraSiteParamsSchema = z.object({
   id: z.uuid().describe('The Jira site connection.'),
 });
 
+export const jiraSiteAddressSchema = z.string().min(1).max(253);
+
 export const jiraSiteBodySchema = z.object({
   site: z
     .string()

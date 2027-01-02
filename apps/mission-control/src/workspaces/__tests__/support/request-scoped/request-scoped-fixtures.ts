@@ -8,6 +8,8 @@ import { jiraFollowFixture } from '#src/workspaces/__tests__/support/request-sco
 import { projectsTokenFixture } from '#src/workspaces/__tests__/support/request-scoped/connections/projects-token-fixture.ts';
 import { rateLimitPauseFixture } from '#src/workspaces/__tests__/support/request-scoped/connections/rate-limit-pause-fixture.ts';
 import { connectionRepositoryFixture } from '#src/workspaces/__tests__/support/request-scoped/connections/connection-repository-fixture.ts';
+import { jiraAppConnectionFixture } from '#src/workspaces/__tests__/support/request-scoped/connections/jira-app-connection-fixture.ts';
+import { jiraServiceAccountFixture } from '#src/workspaces/__tests__/support/request-scoped/connections/jira-service-account-fixture.ts';
 import { jiraSiteWebhookFixture } from '#src/workspaces/__tests__/support/request-scoped/connections/jira-site-webhook-fixture.ts';
 import { objectiveFixtures } from '#src/workspaces/__tests__/support/request-scoped/objectives/objective-fixtures.ts';
 import { trackerMappingFixtures } from '#src/workspaces/__tests__/support/request-scoped/tracker-mappings/tracker-mapping-fixtures.ts';
@@ -27,6 +29,7 @@ import { researchThreadFixture } from '#src/workspaces/__tests__/support/request
 import { taskSettingsFixture } from '#src/workspaces/__tests__/support/request-scoped/tasks/task-settings-fixture.ts';
 import { taskTranscriptEntryFixture } from '#src/workspaces/__tests__/support/request-scoped/tasks/task-transcript-entry-fixture.ts';
 import { taskChatMessageFixture } from '#src/workspaces/__tests__/support/request-scoped/tasks/task-chat-message-fixture.ts';
+import { taskSessionOptionsFixture } from '#src/workspaces/__tests__/support/request-scoped/tasks/task-session-options-fixture.ts';
 import { taskImageFixture } from '#src/workspaces/__tests__/support/request-scoped/tasks/task-image-fixture.ts';
 import { taskBenchSettingsFixture } from '#src/workspaces/__tests__/support/request-scoped/tasks/task-bench-settings-fixture.ts';
 import { missionStatusFixture } from '#src/workspaces/__tests__/support/request-scoped/missions/mission-status-fixture.ts';
@@ -71,6 +74,8 @@ export const requestScopedFixtures = {
   connection_projects_token: projectsTokenFixture,
   connection_rate_limit_pause: rateLimitPauseFixture,
   connection_repository: connectionRepositoryFixture,
+  jira_app_connection: jiraAppConnectionFixture,
+  jira_service_account: jiraServiceAccountFixture,
   jira_site_webhook: jiraSiteWebhookFixture,
   ...objectiveFixtures,
   ...trackerMappingFixtures,
@@ -91,6 +96,7 @@ export const requestScopedFixtures = {
   task_transcript_entry: taskTranscriptEntryFixture,
   task_chat_message: taskChatMessageFixture,
   task_image: taskImageFixture,
+  task_session_options: taskSessionOptionsFixture,
   task_bench_settings: taskBenchSettingsFixture,
   mission_status: missionStatusFixture,
   mission_stop: missionStopFixture,

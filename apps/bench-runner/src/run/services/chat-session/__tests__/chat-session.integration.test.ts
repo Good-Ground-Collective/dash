@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { sampleMission } from '#src/protocol/__tests__/support/start-lines.ts';
 import { runnerConfig } from '#src/run/definitions/config/runner-config.ts';
+import { TrackedChatSettings } from '#src/run/services/chat-settings/tracked-chat-settings.ts';
 import { AsyncChatInputQueue } from '#src/run/services/chat-input-queue/async-chat-input-queue.ts';
 import { AgentChatMessageTranslator } from '#src/run/services/chat-message-translator/agent-chat-message-translator.ts';
 import { AgentChatSession } from '#src/run/services/chat-session/agent-chat-session.ts';
@@ -55,6 +56,11 @@ class MissionChat {
       errorLimitCount: runnerConfig.turnErrorLimitCount,
     }),
     queue: this.queue,
+    settings: new TrackedChatSettings({
+      start: {},
+      writer: { diagnostic: () => undefined },
+      timeoutMs: runnerConfig.chatSettingsTimeoutMs,
+    }),
     mission: this.keeper,
     stepMessages: { askWhileIdle: () => undefined },
     deltaIntervalMs: runnerConfig.textDeltaIntervalMs,

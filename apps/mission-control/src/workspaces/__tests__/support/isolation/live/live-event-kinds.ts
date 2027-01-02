@@ -20,6 +20,7 @@ export const liveEventKinds = {
   'task.transcript-updated': 'workspace',
   'task.message-delivered': 'workspace',
   'task.message-edited': 'workspace',
+  'task.session-options-updated': 'workspace',
   'task.text-delta': 'workspace',
   'workspace.settings-changed': 'workspace',
   'briefing.progress': 'person-in-workspace',

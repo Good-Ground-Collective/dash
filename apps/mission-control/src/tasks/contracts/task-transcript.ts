@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { heldChatMessageSettingsSchema } from '#src/tasks/definitions/task-chat-settings/task-chat-settings.ts';
 import {
   transcriptRoleSchema,
   transcriptTextMax,
@@ -93,6 +94,11 @@ export const chatMessageSchema = z.object({
   imageIds: z.array(z.string()),
   createdAt: z.date(),
   sendNow: z.boolean(),
+  settings: heldChatMessageSettingsSchema
+    .nullable()
+    .describe(
+      'The change of model and effort sent with the message, or `null` for none.',
+    ),
   servedAt: z.date().nullable(),
   ackedAt: z.date().nullable(),
 });

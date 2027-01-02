@@ -21,6 +21,10 @@ class OneInstall implements JiraAppInstallRepository {
     return this.stored;
   }
 
+  async findForSite(): Promise<JiraAppInstall | null> {
+    return this.stored;
+  }
+
   async change<Next extends JiraAppInstall | null>(
     _installationId: string,
     change: JiraAppInstallChange<Next>,

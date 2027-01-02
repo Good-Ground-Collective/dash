@@ -83,6 +83,9 @@ export const baseBranchSchema = z
 
 export const ticketsInFlightSchema = z.number().int().min(1).max(20);
 
+/** The `owner/name` a mission or a preparation chat is asked to work in. */
+export const missionRepositorySchema = z.string().min(1).max(200);
+
 /** The body of `POST /objectives/:id/mission/start`. */
 export const missionStartRequestSchema = z.object({
   agentId: z.uuid(),
@@ -93,6 +96,9 @@ export const missionStartRequestSchema = z.object({
   ticketsInFlight: ticketsInFlightSchema,
   hostConfirmed: z.boolean().optional(),
   network: z.literal('local').optional(),
+  repository: missionRepositorySchema
+    .optional()
+    .describe('Ignored when the objective has a repository of its own.'),
 });
 
 export const startedMissionSchema = z.object({
@@ -100,13 +106,13 @@ export const startedMissionSchema = z.object({
   taskId: z.uuid(),
 });
 
-/** The `owner/name` a preparation chat is asked to work in. */
-export const preparationRepositorySchema = z.string().min(1).max(200);
-
 /** The body of `POST /objectives/:id/mission/prepare`, which starts or finds a preparation chat. */
-export const preparationStartRequestSchema = missionStartRequestSchema
-  .pick({ agentId: true, benchId: true, network: true })
-  .extend({ repository: preparationRepositorySchema.optional() });
+export const preparationStartRequestSchema = missionStartRequestSchema.pick({
+  agentId: true,
+  benchId: true,
+  network: true,
+  repository: true,
+});
 
 /** The chat a preparation start answers with, whether it just started it or it was already open. */
 export const preparationChatSchema = startedMissionSchema;
@@ -118,7 +124,9 @@ export const missionPreparationSchema = z.object({
   repository: z
     .string()
     .nullable()
-    .describe('The repository the chat would work in, `null` to pick one.'),
+    .describe(
+      'The repository the objective has, for a mission as for a chat, `null` to pick one.',
+    ),
   suggestedRepositories: z.array(z.string()),
 });
 
@@ -128,8 +136,20 @@ export const missionAlreadyRunningSchema = z.object({
   threadId: z.uuid(),
 });
 
+/** The checks the Start mission sheet has words of its own for. */
+export const missionReadinessCheckIds = [
+  'breakdown',
+  'github',
+  'bench',
+  'host',
+  'claude',
+  'jira',
+] as const;
+
 export const missionReadinessCheckSchema = z.object({
-  id: z.enum(['breakdown', 'github', 'bench', 'host', 'claude']),
+  id: z
+    .string()
+    .describe('Any text, so that a newer Mission Control can add checks.'),
   status: z.enum(['pass', 'warn', 'fail']),
   detail: z.string().nullable(),
 });
@@ -174,6 +194,8 @@ export type PreparationStartRequest = z.infer<
 export type PreparationChat = z.infer<typeof preparationChatSchema>;
 
 export type MissionReadiness = z.infer<typeof missionReadinessSchema>;
+
+export type MissionReadinessCheckId = (typeof missionReadinessCheckIds)[number];
 
 export type MissionReadinessCheck = z.infer<typeof missionReadinessCheckSchema>;
 

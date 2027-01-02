@@ -71,6 +71,73 @@ export class ConnectionArrangements {
     );
   }
 
+  /** Answers Atlassian for a service account's check of the seeded site. */
+  static async serviceAccount(stage: CaseStage): Promise<void> {
+    stage.answering(
+      GithubAnswers.at(/\/_edge\/tenant_info$/, { cloudId: 'shared-cloud' }),
+    );
+    stage.answering(
+      GithubAnswers.at(/auth\.atlassian\.com\/oauth\/token$/, {
+        access_token: 'service-account-token',
+        expires_in: 3600,
+      }),
+    );
+    stage.answering(
+      GithubAnswers.at(/\/rest\/api\/3\/myself$/, {
+        accountId: 'shared-bot',
+        displayName: 'Shared bot',
+      }),
+    );
+    stage.answering(
+      GithubAnswers.at(/\/rest\/api\/3\/mypermissions\?/, {
+        permissions: Object.fromEntries(
+          [
+            'BROWSE_PROJECTS',
+            'CREATE_ISSUES',
+            'EDIT_ISSUES',
+            'ADD_COMMENTS',
+            'TRANSITION_ISSUES',
+            'MODIFY_REPORTER',
+          ].map((key) => [key, { havePermission: true }]),
+        ),
+      }),
+    );
+  }
+
+  /** Seals the seeded service account's secret as the vault does, and answers its check. */
+  static async keptServiceAccount(stage: CaseStage): Promise<void> {
+    const id = stage.side.id(29);
+    const sealed = new AesGcmTokenCipher({
+      secret: stage.config.jiraTokenSecret ?? '',
+    }).seal({
+      plaintext: 'synthetic-secret',
+      context: `${id}:jira-service-account:secret`,
+    });
+    await stage.run(
+      `update jira_service_account set sealed_secret = '${sealed}' where id = '${id}'`,
+    );
+    await ConnectionArrangements.serviceAccount(stage);
+  }
+
+  /** Seals the seeded Jira token, makes its login a site admin, and puts an install of the app on the site. */
+  static async installedApp(stage: CaseStage): Promise<void> {
+    await ConnectionArrangements.jiraToken(stage);
+    stage.answering(
+      GithubAnswers.at(/\/_edge\/tenant_info$/, { cloudId: 'shared-cloud' }),
+    );
+    stage.answering(
+      GithubAnswers.at(
+        /\/rest\/api\/3\/mypermissions\?permissions=ADMINISTER$/,
+        {
+          permissions: { ADMINISTER: { havePermission: true } },
+        },
+      ),
+    );
+    await stage.run(
+      `insert into jira_app_install (installation_id, cloud_id, site, base_url, environment, app_version, installed_at, last_call_at) values ('install-${stage.side.marker}', 'shared-cloud', '${stage.side.marker}', 'https://api.atlassian.com/ex/jira/shared-cloud', 'PRODUCTION', '1', now(), now()) on conflict do nothing`,
+    );
+  }
+
   static async newGuest(stage: CaseStage): Promise<void> {
     stage.answering(GithubAnswers.user('shared-login', 'repo, read:org'));
     stage.answering(

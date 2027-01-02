@@ -1,8 +1,14 @@
-import type { MissionReadinessCheck } from '#lib/api/objective-missions/objective-mission-contracts.ts';
+import { z } from 'zod';
+import {
+  type MissionReadinessCheck,
+  type MissionReadinessCheckId,
+  missionReadinessCheckIds,
+} from '#lib/api/objective-missions/objective-mission-contracts.ts';
 import type { AgentTone } from '#lib/agents/agent-wording.ts';
 
 type CheckStatus = MissionReadinessCheck['status'];
-type CheckId = MissionReadinessCheck['id'];
+
+const knownCheckSchema = z.enum(missionReadinessCheckIds);
 
 const pills = {
   pass: { label: 'Ready', tone: 'ok' },
@@ -16,7 +22,17 @@ const passed = {
   bench: 'The bench is online with room for the mission',
   host: 'No work here is marked for a Mac host',
   claude: 'The Claude token has room left',
-} satisfies Record<CheckId, string>;
+  jira: 'The agent can work in Jira',
+} satisfies Record<MissionReadinessCheckId, string>;
+
+const checkNames = {
+  breakdown: 'Tickets',
+  github: 'GitHub',
+  bench: 'Bench',
+  host: 'Mac host',
+  claude: 'Claude token',
+  jira: 'Jira',
+} satisfies Record<MissionReadinessCheckId, string>;
 
 const resetTime = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/gu;
 
@@ -25,6 +41,8 @@ export interface ReadinessFix {
   label: string;
   href: string;
   external: boolean;
+  /** Whether a warning is something to fix there too. */
+  onWarning: boolean;
 }
 
 /** The Start mission sheet's words. */
@@ -53,12 +71,16 @@ export class MissionStartWording {
     return pills[status];
   }
 
-  /** The check's own detail, with each reset instant written on the viewer's clock. */
+  /**
+   * The check's own detail, with each reset instant written on the viewer's clock. A known check
+   * with none says what it passed, or only its name when it warns or fails. One this sheet doesn't
+   * know is named by its id in plain words.
+   */
   static checkText(
     check: MissionReadinessCheck,
     timeZone: string | undefined,
   ): string {
-    if (check.detail === null) return passed[check.id];
+    if (!check.detail) return MissionStartWording.undetailed(check);
     const clock = new Intl.DateTimeFormat('en-US', {
       timeZone,
       hour: 'numeric',
@@ -69,28 +91,54 @@ export class MissionStartWording {
     );
   }
 
+  /** `null` for a check this sheet doesn't know. */
   static fix(props: {
-    check: CheckId;
+    check: string;
     agentId: string;
     trackerUrl: string;
     provider: string;
     benchUnassigned: boolean;
-  }): ReadinessFix {
+  }): ReadinessFix | null {
+    const known = knownCheckSchema.safeParse(props.check);
+    if (!known.success) return null;
+
     const agent = `/settings/agents/${encodeURIComponent(props.agentId)}`;
+    const inDash = (label: string, href: string): ReadinessFix => ({
+      label,
+      href,
+      external: false,
+      onWarning: false,
+    });
     const benchFix = props.benchUnassigned
-      ? { label: 'Agent settings', href: agent, external: false }
-      : { label: 'Task settings', href: '/settings/tasks', external: false };
+      ? inDash('Agent settings', agent)
+      : inDash('Task settings', '/settings/tasks');
     const fixes = {
       breakdown: {
         label: props.provider === 'jira' ? 'Open in Jira' : 'Open on GitHub',
         href: props.trackerUrl,
         external: true,
+        onWarning: false,
       },
-      github: { label: 'Agent settings', href: agent, external: false },
+      github: inDash('Agent settings', agent),
       bench: benchFix,
       host: benchFix,
-      claude: { label: 'Claude tokens', href: agent, external: false },
-    } satisfies Record<CheckId, ReadinessFix>;
-    return fixes[props.check];
+      claude: inDash('Claude tokens', agent),
+      jira: {
+        ...inDash('Jira settings', '/settings/integrations/jira'),
+        onWarning: true,
+      },
+    } satisfies Record<MissionReadinessCheckId, ReadinessFix>;
+    return fixes[known.data];
+  }
+
+  private static undetailed({ id, status }: MissionReadinessCheck): string {
+    const known = knownCheckSchema.safeParse(id);
+    if (known.success) {
+      return status === 'pass' ? passed[known.data] : checkNames[known.data];
+    }
+    const words = id.replace(/[-_\s]+/gu, ' ').trim();
+    return words === ''
+      ? 'Unnamed check'
+      : words.charAt(0).toUpperCase() + words.slice(1);
   }
 }

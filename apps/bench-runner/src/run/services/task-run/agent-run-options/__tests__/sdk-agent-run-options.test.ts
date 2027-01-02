@@ -46,6 +46,15 @@ describe('SdkAgentRunOptions without an agent', () => {
   });
 });
 
+describe('SdkAgentRunOptions effort', () => {
+  it('passes the effort of the start line to a research run and a chat run', () => {
+    const context = contexts.of({ effort: 'high' });
+
+    expect(runOptions.research(context).effort).toBe('high');
+    expect(runOptions.chat(context).effort).toBe('high');
+  });
+});
+
 describe('SdkAgentRunOptions step hooks', () => {
   it('asks for messages after each tool of a chat, and never in research', () => {
     const afterStep = [{ hooks: [stepMessages.afterStep] }];

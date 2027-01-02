@@ -73,6 +73,30 @@ export class IsolationConnectionRows {
         lastFour: 'AAAA',
         workspaceId,
       }),
+      rows.insert('jira_app_connection', {
+        site: marker,
+        cloudId: `cloud-${marker}`,
+        connectedBy: ownerId,
+        connectedAt: at,
+        workspaceId,
+      }),
+      rows.insert('jira_service_account', {
+        id: side.id(29),
+        site: marker,
+        cloudId: `cloud-${marker}`,
+        baseUrl: `https://api.atlassian.com/ex/jira/cloud-${marker}`,
+        clientId: `${marker}-client`,
+        sealedSecret: 'sealed',
+        sealedAccessToken: 'sealed',
+        accessTokenExpiresAt: at,
+        accountId: `${marker}-bot`,
+        accountName: `${marker} bot`,
+        missingPermissions: '{}',
+        checkedAt: at,
+        addedBy: ownerId,
+        createdAt: at,
+        workspaceId,
+      }),
     ];
   }
 

@@ -12,6 +12,7 @@ class ReportingBench {
     ready: boolean;
     agents?: boolean;
     personal?: boolean;
+    chatSettings?: boolean | undefined;
   }): ReportedBenchCapabilities {
     return new ReportedBenchCapabilities({
       principals: new TaskBenchPrincipals(),
@@ -43,6 +44,7 @@ describe('ReportedBenchCapabilities', () => {
       chat: false,
       agents: true,
       personal: false,
+      chatSettings: false,
       os: 'darwin',
     });
     await expect(
@@ -51,6 +53,7 @@ describe('ReportedBenchCapabilities', () => {
       chat: false,
       agents: false,
       personal: false,
+      chatSettings: false,
       os: 'darwin',
     });
   });
@@ -64,6 +67,7 @@ describe('ReportedBenchCapabilities', () => {
       chat: false,
       agents: false,
       personal: true,
+      chatSettings: false,
       os: 'darwin',
     });
   });
@@ -77,7 +81,25 @@ describe('ReportedBenchCapabilities', () => {
       chat: false,
       agents: false,
       personal: false,
+      chatSettings: false,
       os: null,
     });
   });
+});
+
+describe('ReportedBenchCapabilities and chat settings', () => {
+  it.each([
+    { said: 'says it takes them', chatSettings: true, takes: true },
+    { said: 'says it does not take them', chatSettings: false, takes: false },
+    { said: 'says nothing of them', chatSettings: undefined, takes: false },
+  ])(
+    'reads chat settings as $takes from a daemon that $said',
+    async ({ chatSettings, takes }) => {
+      const reporting = ReportingBench.saying({ ready: true, chatSettings });
+
+      const reported = await reporting.of({ benchId: taskIds.deskBench });
+
+      expect(reported.chatSettings).toBe(takes);
+    },
+  );
 });

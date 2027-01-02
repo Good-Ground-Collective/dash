@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import type { MessageLine } from '#src/protocol/contracts/chat/message-line.schema.ts';
 import { stdinLineSchema } from '#src/protocol/contracts/stdin-line.schema.ts';
 import type { LineReader } from '#src/protocol/services/line-reader/line-reader.ts';
 import type { LineWriter } from '#src/protocol/services/line-writer/line-writer.ts';
@@ -31,7 +32,8 @@ export class StdinListener {
 
   /**
    * Handles lines until the input ends. `chat` is null for a research run, which takes only
-   * `cancel`, and `controls` is null for anything but a mission chat.
+   * `cancel`, and `controls` is null for anything but a mission chat. No line is waited on, so a
+   * cancel is acted on as soon as it is read; the chat keeps the other lines in order.
    */
   async listen(props: {
     abort: RunAbort;
@@ -52,25 +54,48 @@ export class StdinListener {
           `Ignored stdin line: ${parsed.data.type} needs a chat session`,
         );
       } else if (parsed.data.type === 'message') {
-        if (chat.receive(parsed.data)) {
-          writer.write({ type: 'message.ack', id: parsed.data.id });
-        } else {
-          writer.diagnostic(
-            `Message ${parsed.data.id} not queued: the session is closing`,
-          );
-        }
+        void this.deliver({ abort, chat, message: parsed.data });
       } else if (parsed.data.type === 'messages.done') {
-        this.props.stepMessages.answered(parsed.data.askId);
+        const { askId } = parsed.data;
+        void chat.afterEarlierInput().then(() => {
+          this.props.stepMessages.answered(askId);
+        });
       } else if (
         parsed.data.type === 'pause' ||
         parsed.data.type === 'resume' ||
         parsed.data.type === 'stop'
       ) {
-        this.control(parsed.data.type, controls);
+        const { type } = parsed.data;
+        void chat.afterEarlierInput().then(() => {
+          this.control(type, controls);
+        });
       } else {
-        await chat.interrupt();
+        void chat.interrupt();
       }
       line = await reader.next();
+    }
+  }
+
+  /** A message that a cancel or the time limit overtook is not acknowledged. */
+  private async deliver(props: {
+    abort: RunAbort;
+    chat: ChatSession;
+    message: MessageLine;
+  }): Promise<void> {
+    const { writer } = this.props;
+    const { abort, chat, message } = props;
+    const queued = await chat.receive(message);
+
+    if (!queued) {
+      writer.diagnostic(
+        `Message ${message.id} not queued: the session is closing`,
+      );
+    } else if (abort.reason === null) {
+      writer.write({ type: 'message.ack', id: message.id });
+    } else {
+      writer.diagnostic(
+        `Message ${message.id} not acknowledged: the run is ${abort.reason}`,
+      );
     }
   }
 

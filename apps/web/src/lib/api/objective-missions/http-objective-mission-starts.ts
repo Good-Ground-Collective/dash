@@ -39,6 +39,8 @@ export interface MissionReadinessQuery {
   agentId: string;
   benchId?: string | undefined;
   claudeTokenId?: string | undefined;
+  /** Judged by the GitHub check where the objective has no repository of its own. */
+  repository?: string | undefined;
   ticketsInFlight: number;
 }
 

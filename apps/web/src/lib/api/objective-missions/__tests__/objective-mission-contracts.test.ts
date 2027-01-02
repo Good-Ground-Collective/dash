@@ -144,3 +144,13 @@ describe('missionReadinessSchema', () => {
     });
   });
 });
+
+describe('missionReadinessSchema check ids', () => {
+  it('reads a check it doesn’t know', () => {
+    const checks = [{ id: 'quota', status: 'warn', detail: 'Nearly spent.' }];
+
+    expect(
+      missionReadinessSchema.parse({ ready: true, checks }).checks,
+    ).toEqual(checks);
+  });
+});

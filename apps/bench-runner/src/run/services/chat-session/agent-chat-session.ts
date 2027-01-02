@@ -1,7 +1,9 @@
 import type {
+  Options,
   SDKMessage,
   SDKUserMessage,
 } from '@anthropic-ai/claude-agent-sdk/core';
+import { setImmediate } from 'node:timers/promises';
 import { z } from 'zod';
 
 import type { MessageLine } from '#src/protocol/contracts/chat/message-line.schema.ts';
@@ -17,6 +19,7 @@ import type {
   ChatInputQueue,
 } from '#src/run/services/chat-input-queue/chat-input-queue.ts';
 import type { ChatMessageTranslator } from '#src/run/services/chat-message-translator/chat-message-translator.ts';
+import type { ChatSettings } from '#src/run/services/chat-settings/chat-settings.ts';
 import { ChatSpend } from '#src/run/services/chat-session/chat-spend.ts';
 import { ChatTurnState } from '#src/run/services/chat-session/chat-turn-state.ts';
 import type { ChatSession } from '#src/run/services/chat-session/chat-session.ts';
@@ -34,6 +37,9 @@ const agentChatSessionPropsSchema = z.object({
   queue: z
     .custom<ChatInputQueue>()
     .describe('The owner messages the SDK reads as its prompt.'),
+  settings: z
+    .custom<ChatSettings>()
+    .describe('Changes the model and effort as messages ask.'),
   deltaIntervalMs: z
     .number()
     .int()
@@ -64,6 +70,10 @@ export class AgentChatSession implements ChatSession {
   private idleTimer: NodeJS.Timeout | null = null;
   private idleFired = false;
   private missionOver = false;
+  /** Settles once every message and interrupt so far has been passed on, in the order it came. */
+  private inputChain: Promise<unknown> = Promise.resolve();
+  /** The messages received and not yet queued, each waiting its turn or on its settings. */
+  private unqueuedMessages = 0;
   private sessionId: string | undefined;
   private readonly turn = new ChatTurnState();
   private readonly spend = new ChatSpend();
@@ -77,7 +87,7 @@ export class AgentChatSession implements ChatSession {
       },
     });
     if (this.props.first !== null) {
-      this.receive(this.props.first);
+      this.props.queue.push(this.props.first);
     }
   }
 
@@ -91,30 +101,34 @@ export class AgentChatSession implements ChatSession {
     }
   }
 
-  receive(message: ChatInput): boolean {
-    if (!this.props.queue.push(message)) {
-      return false;
-    }
+  startOptions(options: Options): Options {
+    return this.props.settings.startOptions(options);
+  }
+
+  receive(
+    message: ChatInput & Pick<MessageLine, 'settings'>,
+  ): Promise<boolean> {
     this.stopIdleTimer();
     this.props.mission?.messageReceived();
-    return true;
+
+    const receivedAt = Date.now();
+    this.unqueuedMessages += 1;
+    return this.inOrder(async () => {
+      await this.props.settings.apply(message.settings, receivedAt);
+      this.unqueuedMessages -= 1;
+      return this.props.queue.push(message);
+    });
   }
 
   async interrupt(): Promise<void> {
-    if (
-      this.handle === null ||
-      !(this.turn.turnMayBeRunning || this.props.queue.hasUnread())
-    ) {
-      this.props.writer.diagnostic('Ignored interrupt: no turn is running');
-      return;
-    }
-    this.turn.interruptSent();
-    try {
-      await this.handle.interrupt();
-    } catch (error) {
-      this.turn.interruptFailed();
-      this.props.writer.diagnostic(`Interrupt failed: ${String(error)}`);
-    }
+    const { answered } = await this.inOrder(() => ({
+      answered: this.sendInterrupt(),
+    }));
+    await answered;
+  }
+
+  afterEarlierInput(): Promise<void> {
+    return this.inOrder(() => undefined);
   }
 
   async drive(props: {
@@ -124,8 +138,9 @@ export class AgentChatSession implements ChatSession {
   }): Promise<SessionEnd> {
     const { query, observe, abort } = props;
     this.handle = query;
+    this.props.settings.attach(query);
     this.followStop(abort);
-    if (!this.turn.running && !this.props.queue.hasUnread()) {
+    if (!this.turn.running && !this.messageWaiting()) {
       this.props.stepMessages.askWhileIdle();
       this.awaitNextTurn();
     }
@@ -206,14 +221,42 @@ export class AgentChatSession implements ChatSession {
     }
     this.coalescer.discard();
     writer.write(turnEnd);
-    if (!this.props.queue.hasUnread()) {
+    if (!this.messageWaiting()) {
       this.props.stepMessages.askWhileIdle();
     }
     this.spend.record(turnEnd);
     this.turn.turnEnded({ interrupted: turnEnd.outcome === 'interrupted' });
     this.sessionId = turnEnd.sessionId;
-    if (mission !== null || !this.props.queue.hasUnread()) {
+    if (mission !== null || !this.messageWaiting()) {
       this.awaitNextTurn();
+    }
+  }
+
+  /**
+   * Runs `step` once the steps asked before it have run. The next one waits one more turn of the
+   * event loop, so that the SDK has read a queued message before anything is asked after it.
+   */
+  private inOrder<T>(step: () => T | Promise<T>): Promise<T> {
+    const done = this.inputChain.then(step);
+    this.inputChain = done.then(() => setImmediate());
+    return done;
+  }
+
+  /** Sends an interrupt when a turn runs; settles once the SDK answered, and never rejects. */
+  private async sendInterrupt(): Promise<void> {
+    if (
+      this.handle === null ||
+      !(this.turn.turnMayBeRunning || this.props.queue.hasUnread())
+    ) {
+      this.props.writer.diagnostic('Ignored interrupt: no turn is running');
+      return;
+    }
+    this.turn.interruptSent();
+    try {
+      await this.handle.interrupt();
+    } catch (error) {
+      this.turn.interruptFailed();
+      this.props.writer.diagnostic(`Interrupt failed: ${String(error)}`);
     }
   }
 
@@ -222,9 +265,8 @@ export class AgentChatSession implements ChatSession {
    * hung turn or background task would otherwise keep the session open.
    */
   private followStop(abort: RunAbort): void {
-    void this.props.mission?.stopped.then((end) => {
-      this.missionOver = true;
-      this.props.queue.close();
+    void this.props.mission?.stopped.then(async (end) => {
+      await this.endMissionInput();
       if (end === 'overdue') {
         abort.endSession();
       }
@@ -247,14 +289,27 @@ export class AgentChatSession implements ChatSession {
   private async followMission(mission: MissionKeeper): Promise<void> {
     try {
       if ((await mission.turnEnded()) === 'end') {
-        this.missionOver = true;
-        this.props.queue.close();
+        await this.endMissionInput();
       }
     } catch (error) {
       this.props.writer.diagnostic(
         `Mission status check failed: ${String(error)}`,
       );
     }
+  }
+
+  /** Closes the input of a mission that is over, after any message still on its way in. */
+  private async endMissionInput(): Promise<void> {
+    while (this.unqueuedMessages > 0) {
+      await this.inputChain;
+    }
+    this.missionOver = true;
+    this.props.queue.close();
+  }
+
+  /** Whether a message is still to be read: queued, or still on its way to the queue. */
+  private messageWaiting(): boolean {
+    return this.unqueuedMessages > 0 || this.props.queue.hasUnread();
   }
 
   private life(): ChatLife {

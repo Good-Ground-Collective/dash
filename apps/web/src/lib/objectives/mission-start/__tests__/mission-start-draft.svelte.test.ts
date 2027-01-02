@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DraftChecks } from '#lib/objectives/mission-start/__tests__/support/draft-checks.ts';
 import { HeldStarts } from '#lib/objectives/mission-start/__tests__/support/held-starts.ts';
 import { HostDrafts } from '#lib/objectives/mission-start/__tests__/support/host-drafts.ts';
 import { MissionStartDrafts } from '#lib/objectives/mission-start/__tests__/support/mission-start-drafts.ts';
+import { RepositoryDrafts } from '#lib/objectives/mission-start/__tests__/support/repository-drafts.ts';
 import { TicketDrafts } from '#lib/objectives/mission-start/__tests__/support/ticket-drafts.ts';
 
 afterEach(() => vi.restoreAllMocks());
@@ -24,13 +26,9 @@ describe('MissionStartDraftSvelte.check', () => {
   });
 
   it('marks a rejected check as failed', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const starts = new HeldStarts();
-    const draft = MissionStartDrafts.goodie(starts);
-    const asked = draft.check();
+    const { draft, starts } = MissionStartDrafts.held();
 
-    starts.questions[0]?.reject(new Error('down'));
-    await asked;
+    await DraftChecks.failed(draft, starts);
 
     expect(draft.checkFailed).toBe(true);
     expect(draft.canStart).toBe(false);
@@ -43,13 +41,10 @@ describe('MissionStartDraftSvelte.canStart', () => {
     { given: 'a failing check', status: 'fail', logins: ['ada'] },
     { given: 'no reviewers', status: 'pass', logins: [] },
   ] as const)('answers for $given', async ({ status, logins }) => {
-    const starts = new HeldStarts();
-    const draft = MissionStartDrafts.goodie(starts);
+    const { draft, starts } = MissionStartDrafts.held();
     for (const login of logins) draft.addLogin(login);
-    const asked = draft.check();
 
-    starts.answer(0, status);
-    await asked;
+    await DraftChecks.answered(draft, () => starts.answer(0, status));
 
     expect(draft.canStart).toBe(status === 'pass' && logins.length > 0);
   });
@@ -120,9 +115,9 @@ describe('MissionStartDraftSvelte.hostConfirmed across checks', () => {
   it('is not carried to an answer marking other work', async () => {
     const { draft, starts } = await HostDrafts.confirmed();
 
-    const asked = draft.check();
-    starts.answerHost(1, 'warn', 'acme/app#9');
-    await asked;
+    await DraftChecks.answered(draft, () =>
+      starts.answerHost(1, 'warn', 'acme/app#9'),
+    );
 
     expect(draft.requiresHost).toBe(true);
     expect(draft.hostConfirmed).toBe(false);
@@ -130,12 +125,9 @@ describe('MissionStartDraftSvelte.hostConfirmed across checks', () => {
   });
 
   it('is withdrawn by a failed check, and ignored after it', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const { draft, starts } = await HostDrafts.confirmed();
 
-    const asked = draft.check();
-    starts.questions[1]?.reject(new Error('down'));
-    await asked;
+    await DraftChecks.failed(draft, starts);
     draft.confirmHost(true);
 
     expect(draft.checkFailed).toBe(true);
@@ -156,8 +148,7 @@ describe('MissionStartDraftSvelte.hostConfirmed across checks', () => {
   );
 
   it('takes only the latest answer of two checks of the same choices', async () => {
-    const starts = new HeldStarts();
-    const draft = MissionStartDrafts.goodie(starts);
+    const { draft, starts } = MissionStartDrafts.held();
     draft.addLogin('ada');
     const older = draft.check();
     const newer = draft.check();
@@ -226,12 +217,9 @@ describe('MissionStartDraftSvelte.localNetwork', () => {
   );
 
   it('is offered when the answer has no host check', async () => {
-    const starts = new HeldStarts();
-    const draft = MissionStartDrafts.goodie(starts);
-    const asked = draft.check();
+    const { draft, starts } = MissionStartDrafts.held();
 
-    starts.answer(0, 'pass');
-    await asked;
+    await DraftChecks.answered(draft, () => starts.answer(0, 'pass'));
 
     expect(draft.offersLocalNetwork).toBe(true);
   });
@@ -249,13 +237,10 @@ describe('MissionStartDraftSvelte.localNetwork without an answer', () => {
   });
 
   it('is off, and not offered, after a failed check and while it is retried', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const { draft, starts } = await HostDrafts.answered('pass');
     draft.chooseLocalNetwork(true);
-    const asked = draft.check();
 
-    starts.questions[1]?.reject(new Error('down'));
-    await asked;
+    await DraftChecks.failed(draft, starts);
 
     expect(draft.localNetwork).toBe(false);
     void draft.check();
@@ -287,12 +272,9 @@ describe('MissionStartDraftSvelte.ticketReadiness', () => {
   );
 
   it('is unanswered, asking for no sync, after a failed check', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const { draft, starts, sync } = TicketDrafts.held();
-    const asked = draft.check();
 
-    starts.questions[0]?.reject(new Error('down'));
-    await asked;
+    await DraftChecks.failed(draft, starts);
 
     expect(draft.ticketReadiness).toBe('unanswered');
     expect(sync.asked).toEqual([]);
@@ -303,9 +285,7 @@ describe('MissionStartDraftSvelte tracker sync', () => {
   it('is asked for once, however often the tickets are answered unready', async () => {
     const { draft, starts, sync } = await TicketDrafts.answered('fail');
 
-    const asked = draft.check();
-    starts.answerTickets(1, 'fail');
-    await asked;
+    await DraftChecks.answered(draft, () => starts.answerTickets(1, 'fail'));
 
     expect(sync.asked).toEqual(['E_1']);
   });
@@ -330,11 +310,8 @@ describe('MissionStartDraftSvelte.checkUnlessTicketsReady', () => {
   });
 
   it('asks again after a failed check', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const { draft, starts } = TicketDrafts.held();
-    const asked = draft.check();
-    starts.questions[0]?.reject(new Error('down'));
-    await asked;
+    await DraftChecks.failed(draft, starts);
 
     void draft.checkUnlessTicketsReady();
 
@@ -342,19 +319,10 @@ describe('MissionStartDraftSvelte.checkUnlessTicketsReady', () => {
   });
 
   it('withdraws the host agreement when unready tickets would still let the mission start', async () => {
-    const { draft, starts } = TicketDrafts.held();
+    const held = TicketDrafts.held();
+    const { draft, starts } = held;
     draft.addLogin('ada');
-    const asked = draft.check();
-    starts.questions[0]?.resolve({
-      ready: true,
-      checks: [
-        { id: 'breakdown', status: 'warn', detail: null },
-        { id: 'host', status: 'warn', detail: null },
-      ],
-      preparation: { helps: true },
-    });
-    await asked;
-    draft.confirmHost(true);
+    await TicketDrafts.confirmHostBeside(held, 'warn', { helps: true });
     expect(draft.canStart).toBe(true);
 
     void draft.checkUnlessTicketsReady();
@@ -364,21 +332,68 @@ describe('MissionStartDraftSvelte.checkUnlessTicketsReady', () => {
   });
 
   it('leaves ready tickets and their host confirmation alone', async () => {
-    const { draft, starts } = TicketDrafts.held();
-    const asked = draft.check();
-    starts.questions[0]?.resolve({
-      ready: true,
-      checks: [
-        { id: 'breakdown', status: 'pass', detail: null },
-        { id: 'host', status: 'warn', detail: null },
-      ],
-    });
-    await asked;
-    draft.confirmHost(true);
+    const held = TicketDrafts.held();
+    const { draft, starts } = held;
+    await TicketDrafts.confirmHostBeside(held, 'pass');
 
     await draft.checkUnlessTicketsReady();
 
     expect(starts.questions).toHaveLength(1);
     expect(draft.hostConfirmed).toBe(true);
+  });
+});
+
+describe('MissionStartDraftSvelte with a repository to pick', () => {
+  it('takes the base branch from the pick, and keeps a typed one for the same pick', async () => {
+    const { draft } = await RepositoryDrafts.unpicked();
+
+    draft.pickRepository('orchard/app');
+    expect(draft.baseBranch).toBe('trunk');
+    draft.baseBranch = 'release';
+    draft.pickRepository('orchard/app');
+
+    expect(draft.baseBranch).toBe('release');
+  });
+
+  it('holds Start back until a needed repository is picked and checked', async () => {
+    const { draft, starts } = await RepositoryDrafts.unpicked();
+    const unpickedKey = draft.readinessKey;
+
+    expect(draft.canStart).toBe(false);
+    draft.pickRepository('orchard/app');
+    expect(draft.readinessKey).not.toBe(unpickedKey);
+
+    await DraftChecks.answered(draft, () => starts.answerRepository(1));
+
+    expect(draft.canStart).toBe(true);
+  });
+
+  it('withdraws the host agreement', async () => {
+    const { draft } = await HostDrafts.confirmed();
+
+    draft.pickRepository('orchard/app');
+
+    expect(draft.hostConfirmed).toBe(false);
+  });
+
+  it('keeps the GitHub row and the pick when the next answer fails', async () => {
+    const { draft, starts } = await RepositoryDrafts.unpicked();
+    draft.pickRepository('orchard/app');
+
+    await DraftChecks.failed(draft, starts);
+
+    expect(draft.rows.map(({ id }) => id)).toEqual(['github', 'bench']);
+    expect(draft.repositoryChoice.repository).toBe('orchard/app');
+  });
+
+  it('is not asked for once an answer names the objective’s repository', async () => {
+    const { draft, starts } = await RepositoryDrafts.unpicked();
+
+    await DraftChecks.answered(draft, () =>
+      starts.answerRepository(1, 'orchard/app'),
+    );
+
+    expect(draft.repositoryChoice.suggested).toBeNull();
+    expect(draft.canStart).toBe(true);
   });
 });

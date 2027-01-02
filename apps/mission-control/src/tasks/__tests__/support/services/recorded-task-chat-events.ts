@@ -8,6 +8,11 @@ export class RecordedTaskChatEvents implements TaskChatEvents {
 
   readonly deliveries: { taskId: string; seqs: number[] }[] = [];
   readonly edits: { taskId: string; seq: number }[] = [];
+  readonly sessionOptionUpdates: { taskId: string }[] = [];
+
+  sessionOptionsUpdated(props: { task: Task }): void {
+    this.sessionOptionUpdates.push({ taskId: props.task.id });
+  }
 
   messagesDelivered(props: { task: Task; seqs: number[] }): void {
     this.deliveries.push({ taskId: props.task.id, seqs: props.seqs });

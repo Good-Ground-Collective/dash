@@ -94,6 +94,8 @@ export const tableScopes = {
   connection_github_project_follow: throughConnection,
   connection_jira_credential: { kind: 'workspace' },
   connection_jira_follow: throughConnection,
+  jira_app_connection: { kind: 'workspace' },
+  jira_service_account: { kind: 'workspace' },
   jira_site_webhook: { kind: 'workspace' },
   connection_projects_token: throughConnection,
   connection_rate_limit_pause: throughConnection,
@@ -168,6 +170,7 @@ export const tableScopes = {
   task_transcript_entry: { kind: 'workspace' },
   task_chat_message: throughTask,
   task_image: throughTask,
+  task_session_options: { kind: 'workspace' },
 
   task_settings: { kind: 'workspace' },
   task_bench_settings: {

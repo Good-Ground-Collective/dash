@@ -14,6 +14,8 @@ describe('AgentTaskRun construction', () => {
       versionCheck: { assertSupported: () => Promise.resolve() },
       translator: {
         session: () => null,
+        commandsChanged: () => null,
+        terminalCommands: () => null,
         rateLimit: () => null,
         failure: () => null,
         summary: () => null,

@@ -1,11 +1,17 @@
 import { z } from 'zod';
 
 import { agentQuestionStatuses } from '#src/questions/definitions/agent-question-status/agent-question-status.ts';
+import { sessionOptionsSchema } from '#src/tasks/contracts/session-options/session-options.ts';
 import { missionRunControlSchema } from '#src/tasks/contracts/task-mission.ts';
 import {
   taskParamsSchema,
   taskViewSchema,
 } from '#src/tasks/contracts/task-routes.ts';
+import {
+  chatMessageSettingsSchema,
+  heldChatMessageSettingsSchema,
+  taskChatSettingsFields,
+} from '#src/tasks/definitions/task-chat-settings/task-chat-settings.ts';
 import {
   transcriptBatchMax,
   transcriptPageMax,
@@ -37,6 +43,11 @@ export const chatMessageBodySchema = z.object({
     .default(false)
     .describe(
       'Asks the agent to read the message at once, not after its current step.',
+    ),
+  settings: chatMessageSettingsSchema
+    .optional()
+    .describe(
+      "A change of the chat's model and effort that travels with this message. When it names a model or an effort, it is refused with 422 if the chat's bench does not take settings.",
     ),
 });
 
@@ -153,6 +164,12 @@ export const chatTaskViewSchema = taskViewSchema.extend({
     .describe(
       'Whether images can be sent to the chat: true when artifact storage is configured. When false, the upload route answers 503.',
     ),
+  ...taskChatSettingsFields,
+  chatSettingsSupported: z
+    .boolean()
+    .describe(
+      "Whether the chat's bench can run it with a chosen model and effort, as its latest `bench.info` says. `false` from a bench that does not say, and once the bench was removed.",
+    ),
   openQuestions: z
     .array(
       z.object({
@@ -192,6 +209,11 @@ export const benchChatMessagesSchema = z.object({
       imageIds: z.array(z.string()),
       createdAt: timestampSchema,
       sendNow: z.boolean().describe('Whether to read the message at once.'),
+      settings: heldChatMessageSettingsSchema
+        .optional()
+        .describe(
+          'The change of model and effort to apply with this message, left out when it has none.',
+        ),
     }),
   ),
   interrupt: z
@@ -227,4 +249,8 @@ export const benchChatDeltaBodySchema = z.object({
     .min(1)
     .max(transcriptTextMax)
     .describe('The text the agent wrote since the last delta.'),
+});
+
+export const benchChatSessionOptionsBodySchema = sessionOptionsSchema.extend({
+  claimId: z.uuid(),
 });

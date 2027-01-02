@@ -1,11 +1,8 @@
 import { z } from 'zod';
 
 import type { ChatMessage } from '#src/tasks/contracts/task-transcript.ts';
-import type {
-  ResearchThread,
-  Task,
-  TaskSettings,
-} from '#src/tasks/contracts/task.ts';
+import type { ResearchThread, Task } from '#src/tasks/contracts/task.ts';
+import type { TaskSettings } from '#src/tasks/contracts/task-settings/task-settings.ts';
 import { InMemoryLentClaudeTokenStore } from '#src/agent-profiles/__tests__/support/claude-tokens/in-memory-lent-claude-token-store.ts';
 import { TaskClaudeTokens } from '#src/tasks/__tests__/support/claude-tokens/task-claude-tokens.ts';
 import {
@@ -26,6 +23,10 @@ import { InMemoryMissionRunControls } from '#src/tasks/__tests__/support/mission
 import { InMemoryPreparationChats } from '#src/tasks/__tests__/support/preparation-chats/in-memory-preparation-chats.ts';
 import { InMemoryChatTasks } from '#src/tasks/__tests__/support/chat/in-memory-chat-tasks.ts';
 import { InMemoryTaskChatMessages } from '#src/tasks/__tests__/support/chat/in-memory-task-chat-messages.ts';
+import {
+  InMemoryTaskSessionOptions,
+  type StoredSessionOptions,
+} from '#src/tasks/__tests__/support/chat/in-memory-task-session-options.ts';
 import {
   InMemoryTaskTranscript,
   type HeldTranscriptLine,
@@ -80,6 +81,7 @@ export class InMemoryTaskWorld implements TaskWorld {
   private readonly transcriptRows: HeldTranscriptLine[] = [];
   private readonly messageRows: ChatMessage[] = [];
   private readonly imageRows: TaskImage[] = [];
+  private readonly sessionOptionRows = new Map<string, StoredSessionOptions>();
   private readonly benchSettingRows = new Map<
     string,
     StoredTaskBenchSettings
@@ -142,9 +144,17 @@ export class InMemoryTaskWorld implements TaskWorld {
     this.chatMessages = new InMemoryTaskChatMessages({
       stored: this.messageRows,
       transcript: this.transcript,
+      tasks: this.taskRows,
     });
     this.images = new InMemoryTaskImages({ stored: this.imageRows });
     this.starters = new InMemorySessionStarters({ stored: this.taskRows });
+  }
+
+  get sessionOptions(): InMemoryTaskSessionOptions {
+    return new InMemoryTaskSessionOptions({
+      tasks: this.taskRows,
+      stored: this.sessionOptionRows,
+    });
   }
 
   get preparationChats(): InMemoryPreparationChats {

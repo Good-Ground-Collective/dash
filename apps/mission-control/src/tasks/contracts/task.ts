@@ -4,6 +4,7 @@ import {
   missionRunControlFields,
   taskMissionSchema,
 } from '#src/tasks/contracts/task-mission.ts';
+import { taskChatSettingsFields } from '#src/tasks/definitions/task-chat-settings/task-chat-settings.ts';
 import { taskNetworkSchema } from '#src/tasks/definitions/task-network/task-network.ts';
 import {
   taskOriginSchema,
@@ -200,6 +201,7 @@ export const taskSchema = z.object({
   network: taskNetworkSchema.describe(
     'What the task may reach: `local` opens its bench and the local network, which only a person starting it can ask for.',
   ),
+  ...taskChatSettingsFields,
 });
 
 export type Task = z.infer<typeof taskSchema>;
@@ -222,6 +224,8 @@ export const newTaskSchema = taskSchema
     repository: true,
     links: true,
     queuedAt: true,
+    model: true,
+    effort: true,
   })
   .extend({
     authorUserId: z
@@ -250,23 +254,10 @@ export const newTaskSchema = taskSchema
     network: taskNetworkSchema
       .optional()
       .describe('Left out, the task reaches the internet alone.'),
-  });
+  })
+  .partial({ model: true, effort: true });
 
 export type NewTask = z.infer<typeof newTaskSchema>;
-
-export const taskSettingsSchema = z.object({
-  ownerUserId: z.uuid(),
-  workspaceId: z.uuid(),
-  defaultBenchId: z
-    .uuid()
-    .nullable()
-    .describe(
-      'The bench the person’s tasks in the workspace go to unless they pick another, or `null` for none.',
-    ),
-  updatedAt: z.date(),
-});
-
-export type TaskSettings = z.infer<typeof taskSettingsSchema>;
 
 /** How far a member may move each bench task limit, in minutes, and its number of slots. */
 export const taskBenchLimitRanges = {

@@ -224,3 +224,68 @@ describe('TaskAssignment network', () => {
     expect(message.payload.network).toBe('internet');
   });
 });
+
+describe('TaskAssignment model and effort', () => {
+  it('carries the model and effort a chat stores', async () => {
+    services.capableBenches.allowChat(bench);
+    const chat = await TaskQueueing.queue(services.world, {
+      kind: 'chat',
+      model: 'opus',
+      effort: 'high',
+    });
+
+    const message = await services.benchQueue.claim({
+      workspaceId: foundingWorkspaceId,
+      benchId: bench,
+      taskId: chat.id,
+    });
+
+    expect(message.payload).toMatchObject({ model: 'opus', effort: 'high' });
+  });
+
+  it('carries them again when a resumable chat is queued and claimed again', async () => {
+    services.capableBenches.allowChat(bench);
+    const chat = await TaskQueueing.queue(services.world, {
+      kind: 'chat',
+      model: 'opus',
+      effort: 'high',
+    });
+    const claim = { benchId: bench, taskId: chat.id };
+    const first = await services.benchQueue.claim({
+      workspaceId: foundingWorkspaceId,
+      ...claim,
+    });
+    await services.benchQueue.update({
+      workspaceId: foundingWorkspaceId,
+      ...claim,
+      claimId: first.payload.claimId,
+      state: 'resumable',
+      sessionId: 'session-1',
+    });
+    await services.said(chat.id, 'Carry on.');
+
+    const again = await services.benchQueue.claim({
+      workspaceId: foundingWorkspaceId,
+      ...claim,
+    });
+
+    expect(again.payload).toMatchObject({
+      resumeSessionId: 'session-1',
+      model: 'opus',
+      effort: 'high',
+    });
+  });
+
+  it('leaves both out for a task that stores neither', async () => {
+    const task = await services.asked();
+
+    const message = await services.benchQueue.claim({
+      workspaceId: foundingWorkspaceId,
+      benchId: bench,
+      taskId: task.id,
+    });
+
+    expect(message.payload.model).toBeUndefined();
+    expect(message.payload.effort).toBeUndefined();
+  });
+});

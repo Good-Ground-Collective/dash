@@ -110,3 +110,24 @@ describe('AgentSdkMessageTranslator failure', () => {
     expect(translator.failure(overloaded)).toBeNull();
   });
 });
+
+describe('AgentSdkMessageTranslator commands', () => {
+  const commands = [{ name: 'greet', description: 'Greets', argumentHint: '' }];
+
+  it('reads the full list of a commands change', () => {
+    const changed = fixtures.commandsChanged(commands);
+
+    expect(translator.commandsChanged(changed)).toEqual(commands);
+    expect(translator.commandsChanged(fixtures.init({}))).toBeNull();
+  });
+
+  it('reads the terminal-only commands an init names, or none', () => {
+    const named = fixtures.init({ terminalSlashCommands: ['doctor'] });
+
+    expect(translator.terminalCommands(named)).toEqual(['doctor']);
+    expect(translator.terminalCommands(fixtures.init({}))).toEqual([]);
+    expect(
+      translator.terminalCommands(fixtures.success({ result: 'ok' })),
+    ).toBeNull();
+  });
+});

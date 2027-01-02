@@ -73,27 +73,26 @@
     pick: (benchId: string) => draft.pickBench(benchId),
   });
 
-  const preparation = $derived.by(() => {
-    const offered = draft.preparation;
-    if (offered === null) return null;
+  /** The offer never changes, so picking leaves the picker's list as it was. */
+  const repositoryNames = untrack(
+    () => offer.repositories?.map(({ fullName }) => fullName) ?? null,
+  );
+
+  const repository = $derived.by(() => {
+    const { suggested, repository: picked } = draft.repositoryChoice;
+    if (suggested === null) return null;
     return {
-      formId: prepareFormId,
-      disabled: !draft.canPrepare || sending,
-      picker:
-        offered.repository !== null
-          ? null
-          : {
-              workspaceId,
-              repositories:
-                draft.offer.repositories?.map(({ fullName }) => fullName) ??
-                null,
-              suggested: offered.suggestedRepositories,
-              picked: draft.repository,
-              pick: (repository: string) => {
-                draft.repository = repository;
-              },
-            },
+      workspaceId,
+      repositories: repositoryNames,
+      suggested,
+      picked,
+      pick: (fullName: string) => draft.pickRepository(fullName),
     };
+  });
+
+  const preparation = $derived.by(() => {
+    if (draft.preparation === null) return null;
+    return { formId: prepareFormId, disabled: !draft.canPrepare || sending };
   });
 
   /**
@@ -155,6 +154,7 @@
               {host}
               {bench}
               {preparation}
+              {repository}
               fix={MissionStartWording.fix({
                 check: row.id,
                 agentId: draft.agentId,
@@ -210,6 +210,13 @@
 >
   <input type="hidden" name="agentId" value={draft.agentId} />
   <input type="hidden" name="benchId" value={draft.benchId} />
+  {#if draft.repositoryChoice.suggested !== null}
+    <input
+      type="hidden"
+      name="repository"
+      value={draft.repositoryChoice.repository}
+    />
+  {/if}
   {#if draft.localNetwork}
     <input type="hidden" name="network" value="local" />
   {/if}

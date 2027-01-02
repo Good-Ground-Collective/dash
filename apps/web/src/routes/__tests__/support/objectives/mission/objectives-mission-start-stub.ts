@@ -18,9 +18,17 @@ const readinessSchema = z.enum([
   'unsynced-dependencies',
   'empty-epic',
   'full-bench-no-tickets',
+  'newer-checks',
 ]);
 export type ReadinessScenario = z.infer<typeof readinessSchema>;
-const startSchema = z.enum(['ok', 'running', 'refused', 'needs-mac']);
+const startSchema = z.enum([
+  'ok',
+  'running',
+  'refused',
+  'needs-mac',
+  'refused-repository',
+]);
+export type StartScenario = z.infer<typeof startSchema>;
 
 interface Reply {
   status: number;
@@ -31,19 +39,21 @@ interface Reply {
  * Mission Control's `GET /objectives/:id/mission/readiness` and
  * `POST /objectives/:id/mission/start`, with `MissionPreparationStub` for preparation chats.
  * Hooks:
- * `POST /objectives/__stub/readiness?name=ready|warning|failing|host|host-blocked|bench-warning|bench-failing|no-tickets|unsynced-dependencies|empty-epic|full-bench-no-tickets`
- * picks the checks, `&marked=` naming the work a `host` answer finds marked for a Mac host. The last
- * four change the ticket row: `no-tickets` fails it, `unsynced-dependencies` warns, `empty-epic`
- * warns and `full-bench-no-tickets` fails it and the bench. Of those four, preparing
- * helps all but `unsynced-dependencies`.
- * `__stub/mission-start?name=ok|running|refused|needs-mac` how a start is answered, and
+ * `POST /objectives/__stub/readiness?name=ready|warning|failing|host|host-blocked|bench-warning|bench-failing|no-tickets|unsynced-dependencies|empty-epic|full-bench-no-tickets|newer-checks`
+ * picks the checks, `&marked=` naming the work a `host` answer finds marked for a Mac host. These
+ * change the ticket row: `no-tickets` fails it, `unsynced-dependencies` warns, `empty-epic` warns
+ * and `full-bench-no-tickets` fails it and the bench. Of those four, preparing helps all but
+ * `unsynced-dependencies`. `newer-checks` adds a Jira warning and two checks the sheet doesn't
+ * know. The GitHub check warns while no repository is known or picked.
+ * `__stub/mission-start?name=ok|running|refused|needs-mac|refused-repository` says how a start is
+ * answered, and
  * `GET /objectives/__stub/mission-starts` what was asked and started. A start of work marked for a
  * host that doesn't confirm it is refused whatever `name` says.
  */
 export class ObjectivesMissionStartStub {
   private readiness: ReadinessScenario = 'ready';
   private marked = markedForHost;
-  private start: z.infer<typeof startSchema> = 'ok';
+  private start: StartScenario = 'ok';
   private asked: Record<string, string>[] = [];
   private started: object[] = [];
   private readonly preparation = new MissionPreparationStub();
@@ -76,7 +86,7 @@ export class ObjectivesMissionStartStub {
     if (prepared !== null) return prepared;
     if (/^\/objectives\/[^/]+\/mission\/readiness$/u.test(url.pathname)) {
       this.asked.push(Object.fromEntries(url.searchParams));
-      return { status: 200, body: this.report() };
+      return { status: 200, body: this.report(url.searchParams) };
     }
     if (
       props.method === 'POST' &&
@@ -114,6 +124,9 @@ export class ObjectivesMissionStartStub {
     }
     if (this.start === 'refused') {
       return { status: 409, body: { code: 'MISSION_TOO_LARGE' } };
+    }
+    if (this.start === 'refused-repository') {
+      return { status: 409, body: { code: 'MISSION_REPOSITORY_NOT_COVERED' } };
     }
     if (this.start === 'needs-mac') {
       return { status: 409, body: { code: 'TASK_HOST_NEEDS_MAC' } };
@@ -181,7 +194,32 @@ export class ObjectivesMissionStartStub {
     return { id: 'breakdown', status: 'pass', detail: null };
   }
 
-  private report() {
+  private githubCheck(query: URLSearchParams) {
+    if (this.readiness === 'failing') {
+      const detail = 'The agent has no GitHub identity.';
+      return { id: 'github', status: 'fail', detail };
+    }
+    if (this.preparation.objectiveHasNoRepository && !query.has('repository')) {
+      const detail = 'No repository is picked yet.';
+      return { id: 'github', status: 'warn', detail };
+    }
+    return { id: 'github', status: 'pass', detail: null };
+  }
+
+  private newerChecks() {
+    if (this.readiness !== 'newer-checks') return [];
+    return [
+      {
+        id: 'jira',
+        status: 'warn',
+        detail: 'The agent can’t move tickets in this project.',
+      },
+      { id: 'quota', status: 'warn', detail: 'The quota is nearly spent.' },
+      { id: 'branch-rules', status: 'pass', detail: null },
+    ];
+  }
+
+  private report(query: URLSearchParams) {
     const failing = this.readiness === 'failing';
     const blocked =
       failing ||
@@ -199,13 +237,7 @@ export class ObjectivesMissionStartStub {
       }),
       checks: [
         this.breakdownCheck(),
-        failing
-          ? {
-              id: 'github',
-              status: 'fail',
-              detail: 'The agent has no GitHub identity.',
-            }
-          : { id: 'github', status: 'pass', detail: null },
+        this.githubCheck(query),
         this.benchCheck(),
         this.hostCheck(),
         {
@@ -213,6 +245,7 @@ export class ObjectivesMissionStartStub {
           status: this.readiness === 'warning' ? 'warn' : 'pass',
           detail: `“Eighty” has ${this.readiness === 'warning' ? '18' : '60'}% of its five-hour window left; resets ${resetsAt}.`,
         },
+        ...this.newerChecks(),
       ],
     };
   }

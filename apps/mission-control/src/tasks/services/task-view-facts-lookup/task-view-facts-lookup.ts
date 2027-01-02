@@ -1,6 +1,10 @@
 import { z } from 'zod';
 
 import { macOperatingSystem } from '#src/benches/definitions/bench-operating-system/bench-operating-system.ts';
+import {
+  type ChatSettingsSupport,
+  ReportedChatSettingsSupport,
+} from '#src/tasks/chat/services/chat-settings-support/chat-settings-support.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
 import type { ClaudeTokenWaits } from '#src/tasks/services/claude-token-waits/claude-token-waits.ts';
 import type { BenchCapabilities } from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
@@ -17,18 +21,23 @@ const combinedTaskViewFactsLookupPropsSchema = z.object({
 export interface TaskViewFactsLookup {
   /** What the tasks' views say beyond their rows. Agents are named from each task's workspace. */
   of(props: { tasks: readonly (Task | null)[] }): Promise<TaskViewFacts>;
+
+  /** Whether the task's bench takes chat settings, as `ChatSettingsSupport` decides. */
+  takesChatSettings(props: { task: Task }): Promise<boolean>;
 }
 
 export class CombinedTaskViewFactsLookup implements TaskViewFactsLookup {
   private readonly agentNames: TaskAgentNames;
   private readonly capabilities: BenchCapabilities;
   private readonly tokenWaits: ClaudeTokenWaits;
+  private readonly chatSettings: ChatSettingsSupport;
 
   constructor(props: z.input<typeof combinedTaskViewFactsLookupPropsSchema>) {
     const parsed = combinedTaskViewFactsLookupPropsSchema.parse(props);
     this.agentNames = parsed.agentNames;
     this.capabilities = parsed.capabilities;
     this.tokenWaits = parsed.tokenWaits;
+    this.chatSettings = new ReportedChatSettingsSupport(parsed);
   }
 
   async of(props: { tasks: readonly (Task | null)[] }): Promise<TaskViewFacts> {
@@ -39,6 +48,10 @@ export class CombinedTaskViewFactsLookup implements TaskViewFactsLookup {
         this.tokenWaits.among(props.tasks),
       ]);
     return { agentNames, waitingForBench, waitingForClaudeToken };
+  }
+
+  async takesChatSettings(props: { task: Task }): Promise<boolean> {
+    return this.chatSettings.supportedByBenchOf(props.task);
   }
 
   private async waitingForBench(

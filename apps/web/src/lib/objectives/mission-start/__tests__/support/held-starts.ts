@@ -31,6 +31,20 @@ export class HeldStarts implements ObjectiveMissionStarts {
     });
   }
 
+  /** Answers with a passing GitHub check, for an objective with `repository` or none. */
+  answerRepository(question: number, repository: string | null = null): void {
+    this.questions[question]?.resolve({
+      ready: true,
+      checks: [{ id: 'github', status: 'pass', detail: null }],
+      preparation: {
+        helps: false,
+        available: true,
+        repository,
+        suggestedRepositories: ['orchard/app'],
+      },
+    });
+  }
+
   answerTickets(
     question: number,
     status: MissionReadinessCheck['status'],

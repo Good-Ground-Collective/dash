@@ -94,6 +94,9 @@ export class SdkAgentRunOptions implements AgentRunOptions {
     if (start.model !== undefined) {
       options.model = start.model;
     }
+    if (start.effort !== undefined) {
+      options.effort = start.effort;
+    }
     const settings = this.settings(start);
     if (settings !== undefined) {
       options.settings = settings;

@@ -1,4 +1,7 @@
-import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk/core';
+import type {
+  SDKMessage,
+  SlashCommand,
+} from '@anthropic-ai/claude-agent-sdk/core';
 
 import type { RateLimitLine } from '#src/protocol/contracts/rate-limit-line.schema.ts';
 import type { SessionLine } from '#src/protocol/contracts/session-line.schema.ts';
@@ -21,6 +24,18 @@ export class AgentSdkMessageTranslator implements SdkMessageTranslator {
         message: error.message,
       })),
     };
+  }
+
+  commandsChanged(message: SDKMessage): SlashCommand[] | null {
+    return message.type === 'system' && message.subtype === 'commands_changed'
+      ? message.commands
+      : null;
+  }
+
+  terminalCommands(message: SDKMessage): string[] | null {
+    return message.type === 'system' && message.subtype === 'init'
+      ? (message.terminal_slash_commands ?? [])
+      : null;
   }
 
   rateLimit(message: SDKMessage): RateLimitLine | null {

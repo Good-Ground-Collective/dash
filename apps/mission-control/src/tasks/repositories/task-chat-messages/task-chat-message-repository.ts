@@ -8,7 +8,9 @@ import type {
   ChatMessageTake,
   TranscriptEntry,
 } from '#src/tasks/contracts/task-transcript.ts';
+import type { ChatMessageSettings } from '#src/tasks/definitions/task-chat-settings/task-chat-settings.ts';
 import { TaskStoreWriteError } from '#src/tasks/errors.ts';
+import { ChatMessageRows } from '#src/tasks/repositories/task-chat-messages/chat-message-rows.ts';
 import { taskChatMessageTable } from '#src/tasks/repositories/task-chat-messages/task-chat-messages-table.ts';
 import { taskTranscriptEntryTable } from '#src/tasks/repositories/task-transcript/task-transcript-table.ts';
 import { TranscriptRows } from '#src/tasks/repositories/task-transcript/transcript-rows.ts';
@@ -18,7 +20,13 @@ const drizzleTaskChatMessageRepositoryPropsSchema = z.object({
 });
 
 export interface TaskChatMessageRepository {
-  /** Records what `authorUserId` said: one line after the task's last in the transcript, and the message that waits for the bench to acknowledge it, in one transaction. Both carry the same `seq`, whichever lines the bench stored before. */
+  /**
+   * Records what `authorUserId` said: one line after the task's last in the transcript, and the
+   * message that waits for the bench to acknowledge it, in one transaction. Both carry the same
+   * `seq`, whichever lines the bench stored before. The message holds `settings` as sent, and the
+   * fields they name are stored on the task in the same transaction; `chatChanged` says whether
+   * that gave the task another model or effort than it had.
+   */
   recordMessage(props: {
     workspaceId: string;
     taskId: string;
@@ -26,8 +34,13 @@ export interface TaskChatMessageRepository {
     text: string;
     imageIds: string[];
     sendNow: boolean;
+    settings?: ChatMessageSettings | undefined;
     now: Date;
-  }): Promise<{ entry: TranscriptEntry; message: ChatMessage }>;
+  }): Promise<{
+    entry: TranscriptEntry;
+    message: ChatMessage;
+    chatChanged: boolean;
+  }>;
   /**
    * The task's messages the bench has not acknowledged, oldest first. Reading marks nothing; a
    * bench's fetch goes through `serve`.
@@ -39,6 +52,11 @@ export interface TaskChatMessageRepository {
    * first `servedAt`. `urgent` gives only those whose `sendNow` is set at the time of the call. A
    * message comes again until it is acknowledged, and one that arrives while the call runs may wait
    * for the next.
+   *
+   * An `urgent` call can hand over a message before earlier unacknowledged ones, which come again
+   * and whose settings would then undo its own. So each message it serves for the first time takes
+   * the fields its settings name out of the settings of every earlier unacknowledged message,
+   * fetched or not, in the same transaction.
    */
   serve(props: {
     workspaceId: string;
@@ -89,14 +107,20 @@ export class DrizzleTaskChatMessageRepository implements TaskChatMessageReposito
     text: string;
     imageIds: string[];
     sendNow: boolean;
+    settings?: ChatMessageSettings | undefined;
     now: Date;
-  }): Promise<{ entry: TranscriptEntry; message: ChatMessage }> {
+  }): Promise<{
+    entry: TranscriptEntry;
+    message: ChatMessage;
+    chatChanged: boolean;
+  }> {
     return this.database.inWorkspace(props.workspaceId, async (transaction) => {
       const { workspaceId, lastSeq } = await TranscriptRows.lockTranscript(
         transaction,
         props.taskId,
       );
       const seq = lastSeq + 1;
+      const chatChanged = await ChatMessageRows.changeChat(transaction, props);
 
       const [entryRow] = await transaction
         .insert(taskTranscriptEntryTable)
@@ -110,18 +134,10 @@ export class DrizzleTaskChatMessageRepository implements TaskChatMessageReposito
           createdAt: props.now,
         })
         .returning();
-      const [message] = await transaction
-        .insert(taskChatMessageTable)
-        .values({
-          taskId: props.taskId,
-          seq,
-          text: props.text,
-          authorUserId: props.authorUserId,
-          imageIds: props.imageIds,
-          sendNow: props.sendNow,
-          createdAt: props.now,
-        })
-        .returning();
+      const message = await ChatMessageRows.insert(transaction, {
+        ...props,
+        seq,
+      });
       if (entryRow === undefined) {
         throw new TaskStoreWriteError({ record: 'transcript entry' });
       }
@@ -134,13 +150,14 @@ export class DrizzleTaskChatMessageRepository implements TaskChatMessageReposito
       );
       return {
         entry: TranscriptRows.entryOf(entryRow, message, author),
-        message,
+        message: ChatMessageRows.message(message),
+        chatChanged,
       };
     });
   }
 
   async pending(task: TaskPlace): Promise<ChatMessage[]> {
-    return this.database.inWorkspace(task.workspaceId, (tx) =>
+    const rows = await this.database.inWorkspace(task.workspaceId, (tx) =>
       tx
         .select()
         .from(taskChatMessageTable)
@@ -155,6 +172,7 @@ export class DrizzleTaskChatMessageRepository implements TaskChatMessageReposito
           asc(taskChatMessageTable.createdAt),
         ),
     );
+    return rows.map((row) => ChatMessageRows.message(row));
   }
 
   async serve(props: {
@@ -172,12 +190,17 @@ export class DrizzleTaskChatMessageRepository implements TaskChatMessageReposito
     );
 
     return this.database.inWorkspace(props.workspaceId, async (transaction) => {
-      await transaction
+      await ChatMessageRows.lockWaiting(transaction, props.taskId);
+      const firstServed = await transaction
         .update(taskChatMessageTable)
         .set({ servedAt: props.now })
-        .where(and(wanted, isNull(taskChatMessageTable.servedAt)));
+        .where(and(wanted, isNull(taskChatMessageTable.servedAt)))
+        .returning();
+      if (props.take === 'urgent') {
+        await ChatMessageRows.overtake(transaction, firstServed);
+      }
 
-      return transaction
+      const rows = await transaction
         .select()
         .from(taskChatMessageTable)
         .where(and(wanted, isNotNull(taskChatMessageTable.servedAt)))
@@ -185,6 +208,7 @@ export class DrizzleTaskChatMessageRepository implements TaskChatMessageReposito
           asc(taskChatMessageTable.seq),
           asc(taskChatMessageTable.createdAt),
         );
+      return rows.map((row) => ChatMessageRows.message(row));
     });
   }
 
@@ -197,7 +221,7 @@ export class DrizzleTaskChatMessageRepository implements TaskChatMessageReposito
     if (props.ids.length === 0) {
       return [];
     }
-    return this.database.inWorkspace(props.workspaceId, (tx) =>
+    const rows = await this.database.inWorkspace(props.workspaceId, (tx) =>
       tx
         .update(taskChatMessageTable)
         .set({ ackedAt: props.now })
@@ -210,6 +234,7 @@ export class DrizzleTaskChatMessageRepository implements TaskChatMessageReposito
         )
         .returning(),
     );
+    return rows.map((row) => ChatMessageRows.message(row));
   }
 
   async editWaiting(props: {
