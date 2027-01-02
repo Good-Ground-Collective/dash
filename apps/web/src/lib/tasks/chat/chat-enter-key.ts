@@ -24,7 +24,7 @@ export class ChatEnterKey {
    * Some browsers report the Enter that commits an IME word with `isComposing` already false,
    * and mark it only with the key code 229.
    */
-  private static isComposing(press: ChatKeyPress): boolean {
+  static isComposing(press: ChatKeyPress): boolean {
     return press.isComposing || press.keyCode === 229;
   }
 }
