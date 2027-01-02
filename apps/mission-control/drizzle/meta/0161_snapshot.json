@@ -1,5 +1,5 @@
 {
-  "id": "82a746fa-409e-4cbe-9799-0e5354522fa6",
+  "id": "b5b5ce49-b60c-4268-9228-ff1235edacac",
   "prevId": "3fb351f8-f877-4446-82b2-e0374badc04f",
   "version": "7",
   "dialect": "postgresql",
@@ -6043,6 +6043,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "broken_tried_at": {
+          "name": "broken_tried_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "added_by": {
           "name": "added_by",
           "type": "uuid",
@@ -8901,6 +8907,94 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.jira_app_connection": {
+      "name": "jira_app_connection",
+      "schema": "",
+      "columns": {
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "site": {
+          "name": "site",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cloud_id": {
+          "name": "cloud_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "connected_by": {
+          "name": "connected_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "connected_at": {
+          "name": "connected_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "jira_app_connection_workspace_id_workspace_id_fk": {
+          "name": "jira_app_connection_workspace_id_workspace_id_fk",
+          "tableFrom": "jira_app_connection",
+          "tableTo": "workspace",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "jira_app_connection_connected_by_user_id_fk": {
+          "name": "jira_app_connection_connected_by_user_id_fk",
+          "tableFrom": "jira_app_connection",
+          "tableTo": "user",
+          "columnsFrom": [
+            "connected_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "jira_app_connection_workspace_id_site_pk": {
+          "name": "jira_app_connection_workspace_id_site_pk",
+          "columns": [
+            "workspace_id",
+            "site"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "jira_app_connection_workspace": {
+          "name": "jira_app_connection_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
     "public.jira_app_install": {
       "name": "jira_app_install",
       "schema": "",
@@ -8944,6 +9038,18 @@
         "account_id": {
           "name": "account_id",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "missing_permissions": {
+          "name": "missing_permissions",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "checked_at": {
+          "name": "checked_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
@@ -13788,116 +13894,6 @@
           "value": "\"task_image\".\"media_type\" in ('image/png', 'image/jpeg', 'image/webp')"
         }
       },
-      "isRLSEnabled": true
-    },
-    "public.task_session_options": {
-      "name": "task_session_options",
-      "schema": "",
-      "columns": {
-        "task_id": {
-          "name": "task_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "models": {
-          "name": "models",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "commands": {
-          "name": "commands",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "current_model": {
-          "name": "current_model",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reported_at": {
-          "name": "reported_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "task_session_options_workspace_task_idx": {
-          "name": "task_session_options_workspace_task_idx",
-          "columns": [
-            {
-              "expression": "workspace_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "task_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "task_session_options_workspace_id_workspace_id_fk": {
-          "name": "task_session_options_workspace_id_workspace_id_fk",
-          "tableFrom": "task_session_options",
-          "tableTo": "workspace",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "task_session_options_task_workspace_fk": {
-          "name": "task_session_options_task_workspace_fk",
-          "tableFrom": "task_session_options",
-          "tableTo": "task",
-          "columnsFrom": [
-            "task_id",
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id",
-            "workspace_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {
-        "task_session_options_workspace": {
-          "name": "task_session_options_workspace",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {},
       "isRLSEnabled": true
     },
     "public.task_settings": {

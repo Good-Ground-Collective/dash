@@ -20,7 +20,8 @@ import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspac
  * The Atlassian service account a workspace has for one Jira site. It is no person's
  * connection. Its secret and its latest access token are sealed with the Jira token secret.
  * `id` names one added account: replacing the account gives the row a new one. `addedBy` is
- * null once the person who added it is no longer in the workspace.
+ * null once the person who added it is no longer in the workspace. `brokenTriedAt` is when a
+ * broken account was last tried, null while it works.
  */
 export const jiraServiceAccountTable = pgTable(
   'jira_service_account',
@@ -44,6 +45,7 @@ export const jiraServiceAccountTable = pgTable(
     checkedAt: timestamp('checked_at', { withTimezone: true }).notNull(),
     brokenAt: timestamp('broken_at', { withTimezone: true }),
     brokenReason: text('broken_reason').$type<JiraServiceAccountRefusal>(),
+    brokenTriedAt: timestamp('broken_tried_at', { withTimezone: true }),
     addedBy: uuid('added_by').references(() => userTable.id, {
       onDelete: 'set null',
     }),

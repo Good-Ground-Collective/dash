@@ -1,5 +1,6 @@
 import {
   SiteAccessDeniedError,
+  SiteAccountNotFoundError,
   SiteCredentialsRejectedError,
   type SiteLogin,
   SiteNotFoundError,
@@ -127,6 +128,20 @@ describe.each(jiraLogins)(
         SiteNotFoundError,
       );
     });
+
+    it.each([
+      [404, true],
+      [302, false],
+    ])(
+      'reads a %s as the account not found: %s',
+      async (status, accountNotFound) => {
+        Answers.respond(new Response(null, { status }));
+
+        const error = await Answers.inspect(login).catch((caught) => caught);
+
+        expect(error instanceof SiteAccountNotFoundError).toBe(accountNotFound);
+      },
+    );
 
     it('reads an answer that is not Jira’s as no such site', async () => {
       Answers.status(200, { hello: 'world' });

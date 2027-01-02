@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 
-import type { JiraAppInstallCall } from '#src/jira-app/contracts/jira-app-install.ts';
+import type {
+  JiraAppInstall,
+  JiraAppInstallCall,
+} from '#src/jira-app/contracts/jira-app-install.ts';
 import { JiraAppInstallRules } from '#src/jira-app/definitions/jira-app-install-rules/jira-app-install-rules.ts';
 import { DrizzleJiraAppInstallRepository } from '#src/jira-app/repositories/jira-app-installs/jira-app-install-repository.ts';
 import { jiraAppInstallTable } from '#src/jira-app/repositories/jira-app-installs/jira-app-installs-table.ts';
@@ -9,8 +12,28 @@ import type { PostgresDatabase } from '#src/platform/services/database/database.
 
 const databaseUrl = inject('databaseUrl');
 const rules = new JiraAppInstallRules({});
+const foundSite = 'found.atlassian.net';
 let database: PostgresDatabase;
 let installs: DrizzleJiraAppInstallRepository;
+
+class Found {
+  static async keep(installationId: string, kept: Partial<JiraAppInstall>) {
+    await installs.change(installationId, (stored) => ({
+      ...rules.afterCall(stored, Calls.of(installationId, 2)),
+      site: foundSite,
+      ...kept,
+    }));
+  }
+
+  static async id(cloudId: string | null = 'cloud') {
+    const found = await installs.findForSite({
+      site: foundSite,
+      cloudId,
+      environment: 'PRODUCTION',
+    });
+    return found?.installationId;
+  }
+}
 
 class Calls {
   static of(installationId: string, loginHour: number): JiraAppInstallCall {
@@ -97,3 +120,65 @@ describe.skipIf(databaseUrl === null)('DrizzleJiraAppInstallRepository', () => {
     });
   });
 });
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleJiraAppInstallRepository finding a site’s install',
+  () => {
+    beforeAll(async () => {
+      await Found.keep('old', {
+        installedAt: new Date('2027-01-01T00:00:00Z'),
+      });
+      await Found.keep('new', {
+        installedAt: new Date('2027-01-02T00:00:00Z'),
+      });
+      await Found.keep('removed', {
+        installedAt: new Date('2027-01-03T00:00:00Z'),
+        removedAt: new Date('2027-01-04T00:00:00Z'),
+      });
+      await Found.keep('other-cloud', {
+        cloudId: 'other',
+        installedAt: new Date('2027-01-05T00:00:00Z'),
+      });
+      await Found.keep('staging', {
+        environment: 'STAGING',
+        installedAt: new Date('2027-01-06T00:00:00Z'),
+      });
+    });
+
+    it('takes the newest in use with that cloud id and environment', async () => {
+      expect(await Found.id()).toBe('new');
+    });
+
+    it('takes any cloud id when none is asked for', async () => {
+      expect(await Found.id(null)).toBe('other-cloud');
+    });
+
+    it('takes a removed one only when none is in use', async () => {
+      await Found.keep('gone', {
+        cloudId: 'gone',
+        removedAt: new Date('2027-01-04T00:00:00Z'),
+      });
+
+      expect(await Found.id('gone')).toBe('gone');
+    });
+
+    it('answers null for a cloud id with no install', async () => {
+      expect(await Found.id('absent')).toBeUndefined();
+    });
+
+    it('saves what a check learned with the account', async () => {
+      const checked = {
+        missingPermissions: ['create-issues' as const],
+        checkedAt: new Date('2027-01-07T00:00:00Z'),
+      };
+
+      await installs.saveAccount({
+        installationId: 'new',
+        accountId: 'account',
+        checked,
+      });
+
+      await expect(installs.find('new')).resolves.toMatchObject(checked);
+    });
+  },
+);

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type {
   JiraAppInstall,
   JiraAppInstallCall,
+  JiraAppRemoval,
 } from '#src/jira-app/contracts/jira-app-install.ts';
 
 const jiraAppInstallRulesPropsSchema = z.object({
@@ -85,6 +86,17 @@ export class JiraAppInstallRules {
     return { ...stored, removedAt: at, sealedLogin: null };
   }
 
+  /**
+   * Why an install is out of use, or null while it is in use. An uninstall clears the login's
+   * expiry and a refused login keeps it, which is what tells the two apart.
+   */
+  removal(install: JiraAppInstall): JiraAppRemoval | null {
+    if (install.removedAt === null) {
+      return null;
+    }
+    return install.loginExpiresAt === null ? 'uninstalled' : 'refused';
+  }
+
   isSettling(install: JiraAppInstall, at: Date): boolean {
     return (
       at.getTime() - install.installedAt.getTime() <
@@ -101,6 +113,8 @@ export class JiraAppInstallRules {
       environment: call.environment,
       appVersion: call.appVersion,
       accountId: null,
+      missingPermissions: null,
+      checkedAt: null,
       sealedLogin: call.login?.sealed ?? null,
       loginExpiresAt: call.login?.expiresAt ?? null,
       installedAt: call.issuedAt,

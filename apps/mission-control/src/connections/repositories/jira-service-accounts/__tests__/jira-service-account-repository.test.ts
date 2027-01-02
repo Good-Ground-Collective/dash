@@ -182,3 +182,41 @@ describe.skipIf(databaseUrl === null)(
     });
   },
 );
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleJiraServiceAccountRepository trying and listing accounts',
+  () => {
+    it('gives one turn to try a broken account within a pause', async () => {
+      const key = {
+        workspaceId: foundingWorkspaceId,
+        id: await Stored.replace(),
+      };
+      const accounts = Stored.accounts();
+      const turn = { ...key, at: expiry, before: brokenAt };
+
+      const working = await accounts.claimRetry(turn);
+      await accounts.markBroken({
+        ...key,
+        reason: 'no-site-access',
+        at: brokenAt,
+      });
+      const taken = await Promise.all([
+        accounts.claimRetry(turn),
+        accounts.claimRetry(turn),
+      ]);
+
+      expect(working).toBe(false);
+      expect(taken.toSorted()).toEqual([false, true]);
+    });
+
+    it('lists a workspace’s accounts and no other’s', async () => {
+      const id = await Stored.replace();
+      const accounts = Stored.accounts();
+
+      await expect(accounts.list(owner)).resolves.toMatchObject([{ id }]);
+      await expect(
+        accounts.list({ workspaceId: crypto.randomUUID() }),
+      ).resolves.toEqual([]);
+    });
+  },
+);

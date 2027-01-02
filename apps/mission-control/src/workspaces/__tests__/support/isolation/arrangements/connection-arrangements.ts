@@ -119,6 +119,25 @@ export class ConnectionArrangements {
     await ConnectionArrangements.serviceAccount(stage);
   }
 
+  /** Seals the seeded Jira token, makes its login a site admin, and puts an install of the app on the site. */
+  static async installedApp(stage: CaseStage): Promise<void> {
+    await ConnectionArrangements.jiraToken(stage);
+    stage.answering(
+      GithubAnswers.at(/\/_edge\/tenant_info$/, { cloudId: 'shared-cloud' }),
+    );
+    stage.answering(
+      GithubAnswers.at(
+        /\/rest\/api\/3\/mypermissions\?permissions=ADMINISTER$/,
+        {
+          permissions: { ADMINISTER: { havePermission: true } },
+        },
+      ),
+    );
+    await stage.run(
+      `insert into jira_app_install (installation_id, cloud_id, site, base_url, environment, app_version, installed_at, last_call_at) values ('install-${stage.side.marker}', 'shared-cloud', '${stage.side.marker}', 'https://api.atlassian.com/ex/jira/shared-cloud', 'PRODUCTION', '1', now(), now()) on conflict do nothing`,
+    );
+  }
+
   static async newGuest(stage: CaseStage): Promise<void> {
     stage.answering(GithubAnswers.user('shared-login', 'repo, read:org'));
     stage.answering(

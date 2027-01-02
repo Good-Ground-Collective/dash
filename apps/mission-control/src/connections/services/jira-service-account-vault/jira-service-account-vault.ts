@@ -24,6 +24,8 @@ export interface JiraServiceAccountVault {
     workspaceId: string;
     site: string;
   }): Promise<StoredJiraServiceAccount | null>;
+  /** The workspace's accounts, by site address. */
+  list(props: { workspaceId: string }): Promise<StoredJiraServiceAccount[]>;
   /** Seals and stores the account as the site's, in place of any other. */
   hold(
     account: Omit<
@@ -33,6 +35,8 @@ export interface JiraServiceAccountVault {
   ): Promise<void>;
   /** Throws `JiraServiceAccountSecretUnreadableError` when the secret no longer opens. */
   secret(account: StoredJiraServiceAccount): string;
+  /** Whether the secret still opens. */
+  secretOpens(account: StoredJiraServiceAccount): boolean;
   /** The kept login, or null when it no longer opens. */
   token(account: StoredJiraServiceAccount): JiraServiceAccountToken | null;
   /** False when the account was replaced or removed. */
@@ -41,6 +45,13 @@ export interface JiraServiceAccountVault {
       token: JiraServiceAccountToken;
       checked?: JiraServiceAccountCheck;
     },
+  ): Promise<boolean>;
+  /**
+   * Takes the turn to try a broken account, unless any instance took it within `pauseMs`.
+   * False then, and when the account is gone or no longer broken.
+   */
+  claimRetry(
+    props: JiraServiceAccountKey & { pauseMs: number },
   ): Promise<boolean>;
   /** False when the account was replaced or removed. */
   markBroken(
@@ -73,6 +84,12 @@ export class SealedJiraServiceAccountVault implements JiraServiceAccountVault {
     return this.accounts.find(props);
   }
 
+  async list(props: {
+    workspaceId: string;
+  }): Promise<StoredJiraServiceAccount[]> {
+    return this.accounts.list(props);
+  }
+
   async hold(
     account: Parameters<JiraServiceAccountVault['hold']>[0],
   ): Promise<void> {
@@ -91,14 +108,15 @@ export class SealedJiraServiceAccountVault implements JiraServiceAccountVault {
   }
 
   secret(account: StoredJiraServiceAccount): string {
-    const secret = this.opened(
-      account.sealedSecret,
-      SealedJiraServiceAccountVault.context(account.id, 'secret'),
-    );
+    const secret = this.openedSecret(account);
     if (secret === null) {
       throw new JiraServiceAccountSecretUnreadableError();
     }
     return secret;
+  }
+
+  secretOpens(account: StoredJiraServiceAccount): boolean {
+    return this.openedSecret(account) !== null;
   }
 
   token(account: StoredJiraServiceAccount): JiraServiceAccountToken | null {
@@ -125,6 +143,18 @@ export class SealedJiraServiceAccountVault implements JiraServiceAccountVault {
     });
   }
 
+  async claimRetry(
+    props: JiraServiceAccountKey & { pauseMs: number },
+  ): Promise<boolean> {
+    const { pauseMs, ...key } = props;
+    const at = new Date();
+    return this.accounts.claimRetry({
+      ...key,
+      at,
+      before: new Date(at.getTime() - pauseMs),
+    });
+  }
+
   async markBroken(
     props: JiraServiceAccountKey & { reason: JiraServiceAccountRefusal },
   ): Promise<boolean> {
@@ -143,6 +173,13 @@ export class SealedJiraServiceAccountVault implements JiraServiceAccountVault {
       plaintext: token.accessToken,
       context: SealedJiraServiceAccountVault.context(id, 'login'),
     });
+  }
+
+  private openedSecret(account: StoredJiraServiceAccount): string | null {
+    return this.opened(
+      account.sealedSecret,
+      SealedJiraServiceAccountVault.context(account.id, 'secret'),
+    );
   }
 
   private opened(sealed: string, context: string): string | null {

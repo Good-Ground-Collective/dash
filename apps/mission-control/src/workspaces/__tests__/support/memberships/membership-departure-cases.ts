@@ -9,6 +9,7 @@ import {
 } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { deviceTokenTable } from '#src/auth/repositories/device-tokens/device-tokens-table.ts';
 import { jiraServiceAccountTable } from '#src/connections/repositories/jira-service-accounts/jira-service-accounts-table.ts';
+import { jiraAppConnectionTable } from '#src/jira-agent-access/repositories/jira-app-connections/jira-app-connections-table.ts';
 import type { InviteDeployment } from '#src/workspaces/__tests__/support/invites/invite-deployment.ts';
 import { DepartureScene } from '#src/workspaces/__tests__/support/memberships/departure-scene.ts';
 import { workspaceMemberTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
@@ -40,9 +41,9 @@ export class MembershipDepartureCases {
     deployment: () => InviteDeployment,
     how: 'removed' | 'left',
   ): void {
-    it('loses their loans, place and name on a service account there, and keeps their tokens and everything elsewhere', async () => {
+    it('loses their loans, place and name on Jira agent access there, and keeps their tokens and everything elsewhere', async () => {
       const scene = await DepartureScene.set(deployment());
-      await MembershipDepartureCases.addServiceAccount(deployment(), scene);
+      await MembershipDepartureCases.addAgentAccess(deployment(), scene);
       const departures: Departure[] = [];
       deployment().changes.onDeparture(async (departure) => {
         departures.push(departure);
@@ -61,8 +62,8 @@ export class MembershipDepartureCases {
     });
   }
 
-  /** A Jira service account Grace added to the workspace she is about to lose. */
-  private static async addServiceAccount(
+  /** A Jira service account and app connection Grace added to the workspace she is about to lose. */
+  private static async addAgentAccess(
     deployment: InviteDeployment,
     scene: DepartureScene,
   ): Promise<void> {
@@ -82,6 +83,13 @@ export class MembershipDepartureCases {
       checkedAt: new Date(),
       addedBy: scene.graceId,
       createdAt: new Date(),
+    });
+    await deployment.database.system.insert(jiraAppConnectionTable).values({
+      workspaceId: scene.workspaceId,
+      site: 'team.atlassian.net',
+      cloudId: 'cloud',
+      connectedBy: scene.graceId,
+      connectedAt: new Date(),
     });
   }
 
@@ -111,6 +119,11 @@ export class MembershipDepartureCases {
         .select({ addedBy: jiraServiceAccountTable.addedBy })
         .from(jiraServiceAccountTable),
     ).resolves.toEqual([{ addedBy: null }]);
+    await expect(
+      system
+        .select({ connectedBy: jiraAppConnectionTable.connectedBy })
+        .from(jiraAppConnectionTable),
+    ).resolves.toEqual([{ connectedBy: null }]);
     const graces = eq(workspaceMemberTable.userId, scene.graceId);
     expect(await system.$count(workspaceMemberTable, graces)).toBe(1);
   }

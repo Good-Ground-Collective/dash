@@ -1,6 +1,7 @@
 import {
   type InspectedSiteAccount,
   SiteAccessDeniedError,
+  SiteAccountNotFoundError,
   SiteCredentialsRejectedError,
   type SiteCredentialInspector,
   type SiteLogin,
@@ -70,10 +71,10 @@ export class JiraSiteCredentialInspector implements SiteCredentialInspector {
     if (response.status === 403) {
       throw new SiteAccessDeniedError({ provider, site });
     }
-    if (
-      response.status === 404 ||
-      (response.status >= 300 && response.status < 400)
-    ) {
+    if (response.status === 404) {
+      throw new SiteAccountNotFoundError({ provider, site });
+    }
+    if (response.status >= 300 && response.status < 400) {
       throw new SiteNotFoundError({ provider, site });
     }
     if (!response.ok) {

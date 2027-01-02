@@ -52,6 +52,7 @@ describe('SealedJiraServiceAccountVault', () => {
     expect(() => fakes.vault.secret(moved)).toThrow(
       JiraServiceAccountSecretUnreadableError,
     );
+    expect(fakes.vault.secretOpens(moved)).toBe(false);
     expect(fakes.vault.token(moved)).toBeNull();
   });
 });
