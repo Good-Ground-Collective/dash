@@ -64,6 +64,23 @@ describe('IntegrationsModule', () => {
   });
 });
 
+describe('IntegrationsModule Atlassian sign-in', () => {
+  it('builds a sign-in address for the app the caller brings', () => {
+    const signIn = new IntegrationsModule({ githubApp: null }).atlassianSignIn({
+      clientId: 'the-client-id',
+      clientSecret: 'the-client-secret',
+      redirectUri: 'https://dash.example/jira/callback',
+    });
+
+    const address = new URL(
+      signIn.authorizeUrl({ state: 's', scopes: ['offline_access'] }),
+    );
+
+    expect(address.origin).toBe('https://auth.atlassian.com');
+    expect(address.searchParams.get('client_id')).toBe('the-client-id');
+  });
+});
+
 describe('IntegrationsModule agent GitHub Apps', () => {
   const app = {
     appId: '1234',
