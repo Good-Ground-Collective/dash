@@ -4,6 +4,6 @@ export * from '#src/services/jira-admin-webhooks/jira-admin-webhooks.ts';
 export * from '#src/services/jira-admin-webhooks/jira-webhook-administration.ts';
 export * from '#src/services/jira-followable-work/jira-followable-work-search.ts';
 export * from '#src/services/jira-integration/jira-integration.ts';
-export * from '#src/services/jira-site-app/jira-site-app.ts';
+export * from '#src/services/jira-site-app-call-verifier/jira-site-app-call-verifier.ts';
 export * from '#src/services/jira-task-tracker/jira-task-tracker.ts';
 export * from '#src/services/jira-webhooks/jira-webhooks.ts';

@@ -48,17 +48,11 @@ export class FakeForge {
     this.keys = async () => Response.json({ keys: [props.published] });
   }
 
-  /** What `GET /rest/api/3/myself` answers at the base address. */
-  myself: (init: RequestInit | undefined) => Promise<Response> = async () =>
-    Response.json({ accountId: 'app-account', displayName: 'Dash' });
-  readonly fetch: typeof fetch = async (input, init) => {
+  readonly fetch: typeof fetch = async (input) => {
     const address = String(input);
     this.requested.push(address);
     if (address === FakeForge.KEYS_ADDRESS) {
       return this.keys();
-    }
-    if (address === `${baseUrl}/rest/api/3/myself`) {
-      return this.myself(init);
     }
     throw new Error(`Unexpected request to ${address}`);
   };

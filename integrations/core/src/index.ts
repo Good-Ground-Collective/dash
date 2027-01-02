@@ -37,7 +37,7 @@ export type * from '#src/contracts/pull-request-diff/pull-request-diff.ts';
 export * from '#src/contracts/pull-request-diff/pull-request-diff-records.ts';
 export type * from '#src/contracts/pull-request-review/pull-request-review.ts';
 export * from '#src/contracts/pull-request-review/pull-request-review-records.ts';
-export type * from '#src/contracts/site-app/site-app.ts';
+export type * from '#src/contracts/site-app/site-app-call-verifier.ts';
 export * from '#src/contracts/site-app/site-app-errors.ts';
 export * from '#src/contracts/site-app/site-app-records.ts';
 export type * from '#src/contracts/site-credential/site-credential.ts';

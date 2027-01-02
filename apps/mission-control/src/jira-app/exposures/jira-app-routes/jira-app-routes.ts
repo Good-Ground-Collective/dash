@@ -1,7 +1,7 @@
 import {
-  type SiteApp,
   type SiteAppCall,
   SiteAppCallRefusedError,
+  type SiteAppCallVerifier,
   SiteAppKeysUnreachableError,
 } from '@dash/integrations-core';
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
@@ -12,7 +12,7 @@ import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts'
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 const jiraAppRoutesPropsSchema = z.object({
-  siteApp: z.custom<SiteApp>(),
+  verifier: z.custom<SiteAppCallVerifier>(),
   installs: z.custom<JiraAppInstalls>(),
 });
 
@@ -23,12 +23,12 @@ const jiraAppRoutesPropsSchema = z.object({
  * answers 204 without waiting for Jira, and every refusal answers the same 401.
  */
 export class JiraAppRoutes {
-  private readonly siteApp: SiteApp;
+  private readonly verifier: SiteAppCallVerifier;
   private readonly installs: JiraAppInstalls;
 
   constructor(props: z.input<typeof jiraAppRoutesPropsSchema>) {
     const parsed = jiraAppRoutesPropsSchema.parse(props);
-    this.siteApp = parsed.siteApp;
+    this.verifier = parsed.verifier;
     this.installs = parsed.installs;
   }
 
@@ -54,7 +54,7 @@ export class JiraAppRoutes {
     const options = (act: (call: SiteAppCall) => Promise<void>) => ({
       config: RouteWrites.machine('the Dash app for Jira calls it'),
       onRequest: async (request: FastifyRequest) => {
-        await act(await this.siteApp.verifyCall({ headers: request.headers }));
+        await act(await this.verifier.verifyCall({ headers: request.headers }));
       },
     });
     const received = options((call) => this.installs.received(call));

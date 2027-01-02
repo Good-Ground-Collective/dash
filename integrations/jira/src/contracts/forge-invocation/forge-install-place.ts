@@ -1,22 +1,12 @@
 import { z } from 'zod';
 
 import { atlassianSiteHostPattern } from '#src/contracts/atlassian-site-address.ts';
-
-const gatewayHostPattern = /^api\.atlassian\.com$/u;
-
-/** The app's login is sent to this address, so it is https on an Atlassian host. */
-const baseUrlSchema = z.url({
-  protocol: /^https$/u,
-  hostname: new RegExp(
-    `${gatewayHostPattern.source}|${atlassianSiteHostPattern.source}`,
-    'u',
-  ),
-});
+import { jiraBaseUrlSchema } from '#src/contracts/jira-connection.ts';
 
 /** Where an install is: its site, taken from the site's address when the token names it and from the base address otherwise. */
 export const forgeInstallPlaceSchema = z
   .object({
-    baseUrl: baseUrlSchema,
+    baseUrl: jiraBaseUrlSchema,
     siteUrl: z.url().optional(),
     cloudId: z.string().min(1),
   })

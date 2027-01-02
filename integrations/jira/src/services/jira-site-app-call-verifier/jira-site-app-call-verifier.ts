@@ -1,13 +1,11 @@
 import {
-  type SiteApp,
   type SiteAppCall,
   type SiteAppCallRefusal,
   SiteAppCallRefusedError,
+  type SiteAppCallVerifier,
   siteAppEnvironmentSchema,
   SiteAppKeysUnreachableError,
   type SiteAppLogin,
-  SiteAppLoginRefusedError,
-  SiteAppSiteUnansweredError,
 } from '@dash/integrations-core';
 import {
   createRemoteJWKSet,
@@ -24,13 +22,12 @@ import { forgeInstallPlaceSchema } from '#src/contracts/forge-invocation/forge-i
 import { forgeInvocationClaimsSchema } from '#src/contracts/forge-invocation/forge-invocation-claims.ts';
 import { forgeInvocationHeadersSchema } from '#src/contracts/forge-invocation/forge-invocation-headers.ts';
 import { jiraFetchSchema } from '#src/contracts/jira-connection.ts';
-import { jiraMyselfSchema } from '#src/contracts/jira-myself.ts';
 
 const issuer = 'forge/invocation-token';
 /** A token lasts about 25 seconds, so the two clocks may differ by this much. */
 const clockToleranceSeconds = 10;
 
-const jiraSiteAppPropsSchema = z.object({
+const jiraSiteAppCallVerifierPropsSchema = z.object({
   appId: z.string().min(1).describe('The app’s full id, an ARI.'),
   environment: siteAppEnvironmentSchema,
   keysAddress: z
@@ -42,21 +39,20 @@ const jiraSiteAppPropsSchema = z.object({
     .positive()
     .default(3000)
     .describe('Below the 5 seconds Atlassian waits for an answer.'),
-  accountTimeoutMs: z.number().int().positive().default(10_000),
   fetch: jiraFetchSchema,
 });
 
 /**
- * Atlassian's side of one Forge app installed on Jira sites. Calls are checked against
- * Atlassian's published keys, which are fetched when first needed and kept for a while.
- * Redirects are never followed and no request is retried here. Errors carry neither a token nor Atlassian's answer.
+ * Checks the calls Atlassian makes for one Forge app installed on Jira sites, against
+ * Atlassian's published keys, which are fetched when first needed and kept for a while. The
+ * key request follows no redirect and is not retried here. Errors carry no token.
  */
-export class JiraSiteApp implements SiteApp {
-  private readonly props: z.output<typeof jiraSiteAppPropsSchema>;
+export class JiraSiteAppCallVerifier implements SiteAppCallVerifier {
+  private readonly props: z.output<typeof jiraSiteAppCallVerifierPropsSchema>;
   private readonly keys: JWTVerifyGetKey;
 
-  constructor(props: z.input<typeof jiraSiteAppPropsSchema>) {
-    this.props = jiraSiteAppPropsSchema.parse(props);
+  constructor(props: z.input<typeof jiraSiteAppCallVerifierPropsSchema>) {
+    this.props = jiraSiteAppCallVerifierPropsSchema.parse(props);
     this.keys = createRemoteJWKSet(new URL(this.props.keysAddress), {
       timeoutDuration: this.props.keysTimeoutMs,
       [customFetch]: this.props.fetch,
@@ -95,43 +91,6 @@ export class JiraSiteApp implements SiteApp {
       environment: this.props.environment,
       login: this.loginOf(sent.data.login),
     };
-  }
-
-  async accountOf(props: {
-    baseUrl: string;
-    token: string;
-  }): Promise<{ accountId: string }> {
-    const response = await this.askMyself(props);
-    if (response.status === 401 || response.status === 403) {
-      throw new SiteAppLoginRefusedError();
-    }
-
-    const answer = jiraMyselfSchema.safeParse(
-      await response.json().catch(() => null),
-    );
-    if (response.status !== 200 || !answer.success) {
-      throw new SiteAppSiteUnansweredError();
-    }
-    return { accountId: answer.data.accountId };
-  }
-
-  private async askMyself(props: {
-    baseUrl: string;
-    token: string;
-  }): Promise<Response> {
-    const base = props.baseUrl.replace(/\/+$/u, '');
-    try {
-      return await this.props.fetch(`${base}/rest/api/3/myself`, {
-        headers: {
-          accept: 'application/json',
-          authorization: `Bearer ${props.token}`,
-        },
-        redirect: 'manual',
-        signal: AbortSignal.timeout(this.props.accountTimeoutMs),
-      });
-    } catch {
-      throw new SiteAppSiteUnansweredError();
-    }
   }
 
   private async signedPayload(token: string): Promise<JWTPayload> {

@@ -6,14 +6,14 @@ import { generateKeyPair } from 'jose';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { FakeForge } from '#src/__tests__/support/fake-forge.ts';
-import { JiraSiteApp } from '#src/services/jira-site-app/jira-site-app.ts';
+import { JiraSiteAppCallVerifier } from '#src/services/jira-site-app-call-verifier/jira-site-app-call-verifier.ts';
 
 let forge: FakeForge;
-let siteApp: JiraSiteApp;
+let verifier: JiraSiteAppCallVerifier;
 
 beforeEach(async () => {
   forge = await FakeForge.create();
-  siteApp = new JiraSiteApp({
+  verifier = new JiraSiteAppCallVerifier({
     appId: FakeForge.APP_ID,
     environment: 'PRODUCTION',
     keysAddress: FakeForge.KEYS_ADDRESS,
@@ -24,12 +24,12 @@ beforeEach(async () => {
 
 const refusal = { name: 'SiteAppCallRefusedError' };
 
-describe('JiraSiteApp verifying a call', () => {
+describe('JiraSiteAppCallVerifier verifying a call', () => {
   it('answers what a signed call says, with its login and expiry', async () => {
     const login = await forge.login(3600);
     const claims = forge.claims();
 
-    const call = await siteApp.verifyCall({
+    const call = await verifier.verifyCall({
       headers: await forge.headers(claims, login),
     });
 
@@ -61,7 +61,7 @@ describe('JiraSiteApp verifying a call', () => {
       }),
     });
 
-    const call = await siteApp.verifyCall({
+    const call = await verifier.verifyCall({
       headers: await forge.headers(claims),
     });
 
@@ -77,13 +77,13 @@ describe('JiraSiteApp verifying a call', () => {
       forge.claims({ nbf: now + 8, exp: now - 8 }),
     );
 
-    await expect(siteApp.verifyCall({ headers })).resolves.toMatchObject({
+    await expect(verifier.verifyCall({ headers })).resolves.toMatchObject({
       cloudId: 'cloud-1',
     });
   });
 });
 
-describe('JiraSiteApp refusing claims', () => {
+describe('JiraSiteAppCallVerifier refusing claims', () => {
   it.each([
     ['an expired token', { exp: -60 }, 'expired'],
     ['a token that is not yet valid', { nbf: 60 }, 'notYetValid'],
@@ -94,7 +94,7 @@ describe('JiraSiteApp refusing claims', () => {
     );
 
     await expect(
-      siteApp.verifyCall({
+      verifier.verifyCall({
         headers: await forge.headers(forge.claims(times)),
       }),
     ).rejects.toMatchObject({ ...refusal, reason });
@@ -112,14 +112,46 @@ describe('JiraSiteApp refusing claims', () => {
   ])('refuses a token with %s', async (_title, overrides, reason) => {
     const headers = await forge.headers(forge.claims(overrides));
 
-    await expect(siteApp.verifyCall({ headers })).rejects.toMatchObject({
+    await expect(verifier.verifyCall({ headers })).rejects.toMatchObject({
       ...refusal,
       reason,
     });
   });
 });
 
-describe('JiraSiteApp refusing an app or a site', () => {
+describe('JiraSiteAppCallVerifier refusing a base address', () => {
+  it.each([
+    [
+      'a base address off Atlassian',
+      { tenantApiBaseUrl: 'https://evil.example.com/ex/jira/cloud-1' },
+    ],
+    [
+      'a base address without TLS',
+      { tenantApiBaseUrl: 'http://example.atlassian.net/ex' },
+    ],
+    [
+      'a look-alike base address',
+      { tenantApiBaseUrl: 'https://example.atlassian.net.evil.com/ex' },
+    ],
+    [
+      'a port in the base address',
+      { tenantApiBaseUrl: 'https://example.atlassian.net:8443/ex' },
+    ],
+    [
+      'user info in the base address',
+      { tenantApiBaseUrl: 'https://someone@example.atlassian.net/ex' },
+    ],
+  ])('refuses a token with %s', async (_title, app) => {
+    const headers = await forge.headers(forge.claims({ app: forge.app(app) }));
+
+    await expect(verifier.verifyCall({ headers })).rejects.toMatchObject({
+      ...refusal,
+      reason: 'site',
+    });
+  });
+});
+
+describe('JiraSiteAppCallVerifier refusing an app or a site', () => {
   it.each([
     ['another app id', { id: 'ari:cloud:ecosystem::app/other' }, 'app'],
     [
@@ -129,25 +161,10 @@ describe('JiraSiteApp refusing an app or a site', () => {
     ],
     ['no installation id', { installationId: undefined }, 'claims'],
     ['no base address', { tenantApiBaseUrl: undefined }, 'claims'],
-    [
-      'a base address off Atlassian',
-      { tenantApiBaseUrl: 'https://evil.example.com/ex/jira/cloud-1' },
-      'site',
-    ],
-    [
-      'a base address without TLS',
-      { tenantApiBaseUrl: 'http://example.atlassian.net/ex' },
-      'site',
-    ],
-    [
-      'a look-alike base address',
-      { tenantApiBaseUrl: 'https://example.atlassian.net.evil.com/ex' },
-      'site',
-    ],
   ])('refuses a token with %s', async (_title, app, reason) => {
     const headers = await forge.headers(forge.claims({ app: forge.app(app) }));
 
-    await expect(siteApp.verifyCall({ headers })).rejects.toMatchObject({
+    await expect(verifier.verifyCall({ headers })).rejects.toMatchObject({
       ...refusal,
       reason,
     });
@@ -162,7 +179,7 @@ describe('JiraSiteApp refusing an app or a site', () => {
   ])('refuses a call that %s', async (_title, context) => {
     const headers = await forge.headers(forge.claims({ context }));
 
-    await expect(siteApp.verifyCall({ headers })).rejects.toMatchObject({
+    await expect(verifier.verifyCall({ headers })).rejects.toMatchObject({
       ...refusal,
       reason: 'site',
     });
@@ -178,14 +195,14 @@ describe('JiraSiteApp refusing an app or a site', () => {
       }),
     );
 
-    await expect(siteApp.verifyCall({ headers })).rejects.toMatchObject({
+    await expect(verifier.verifyCall({ headers })).rejects.toMatchObject({
       ...refusal,
       reason: 'site',
     });
   });
 });
 
-describe('JiraSiteApp checking the signature', () => {
+describe('JiraSiteAppCallVerifier checking the signature', () => {
   const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
 
   it.each([
@@ -217,7 +234,7 @@ describe('JiraSiteApp checking the signature', () => {
     ['that is not a token', async () => 'not-a-token'],
   ])('refuses a token %s', async (_title, token) => {
     await expect(
-      siteApp.verifyCall({ headers: bearer(await token()) }),
+      verifier.verifyCall({ headers: bearer(await token()) }),
     ).rejects.toMatchObject({ ...refusal, reason: 'unverified' });
   });
 
@@ -226,7 +243,7 @@ describe('JiraSiteApp checking the signature', () => {
     ['a Basic header', { authorization: 'Basic abc' }],
     ['a Bearer header without a token', { authorization: 'Bearer ' }],
   ])('refuses %s without asking for keys', async (_title, headers) => {
-    await expect(siteApp.verifyCall({ headers })).rejects.toMatchObject({
+    await expect(verifier.verifyCall({ headers })).rejects.toMatchObject({
       ...refusal,
       reason: 'noToken',
     });
@@ -234,7 +251,7 @@ describe('JiraSiteApp checking the signature', () => {
   });
 });
 
-describe('JiraSiteApp fetching keys', () => {
+describe('JiraSiteAppCallVerifier fetching keys', () => {
   it.each([
     [
       'fail to connect',
@@ -246,12 +263,12 @@ describe('JiraSiteApp fetching keys', () => {
     forge.keys = keys;
 
     await expect(
-      siteApp.verifyCall({ headers: await forge.headers() }),
+      verifier.verifyCall({ headers: await forge.headers() }),
     ).rejects.toBeInstanceOf(SiteAppKeysUnreachableError);
   });
 
   it('reports keys that take too long as unreachable', async () => {
-    const slow = new JiraSiteApp({
+    const slow = new JiraSiteAppCallVerifier({
       appId: FakeForge.APP_ID,
       environment: 'PRODUCTION',
       keysAddress: FakeForge.KEYS_ADDRESS,
@@ -273,10 +290,10 @@ describe('JiraSiteApp fetching keys', () => {
     const headers = await forge.headers();
 
     await Promise.all([
-      siteApp.verifyCall({ headers }),
-      siteApp.verifyCall({ headers }),
+      verifier.verifyCall({ headers }),
+      verifier.verifyCall({ headers }),
     ]);
-    await siteApp.verifyCall({ headers });
+    await verifier.verifyCall({ headers });
 
     expect(forge.requested).toEqual([FakeForge.KEYS_ADDRESS]);
   });
@@ -285,7 +302,7 @@ describe('JiraSiteApp fetching keys', () => {
     const login = await forge.login();
     const headers = await forge.headers(forge.claims({ iss: 'other' }), login);
 
-    const error = await siteApp.verifyCall({ headers }).then(
+    const error = await verifier.verifyCall({ headers }).then(
       () => new Error('resolved'),
       (caught: Error) => caught,
     );
@@ -297,14 +314,14 @@ describe('JiraSiteApp fetching keys', () => {
   });
 });
 
-describe('JiraSiteApp reading the login', () => {
+describe('JiraSiteAppCallVerifier reading the login', () => {
   it.each([
     ['is missing', async () => undefined],
     ['can’t be read', async () => 'not-a-login'],
     ['has no expiry', async () => forge.token({ sub: 'app-login' })],
     ['has expired', async () => forge.login(-5)],
   ])('answers no login when it %s', async (_title, login) => {
-    const call = await siteApp.verifyCall({
+    const call = await verifier.verifyCall({
       headers: await forge.headers(forge.claims(), await login()),
     });
 

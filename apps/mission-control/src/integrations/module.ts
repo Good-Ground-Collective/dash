@@ -4,7 +4,7 @@ import {
   type IntegrationRegistry,
   type OauthApp,
   type OauthSignIn,
-  type SiteApp,
+  type SiteAppCallVerifier,
   type SiteAppEnvironment,
 } from '@dash/integrations-core';
 import {
@@ -16,7 +16,7 @@ import {
 import {
   AtlassianOauth,
   JiraIntegration,
-  JiraSiteApp,
+  JiraSiteAppCallVerifier,
 } from '@dash/integrations-jira';
 import { request as octokitRequest } from '@octokit/request';
 
@@ -166,11 +166,11 @@ export class IntegrationsModule {
     return new AtlassianOauth(app);
   }
 
-  /** Atlassian's side of one Forge app on Jira sites. The caller brings the app's id and environment. */
-  atlassianSiteApp(app: {
+  /** The check on Atlassian's calls for one Forge app on Jira sites. The caller brings the app's id and environment. */
+  atlassianSiteAppCallVerifier(app: {
     appId: string;
     environment: SiteAppEnvironment;
-  }): SiteApp {
-    return new JiraSiteApp(app);
+  }): SiteAppCallVerifier {
+    return new JiraSiteAppCallVerifier(app);
   }
 }

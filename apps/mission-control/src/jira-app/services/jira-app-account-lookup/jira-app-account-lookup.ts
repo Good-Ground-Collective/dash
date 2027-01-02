@@ -1,7 +1,9 @@
 import {
-  type SiteApp,
-  SiteAppLoginRefusedError,
-  SiteAppSiteUnansweredError,
+  SiteAccessDeniedError,
+  type SiteCredentialInspector,
+  SiteCredentialsRejectedError,
+  SiteNotFoundError,
+  SiteUnavailableError,
 } from '@dash/integrations-core';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { z } from 'zod';
@@ -29,7 +31,7 @@ export interface JiraAppAccountLookup {
 
 const jiraAppAccountLookupPropsSchema = z.object({
   installs: z.custom<JiraAppInstallRepository>(),
-  siteApp: z.custom<SiteApp>(),
+  inspector: z.custom<SiteCredentialInspector>(),
   seal: z.custom<JiraAppLoginSeal>(),
   rules: z.custom<JiraAppInstallRules>(),
 });
@@ -40,7 +42,9 @@ type LookupWorkflow = (installationId: string) => Promise<void>;
  * One DBOS workflow for each install and login. Its input is the installation id, and the
  * login is opened only inside a step. A login refused while the install is settling is asked
  * about once more after the settling time, and a refusal after that removes the install. A
- * site that gives no answer leaves the install as it is; the next login is asked about again.
+ * site that is not found or gives no usable answer leaves the install as it is; the next login
+ * is asked about again. The inspector's errors can carry a cause, so only their name is logged
+ * and none of them leaves the step.
  */
 export class DbosJiraAppAccountLookup
   implements JiraAppAccountLookup, WorkflowModule
@@ -109,17 +113,24 @@ export class DbosJiraAppAccountLookup
     }
 
     try {
-      const { accountId } = await this.props.siteApp.accountOf({
+      const { accountId } = await this.props.inspector.inspect({
+        site: install.site,
         baseUrl: install.baseUrl,
-        token,
+        accessToken: token,
       });
       await this.props.installs.saveAccount({ installationId, accountId });
       return 'saved';
     } catch (error) {
-      if (error instanceof SiteAppLoginRefusedError) {
+      if (
+        error instanceof SiteCredentialsRejectedError ||
+        error instanceof SiteAccessDeniedError
+      ) {
         return this.refused(install, install.loginExpiresAt);
       }
-      if (error instanceof SiteAppSiteUnansweredError) {
+      if (
+        error instanceof SiteNotFoundError ||
+        error instanceof SiteUnavailableError
+      ) {
         DBOS.logger.warn(
           `Asking Jira for the app's account failed: ${error.name}`,
         );

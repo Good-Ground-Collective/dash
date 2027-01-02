@@ -1,7 +1,11 @@
 import {
-  type SiteApp,
-  SiteAppLoginRefusedError,
-  SiteAppSiteUnansweredError,
+  type InspectedSiteAccount,
+  SiteAccessDeniedError,
+  type SiteCredentialInspector,
+  SiteCredentialsRejectedError,
+  type SiteLogin,
+  SiteNotFoundError,
+  SiteUnavailableError,
 } from '@dash/integrations-core';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -18,26 +22,30 @@ const databaseUrl = inject('databaseUrl');
 const seal = new AesGcmJiraAppLoginSeal({ tokenSecret: 'a'.repeat(32) });
 const rules = new JiraAppInstallRules({ settlingMilliseconds: 1500 });
 
-/** Answers the account question from a script, by login, one answer for each ask. */
-class ScriptedSiteApp implements SiteApp {
-  readonly asked: string[] = [];
+/** Answers who a login acts as from a script, by token, one answer for each ask. */
+class ScriptedInspector implements SiteCredentialInspector {
+  readonly asked: ({ site: string } & SiteLogin)[] = [];
   readonly script = new Map<string, Error[]>();
 
-  verifyCall(): ReturnType<SiteApp['verifyCall']> {
-    return Promise.reject(new Error('No call is verified here'));
-  }
-
-  async accountOf(props: { token: string }): Promise<{ accountId: string }> {
-    this.asked.push(props.token);
-    const failure = this.script.get(props.token)?.shift();
+  async inspect(
+    props: { site: string } & SiteLogin,
+  ): Promise<InspectedSiteAccount> {
+    this.asked.push(props);
+    const token = 'accessToken' in props ? props.accessToken : props.token;
+    const failure = this.script.get(token)?.shift();
     if (failure !== undefined) {
       throw failure;
     }
-    return { accountId: 'app-account' };
+    return {
+      site: props.site,
+      accountId: 'app-account',
+      accountName: 'Dash',
+    };
   }
 }
 
-const siteApp = new ScriptedSiteApp();
+const inspector = new ScriptedInspector();
+const where = { provider: 'jira', site: 'example.atlassian.net' };
 let database: PostgresDatabase;
 let installs: DrizzleJiraAppInstallRepository;
 let lookup: DbosJiraAppAccountLookup;
@@ -84,8 +92,14 @@ class Lookups {
     );
   }
 
+  static asked(token: string) {
+    return inspector.asked.filter(
+      (props) => 'accessToken' in props && props.accessToken === token,
+    );
+  }
+
   static asks(installationId: string): number {
-    return siteApp.asked.filter((login) => login === installationId).length;
+    return Lookups.asked(installationId).length;
   }
 }
 
@@ -99,7 +113,7 @@ beforeAll(async () => {
   });
   database = created.database;
   installs = new DrizzleJiraAppInstallRepository({ database });
-  lookup = new DbosJiraAppAccountLookup({ installs, siteApp, seal, rules });
+  lookup = new DbosJiraAppAccountLookup({ installs, inspector, seal, rules });
   lookup.registerWorkflows();
   runtime = new DbosWorkflowRuntime({
     databaseUrl: created.url,
@@ -118,7 +132,13 @@ describe.skipIf(databaseUrl === null)('the Jira app account lookup', () => {
   it('asks once for one install and login, however often it is started', async () => {
     await Lookups.run('accepted');
 
-    expect(Lookups.asks('accepted')).toBe(1);
+    expect(Lookups.asked('accepted')).toEqual([
+      {
+        site: 'example.atlassian.net',
+        baseUrl: 'https://example.atlassian.net/gateway',
+        accessToken: 'accepted',
+      },
+    ]);
     expect(await Lookups.of('accepted')).toHaveLength(1);
     await expect(installs.find('accepted')).resolves.toMatchObject({
       accountId: 'app-account',
@@ -126,7 +146,7 @@ describe.skipIf(databaseUrl === null)('the Jira app account lookup', () => {
   });
 
   it('asks again after the settling time, and keeps the account then answered', async () => {
-    siteApp.script.set('early', [new SiteAppLoginRefusedError()]);
+    inspector.script.set('early', [new SiteCredentialsRejectedError(where)]);
 
     await Lookups.run('early');
 
@@ -137,32 +157,43 @@ describe.skipIf(databaseUrl === null)('the Jira app account lookup', () => {
     });
   });
 
-  it('removes the install when the login is refused again after the settling time', async () => {
-    siteApp.script.set('refused', [
-      new SiteAppLoginRefusedError(),
-      new SiteAppLoginRefusedError(),
-    ]);
+  it.each([
+    ['rejected', new SiteCredentialsRejectedError(where)],
+    ['denied', new SiteAccessDeniedError(where)],
+  ])(
+    'removes the install when the login is %s again after the settling time',
+    async (installationId, refusal) => {
+      inspector.script.set(installationId, [refusal, refusal]);
 
-    await Lookups.run('refused');
+      await Lookups.run(installationId);
 
-    await expect(installs.find('refused')).resolves.toMatchObject({
-      sealedLogin: null,
-      removedAt: expect.any(Date),
-    });
-  });
+      await expect(installs.find(installationId)).resolves.toMatchObject({
+        sealedLogin: null,
+        removedAt: expect.any(Date),
+      });
+    },
+  );
+});
 
-  it('leaves the install as it is when Jira gives no answer', async () => {
-    siteApp.script.set('silent', [new SiteAppSiteUnansweredError()]);
+describe.skipIf(databaseUrl === null)('a lookup that learns nothing', () => {
+  it.each([
+    ['unfound', new SiteNotFoundError(where)],
+    ['unavailable', new SiteUnavailableError(where)],
+  ])(
+    'leaves the install as it is when the site is %s',
+    async (installationId, failure) => {
+      inspector.script.set(installationId, [failure]);
 
-    await Lookups.run('silent');
+      await Lookups.run(installationId);
 
-    expect(Lookups.asks('silent')).toBe(1);
-    await expect(installs.find('silent')).resolves.toMatchObject({
-      accountId: null,
-      removedAt: null,
-      sealedLogin: expect.any(String),
-    });
-  });
+      expect(Lookups.asks(installationId)).toBe(1);
+      await expect(installs.find(installationId)).resolves.toMatchObject({
+        accountId: null,
+        removedAt: null,
+        sealedLogin: expect.any(String),
+      });
+    },
+  );
 
   it('asks nothing with a login that no longer opens', async () => {
     await Lookups.run('unopenable', 'another-install');

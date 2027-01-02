@@ -30,21 +30,3 @@ export class SiteAppKeysUnreachableError extends Error {
     super('The signing keys could not be reached');
   }
 }
-
-/** The site answered that the app's login may not be used. */
-export class SiteAppLoginRefusedError extends Error {
-  override name = 'SiteAppLoginRefusedError';
-
-  constructor() {
-    super('The site refused the app’s login');
-  }
-}
-
-/** The site could not be reached, or answered with neither an account nor a refused login. */
-export class SiteAppSiteUnansweredError extends Error {
-  override name = 'SiteAppSiteUnansweredError';
-
-  constructor() {
-    super('The site gave no usable answer');
-  }
-}

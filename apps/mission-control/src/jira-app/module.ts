@@ -1,3 +1,4 @@
+import { siteCredentialCapability } from '@dash/integrations-core';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
@@ -19,7 +20,10 @@ const jiraAppModulePropsSchema = z.object({
     .nullable()
     .describe('Null leaves the module with no route and no workflow.'),
   database: z.custom<Database>(),
-  integrations: z.custom<Pick<IntegrationsModule, 'atlassianSiteApp'>>(),
+  integrations:
+    z.custom<
+      Pick<IntegrationsModule, 'atlassianSiteAppCallVerifier' | 'registry'>
+    >(),
 });
 
 /**
@@ -33,23 +37,32 @@ export class JiraAppModule implements HttpModule, WorkflowModule {
   constructor(input: z.input<typeof jiraAppModulePropsSchema>) {
     const { settings, database, integrations } =
       jiraAppModulePropsSchema.parse(input);
-    const served = (settings === null ? [] : [settings]).map((app) => {
-      const siteApp = integrations.atlassianSiteApp(app);
-      const installs = new DrizzleJiraAppInstallRepository({ database });
-      const rules = new JiraAppInstallRules({});
-      const seal = new AesGcmJiraAppLoginSeal(app);
-      const lookup = new DbosJiraAppAccountLookup({
-        installs,
-        siteApp,
-        seal,
-        rules,
-      });
-      const routes = new JiraAppRoutes({
-        siteApp,
-        installs: new SealedJiraAppInstalls({ installs, rules, seal, lookup }),
-      });
-      return { routes, lookup };
-    });
+    const served = (settings === null ? [] : [settings]).flatMap((app) =>
+      integrations.registry
+        .offering(siteCredentialCapability)
+        .filter(({ integration }) => integration.provider === 'jira')
+        .map(({ implementation: inspector }) => {
+          const installs = new DrizzleJiraAppInstallRepository({ database });
+          const rules = new JiraAppInstallRules({});
+          const seal = new AesGcmJiraAppLoginSeal(app);
+          const lookup = new DbosJiraAppAccountLookup({
+            installs,
+            inspector,
+            seal,
+            rules,
+          });
+          const routes = new JiraAppRoutes({
+            verifier: integrations.atlassianSiteAppCallVerifier(app),
+            installs: new SealedJiraAppInstalls({
+              installs,
+              rules,
+              seal,
+              lookup,
+            }),
+          });
+          return { routes, lookup };
+        }),
+    );
 
     this.workflows = served.map(({ lookup }) => lookup);
     this.plugin = async (app) => {
